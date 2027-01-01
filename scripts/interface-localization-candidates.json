@@ -39872,6 +39872,105 @@
       ],
       "owner": "types",
       "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/web/ApplicationDataInspection.svelte",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/application-data.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/application-inspection.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/application-live.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/local-application-data.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/persistence/view-snapshots.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/view-diagnostics.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/view-registry.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/web/application-data.svelte.ts",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/application-collection.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/view-dependencies.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
     }
   ]
 }

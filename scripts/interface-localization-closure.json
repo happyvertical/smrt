@@ -119322,6 +119322,15 @@
           "details": {
             "review": "Merge of origin/main 1ebb22cf5d into release/dashboard-p1. Generated or catalog source: not read line by line. Regenerated with scripts/generate-planner-stock-catalog.mjs and scripts/generate-planner-compressed-catalogs.mjs against a full build (stable over two planner rebuilds); check:message-catalogs, check-planner-catalog-codec and planner catalog-compression tests pass on this source."
           }
+        },
+        {
+          "method": "Rebuild canonical Planner compressed catalog",
+          "issue": 6761,
+          "sourceSha256": "47191d9d2944c0cb08425f9303711165fba2ab19033d302325bc2962a5194daf",
+          "checks": [
+            "scripts/generate-planner-compressed-catalogs.mjs",
+            "packages/planner/tests/catalog-compression.test.ts"
+          ]
         }
       ],
       "sourceTags": [
@@ -119330,7 +119339,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "f4dab9439e766175390a5bdd56c8242147062fc6cf1a2ef15cd622dcec772832"
+      "currentSourceSha256": "47191d9d2944c0cb08425f9303711165fba2ab19033d302325bc2962a5194daf"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -119634,6 +119643,18 @@
           "details": {
             "review": "Merge of origin/main 1ebb22cf5d into release/dashboard-p1. Generated or catalog source: not read line by line. Regenerated with scripts/generate-planner-stock-catalog.mjs and scripts/generate-planner-compressed-catalogs.mjs against a full build (stable over two planner rebuilds); check:message-catalogs, check-planner-catalog-codec and planner catalog-compression tests pass on this source."
           }
+        },
+        {
+          "method": "Application data catalog review",
+          "issue": 6753,
+          "sourceSha256": "15d57979a58c9e793f508dd4660b52468fdd1b7b700e3fe7753a4a79e2fc5984",
+          "details": "Regenerated Planner provider inventory binds its updated Svelte catalog source and package provenance."
+        },
+        {
+          "method": "Integration catalog source review",
+          "issue": 6761,
+          "sourceSha256": "a485dd2e2a3ac36e53d0043a419e2fb535ca6a04643d67c4e4b689cfc40bb108",
+          "details": "Combined current main and inspection messages. Regenerated the Planner stock payload from the published catalog."
         }
       ],
       "sourceTags": [
@@ -119642,7 +119663,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "b40a39fd407eb9b0f438636519ed7be41beac0e098162fe8be3639c3fe3eb1fe"
+      "currentSourceSha256": "a485dd2e2a3ac36e53d0043a419e2fb535ca6a04643d67c4e4b689cfc40bb108"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -121427,12 +121448,24 @@
           "details": {
             "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
           }
+        },
+        {
+          "method": "Application data catalog review",
+          "issue": 6753,
+          "sourceSha256": "0d56babc0e696e787ef794db821c181ec7fe07b1e6ca47db165c1b0c4b4d20f7",
+          "details": "Regenerated Planner stock includes the Svelte inspection translations in both languages."
+        },
+        {
+          "method": "Integration catalog source review",
+          "issue": 6761,
+          "sourceSha256": "8b38e635a6a8840fe0f8c05ba8e0f3042f6d4046981962db9b97ca4ad692806b",
+          "details": "Combined current main and inspection messages. Regenerated the Planner stock payload from the published catalog."
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d2af85ce81d001e4af44a69ceada14da2c1bf04f9c7c70865f4cef35a8ec367c"
+      "currentSourceSha256": "8b38e635a6a8840fe0f8c05ba8e0f3042f6d4046981962db9b97ca4ad692806b"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/tags.generated.ts",
@@ -206012,12 +206045,24 @@
           "details": {
             "review": "Merge of origin/main 1ebb22cf5d into release/dashboard-p1. Catalog source: both sides' keys kept by the text merge; English and Spanish entries are the branch's already-added settings, assistant and support messages. check:message-catalogs, equal-template and application-catalog gates pass on this source."
           }
+        },
+        {
+          "method": "Application data catalog review",
+          "issue": 6753,
+          "sourceSha256": "4b9b8fbc4ed97e3b24101290fb54c5827f2a0362bd7db59c4a811b2a8d8bdeaa",
+          "details": "Spanish labels cover inspection status, metrics, freshness and refresh. The total preserves both named placeholders."
+        },
+        {
+          "method": "Integration catalog source review",
+          "issue": 6761,
+          "sourceSha256": "3cba906489cee69da43959d2c3e6b6a96b9cce1af17bead20bb3488ae5f4ed6e",
+          "details": "Combined current main and inspection messages. Regenerated the Planner stock payload from the published catalog."
         }
       ],
       "sourceTags": [
         "new-owned-interface-or-metadata"
       ],
-      "currentSourceSha256": "c77f1b7e7a15290c816bedbcc2b5383b6bae3e5f92f7330114fb9aaa06998864"
+      "currentSourceSha256": "3cba906489cee69da43959d2c3e6b6a96b9cce1af17bead20bb3488ae5f4ed6e"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.generated.ts",
@@ -206279,13 +206324,25 @@
           "details": {
             "review": "Merge of origin/main 1ebb22cf5d into release/dashboard-p1. Catalog source: both sides' keys kept by the text merge; English and Spanish entries are the branch's already-added settings, assistant and support messages. check:message-catalogs, equal-template and application-catalog gates pass on this source."
           }
+        },
+        {
+          "method": "Application data catalog review",
+          "issue": 6753,
+          "sourceSha256": "74b85f4455a3a5e9351de1ac82e4545a1782c8f93c3464296e827ac9dc5370af",
+          "details": "English message inventory includes all 19 inspection labels from the owning Svelte package."
+        },
+        {
+          "method": "Integration catalog source review",
+          "issue": 6761,
+          "sourceSha256": "f8fb0a9334c52a481a592ecfa699e4a43e61dfa3033c0ee11ae2ec0230af5dc4",
+          "details": "Combined current main and inspection messages. Regenerated the Planner stock payload from the published catalog."
         }
       ],
       "sourceTags": [
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "b32f14a30961ab9b77747f48588e65be224142fb735e70ad706b3d00dc16f4a5"
+      "currentSourceSha256": "f8fb0a9334c52a481a592ecfa699e4a43e61dfa3033c0ee11ae2ec0230af5dc4"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.ts",
@@ -209270,9 +209327,15 @@
             "receiptSha256": "064f31072300f327daccf0fa3ce048a8f146b75fd3ee108f116cf085045e8551",
             "verified": "Owns five finite list action captions and six native registration descriptions. Owned initial host locale is read inside the existing mount boundary. Native tool schemas and lifetime remain unchanged."
           }
+        },
+        {
+          "method": "Application data catalog review",
+          "issue": 6753,
+          "sourceSha256": "e227bc33fda652a67e245e82d0a3a5366db404aa832c086aed9a9fad87d9d3f6",
+          "details": "Adds 19 application inspection labels alongside existing WebMCP and list labels. The total uses shown and total placeholders."
         }
       ],
-      "currentSourceSha256": "b0bd9a355f6a8e75e066e4f77c0d8292dbda7c471c1d68ffc297eb1ee636f92f"
+      "currentSourceSha256": "e227bc33fda652a67e245e82d0a3a5366db404aa832c086aed9a9fad87d9d3f6"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/strings.workspace.ts",
@@ -277518,6 +277581,256 @@
         "backup-phone-access"
       ],
       "currentSourceSha256": "9a3700c47fef585c8b1756ca2c9f7790792e4298dcbf12e38335f649ba680528"
+    },
+    {
+      "path": "packages/smrt-svelte/src/web/ApplicationDataInspection.svelte",
+      "owner": "smrt-svelte",
+      "classification": "translated",
+      "rationale": "The panel renders only catalog labels, static view names, protocol values, counts and Unix timestamps. English and Spanish defaults share the same placeholders.",
+      "evidence": [
+        {
+          "method": "Application data source review",
+          "issue": 6753,
+          "checks": [
+            "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
+            "packages/smrt-web/src/application-data.test.ts"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "currentSourceSha256": "31bfbb9497912f708a74503ab8f84de812dfb91b8f300660bd5d20914af89c1a"
+    },
+    {
+      "path": "packages/smrt-web/src/application-data.ts",
+      "owner": "smrt-web",
+      "classification": "protocol",
+      "rationale": "Defines the owner contract, scope teardown and eligibility checks. Exceptions describe invalid host configuration and are not displayed to users.",
+      "evidence": [
+        {
+          "method": "Application data source review",
+          "issue": 6753,
+          "checks": [
+            "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
+            "packages/smrt-web/src/application-data.test.ts"
+          ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "a9892ffab635b822fd87c8d077878f0f53d03a428a14187b49e0f21577dab90b",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
+        }
+      ],
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "currentSourceSha256": "a9892ffab635b822fd87c8d077878f0f53d03a428a14187b49e0f21577dab90b"
+    },
+    {
+      "path": "packages/smrt-web/src/application-inspection.ts",
+      "owner": "smrt-web",
+      "classification": "protocol",
+      "rationale": "The WebMCP tool exposes a fixed machine name, schema and description. It returns sanitized operational data and takes no user-entered arguments.",
+      "evidence": [
+        {
+          "method": "Application data source review",
+          "issue": 6753,
+          "checks": [
+            "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
+            "packages/smrt-web/src/application-data.test.ts"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "currentSourceSha256": "f6500deab13abcd9556d25a8efa44b3e9c365352fe97c7d465b8a76382d32892"
+    },
+    {
+      "path": "packages/smrt-web/src/application-live.ts",
+      "owner": "smrt-web",
+      "classification": "protocol",
+      "rationale": "Maps physical change notifications to declared dependencies. Timer validation errors are host-facing exceptions.",
+      "evidence": [
+        {
+          "method": "Application data source review",
+          "issue": 6753,
+          "checks": [
+            "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
+            "packages/smrt-web/src/application-data.test.ts"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "currentSourceSha256": "bd9c1894b81729255bdeaf81654776a590b9f6861b8bbfba43ac00293c54aab9"
+    },
+    {
+      "path": "packages/smrt-web/src/local-application-data.ts",
+      "owner": "smrt-web",
+      "classification": "protocol",
+      "rationale": "Local service dispatch and stable identity validation use internal exceptions and machine status values. There are no user-facing labels.",
+      "evidence": [
+        {
+          "method": "Application data source review",
+          "issue": 6753,
+          "checks": [
+            "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
+            "packages/smrt-web/src/application-data.test.ts"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "currentSourceSha256": "15ec3313add7876633aa2b11b5ee2023d39b4c61d5911f5bc04ccf54a4f485b4"
+    },
+    {
+      "path": "packages/smrt-web/src/persistence/view-snapshots.ts",
+      "owner": "smrt-web",
+      "classification": "protocol",
+      "rationale": "The public view store handles scoped IndexedDB records, age and deletion. Errors indicate storage operations that failed.",
+      "evidence": [
+        {
+          "method": "Application data source review",
+          "issue": 6753,
+          "checks": [
+            "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
+            "packages/smrt-web/src/application-data.test.ts"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "currentSourceSha256": "a0f442655ec110d1c58080965d24aba2c1086774d4f054c0b99866ed91e9d71e"
+    },
+    {
+      "path": "packages/smrt-web/src/view-diagnostics.ts",
+      "owner": "smrt-web",
+      "classification": "protocol",
+      "rationale": "Diagnostics exposes finite protocol states and trusted static view names. The Svelte panel owns localized labels and user presentation.",
+      "evidence": [
+        {
+          "method": "Application data source review",
+          "issue": 6753,
+          "checks": [
+            "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
+            "packages/smrt-web/src/application-data.test.ts"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "currentSourceSha256": "68c1d8c3950118c48e241e40e1fa789363b9744ed1ba5bacd8c9d53c2f0ea6c6"
+    },
+    {
+      "path": "packages/smrt-web/src/view-registry.ts",
+      "owner": "smrt-web",
+      "classification": "protocol",
+      "rationale": "The registry validates requests and publishes finite lifecycle states. The host chooses presentation for failed operations.",
+      "evidence": [
+        {
+          "method": "Application data source review",
+          "issue": 6753,
+          "checks": [
+            "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
+            "packages/smrt-web/src/application-data.test.ts"
+          ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "ffdcb08b3de10b686bdcd66965c28325a8e3b7cfae131baca4b917ef401e7128",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
+        }
+      ],
+      "sourceTags": [
+        "application-data-inspection"
+      ],
+      "currentSourceSha256": "ffdcb08b3de10b686bdcd66965c28325a8e3b7cfae131baca4b917ef401e7128"
+    },
+    {
+      "path": "packages/smrt-svelte/src/web/application-data.svelte.ts",
+      "owner": "smrt-svelte",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "classification": "protocol",
+      "rationale": "Svelte binding schedules component-owned work and exposes a reactive state. The component consuming the hook owns visible labels.",
+      "evidence": [
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "checks": [
+            "packages/smrt-web/src/application-data.test.ts",
+            "packages/smrt-svelte/e2e/application-data/hydration.spec.ts"
+          ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "727713e55bff0b76dedbbe3302b41e68da5f6a01eef35ec4c4b9e6528f0fbbb0",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
+        }
+      ],
+      "currentSourceSha256": "727713e55bff0b76dedbbe3302b41e68da5f6a01eef35ec4c4b9e6528f0fbbb0"
+    },
+    {
+      "path": "packages/smrt-web/src/application-collection.ts",
+      "owner": "smrt-web",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "classification": "protocol",
+      "rationale": "Validates scope, issued timestamps, row identities and collection admission. The errors identify invalid input or unauthorized reads for the host.",
+      "evidence": [
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "checks": [
+            "packages/smrt-web/src/application-data.test.ts",
+            "packages/smrt-svelte/e2e/application-data/hydration.spec.ts"
+          ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "a125096ea2ba2b8f86d090ee43e8f6934f9382ef0c3d486fb0b035de4406c214",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
+        }
+      ],
+      "currentSourceSha256": "a125096ea2ba2b8f86d090ee43e8f6934f9382ef0c3d486fb0b035de4406c214"
+    },
+    {
+      "path": "packages/smrt-web/src/view-dependencies.ts",
+      "owner": "smrt-web",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "classification": "protocol",
+      "rationale": "Defines static dependency labels and write invalidation. The source strings are identifiers and configuration errors.",
+      "evidence": [
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "checks": [
+            "packages/smrt-web/src/application-data.test.ts",
+            "packages/smrt-svelte/e2e/application-data/hydration.spec.ts"
+          ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "6fb9439f3f28c184e485c8e89098730e2cc2a57f72c10556397ee504d096cc9b",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
+        }
+      ],
+      "currentSourceSha256": "6fb9439f3f28c184e485c8e89098730e2cc2a57f72c10556397ee504d096cc9b"
     }
   ]
 }

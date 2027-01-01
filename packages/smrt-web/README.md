@@ -9,6 +9,13 @@ Use it for browser-side collection state, shared request deduplication, offline
 writes, persisted read caches, and live invalidation. Svelte bindings live in
 [`@happyvertical/smrt-svelte/web`](../smrt-svelte/README.md).
 
+For a shared application owner, use `createApplicationData(scope)`. It binds
+collections and named service views to one authority context. The
+[application data guide](agents/application-data.md) covers authorized SSR
+seeds, live rechecks, destination preload, inspection, public offline snapshots
+and local execution. The [Svelte browser fixture](../smrt-svelte/e2e/application-data/README.md)
+demonstrates the server-to-client handoff and navigation.
+
 Query-backed surfaces can use `createSmrtWebQuery(collection, transport)` to
 fetch one canonical bounded page. Visible runs update state; `background`,
 `prefetch`, and `silent` runs stay out of visible state. The controller keeps
