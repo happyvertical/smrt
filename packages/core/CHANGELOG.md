@@ -1,5 +1,18 @@
 # @happyvertical/smrt-core
 
+## 0.83.2
+
+### Patch Changes
+
+- ### Features
+  
+  - build unsigned release APKs and verify in-place upgrades (#6773) (android)
+  - expose verified Node acquisition and managed inference through OS packages (#6772) (desktop)
+  - add Android cloud hosting and iOS desktop pairing with parity tests (#6765) (mobile)
+- @happyvertical/smrt-config@0.83.2
+  - @happyvertical/smrt-scanner@0.83.2
+  - @happyvertical/smrt-types@0.83.2
+
 ## 0.83.1
 
 ### Patch Changes
