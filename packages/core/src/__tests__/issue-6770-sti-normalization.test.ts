@@ -125,3 +125,61 @@ it('keeps filtered values independent of caller arrays and clones unhandled opti
   await child.initialize();
   check();
 });
+
+it('does not preserve a child initializer over a normalized parent copy (#6770)', async () => {
+  @smrt({ tableStrategy: 'sti' })
+  class ParentWithTrimming extends SmrtObject {
+    @field({ type: 'text' })
+    label = 'parent';
+
+    @field({ type: 'text' })
+    declare nativeLabel: string;
+
+    constructor(options: Record<string, unknown> = {}) {
+      super(options);
+      if (typeof options.label === 'string') this.label = options.label;
+      this.label = this.label.trim();
+      Object.defineProperty(this, 'nativeLabel', {
+        value: 'parent',
+        configurable: true,
+        enumerable: true,
+        writable: true,
+      });
+      if (typeof options.nativeLabel === 'string')
+        this.nativeLabel = options.nativeLabel;
+      this.nativeLabel = this.nativeLabel.trim();
+    }
+  }
+
+  @smrt()
+  class ChildWithInitializer extends ParentWithTrimming {
+    override label = 'child';
+
+    constructor(options: Record<string, unknown> = {}) {
+      super(options);
+      Object.defineProperty(this, 'nativeLabel', {
+        value: 'child',
+        configurable: true,
+        enumerable: true,
+        writable: true,
+      });
+    }
+  }
+
+  @smrt()
+  class Grandchild extends ChildWithInitializer {}
+
+  const options = Object.freeze({
+    label: ' supplied ',
+    nativeLabel: ' supplied ',
+    _skipLoad: true,
+  });
+  for (const Model of [ChildWithInitializer, Grandchild]) {
+    const child = new Model(options);
+    expect(child.label).toBe(' supplied ');
+    expect(child.nativeLabel).toBe(' supplied ');
+    await child.initialize();
+    expect(child.label).toBe(' supplied ');
+    expect(child.nativeLabel).toBe(' supplied ');
+  }
+});
