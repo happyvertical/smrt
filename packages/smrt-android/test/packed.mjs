@@ -6,7 +6,6 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,6 +16,12 @@ const PACKAGE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = mkdtempSync(join(tmpdir(), 'smrt-android-packed-'));
 const run = (command, args, options) =>
   execFileSync(command, args, { encoding: 'utf8', ...options });
+function dexContents(apk, entries) {
+  const files = entries.filter((name) => /^classes\d*\.dex$/.test(name));
+  assert.ok(files.length > 0, 'APK has no executable classes');
+  return run('unzip', ['-p', apk, ...files], { encoding: 'latin1', maxBuffer: 96_000_000 });
+}
+
 const put = (path, content) => {
   mkdirSync(dirname(join(dir, path)), { recursive: true });
   writeFileSync(join(dir, path), content);
@@ -29,7 +34,7 @@ try {
     }),
   );
   assert.ok(
-    files.every(({ path }) => !/^project\/(?:.*\/)?(?:\.gradle|\.kotlin|build|local\.properties|product\.properties)(?:\/|$)/.test(path)),
+    files.every(({ path }) => !/^(?:cloud|project)\/(?:.*\/)?(?:\.gradle|\.kotlin|build|local\.properties|product\.properties)(?:\/|$)/.test(path)),
     'Gradle outputs and local toolchain settings must stay out of the npm artifact',
   );
   run('tar', ['xzf', join(dir, filename), '-C', dir]);
@@ -49,8 +54,6 @@ try {
   // The release publishes with pnpm, which drops these bits; npm keeps them.
   run('chmod', ['-R', 'a-x,a+X', join(dir, 'package/project')]);
   run('chmod', ['a-x', join(dir, 'package/project/gradlew')]);
-  // npm installs its dependencies beside it; here they are the workspace's.
-  symlinkSync(join(PACKAGE, 'node_modules'), join(dir, 'package/node_modules'));
 
   put('desktop/package.json', '{"version":"0.1.0"}');
   put(
@@ -108,15 +111,52 @@ try {
     'assets/server.zip',
     'assets/computer/launch.mjs',
     'assets/computer/computer.mjs',
+    'assets/computer/computer.mjs.licenses.txt',
     'lib/arm64-v8a/libnode.so',
   ])
     assert.ok(entries.includes(name), `${name} is missing from the APK`);
+  const local = dexContents(apk, entries);
+  for (const activity of ['HostActivity', 'ComputerActivity']) {
+    assert.ok(local.includes(`Lcom/happyvertical/smrt/androidhost/${activity};`), `missing ${activity}`);
+  }
+  assert.ok(!local.includes('Lcom/happyvertical/smrt/androidcloud/'), 'cloud code in local APK');
   run('unzip', ['-q', apk, 'assets/server.zip', '-d', dir]);
   assert.deepEqual(
     run('unzip', ['-Z1', join(dir, 'assets/server.zip')]).trim().split('\n').sort(),
     ['app/build/index.js', 'launch.mjs', 'licenses/LICENSE'],
   );
-  process.stdout.write('The packed tool builds an APK.\n');
+  // Reuse the output folder deliberately. A hosted build must never inherit
+  // the local assets, paired proxy or native libraries from the previous APK.
+  put('desktop/package.json', JSON.stringify({ version: '0.1.0', name: 'Hosted' }));
+  put('android/smrt-android.json', JSON.stringify({
+    version: 1,
+    app: '../desktop',
+    applicationId: 'com.example.hosted',
+    icon: 'icon.png',
+    iconBackground: '#ffffff',
+    cloud: {
+      home: 'https://cloud.example.com/',
+      signIn: 'https://cloud.example.com/start',
+      authorization: 'https://identity.example.com/authorize',
+      callback: 'https://cloud.example.com/return',
+    },
+  }));
+  run(
+    process.execPath,
+    [
+      join(dir, 'package/bin/smrt-android.mjs'),
+      'build', '--config', join(dir, 'android'), '--out', join(dir, 'out'),
+    ],
+    { stdio: 'inherit' },
+  );
+  const hosted = join(dir, 'out/com.example.hosted.dev-0.1.0.apk');
+  const contents = run('unzip', ['-Z1', hosted]).split('\n');
+  assert.ok(!contents.some((name) => /^(lib|assets)\//.test(name)), 'unexpected hosted payload');
+  const dex = dexContents(hosted, contents);
+  assert.ok(dex.includes('Lcom/happyvertical/smrt/androidcloud/CloudActivity;'), 'missing CloudActivity');
+  assert.ok(dex.includes('https://cloud.example.com/return'), 'missing hosted callback');
+  assert.ok(!dex.includes('Lcom/happyvertical/smrt/androidhost/'), 'local code in hosted APK');
+  process.stdout.write('The packed tool builds local, paired and hosted Android shells.\n');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

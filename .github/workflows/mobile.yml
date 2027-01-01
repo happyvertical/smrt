@@ -31,7 +31,10 @@ on:
       - 'packages/smrt-mobile/**'
       - 'packages/smrt-android/**'
       - 'packages/smrt-ios/**'
-      - 'Package.swift'
+      - 'packages/smrt-connection-ticket/**'
+      - 'packages/access-relay/**'
+      - 'packages/smrt-desktop/src/lan/**'
+      - 'packages/smrt-desktop/src/remote/**'
       - '.github/workflows/mobile.yml'
   schedule:
     - cron: '17 9 * * *'  # nightly full lane
@@ -119,8 +122,7 @@ jobs:
 
       # Before any step that runs the pull request's own build: nothing of it
       # has run when the install holds the registry token.
-      # The packed tool bundles "Connect to my computer" when it builds an APK,
-      # so it needs its dependencies as npm would install them beside it.
+      # Both platforms bundle the shared pairing proxy before distribution.
       - name: Set up Node.js for the install
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
@@ -151,7 +153,8 @@ jobs:
           } > "${userconfig}"
           export NPM_CONFIG_USERCONFIG="${userconfig}"
           # Phone pairing tests use the desktop listener from source.
-          pnpm install --frozen-lockfile --filter "@happyvertical/smrt-android..." --filter "@happyvertical/smrt-desktop"
+          pnpm install --frozen-lockfile --filter "@happyvertical/smrt-android..." \
+            --filter "@happyvertical/smrt-mobile..." --filter "@happyvertical/smrt-desktop"
 
       # Fails the job if the install step left a registry credential behind,
       # before any step that runs pull-request code.
@@ -177,9 +180,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
 
-      - name: Build and test (without Node or a packaged server)
-        working-directory: packages/smrt-android/project
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+      - name: Test Android standalone, paired and cloud browser policies
+        working-directory: packages/smrt-android
+        run: |
+          for target in project cloud; do
+            sh project/gradlew -p "$target" :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+            # Fail if a template no longer discovers its shared parity suite.
+            grep -q '<testcase ' "$target"/app/build/test-results/testDebugUnitTest/TEST-*ModeParityTest.xml
+          done
 
       # What the bundle of "Connect to my computer" is made from.
       - name: Build the packages the tool bundles
@@ -191,7 +199,7 @@ jobs:
       - name: Test platform tooling and shared device contracts
         run: |
           pnpm --filter @happyvertical/smrt-android test
-          node --test packages/smrt-mobile/src/media/media.test.ts
+          node --test packages/smrt-mobile/src/media/media.test.ts packages/smrt-ios/Tests/local-launch.test.mjs
 
       # The published package is not the checkout: file modes differ (#6474).
       - name: Build an APK with the packed tool
@@ -231,14 +239,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Test native Swift package policy and storage
-        run: swift test
+      - name: Test native Swift package policy, storage and mobile parity
+        run: |
+          swift test
+          swift test list --skip-build | grep 'MobileModeParityTests/'
 
       - name: Build the cloud session simulator fixture
         run: >-
           xcodebuild -project packages/smrt-ios/CloudFixture/CloudBrowserFixture.xcodeproj
           -scheme CloudBrowserFixture -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/smrt-ios"
           CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build
+
+      - name: Compile a consumer of all three public iOS hosts
+        run: >-
+          xcrun --sdk iphonesimulator swiftc -typecheck
+          -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          -target "$(uname -m)-apple-ios17.0-simulator"
+          -I "$RUNNER_TEMP/smrt-ios/Build/Products/Debug-iphonesimulator"
+          packages/smrt-ios/Tests/ModeConsumer.swift
 
       - name: Set up JDK 21
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6

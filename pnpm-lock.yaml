@@ -3825,17 +3825,13 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
 
   packages/smrt-android:
-    dependencies:
+    devDependencies:
       '@happyvertical/smrt-access-relay':
         specifier: workspace:*
         version: link:../access-relay
       '@happyvertical/smrt-connection-ticket':
         specifier: workspace:*
         version: link:../smrt-connection-ticket
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
-    devDependencies:
       '@peculiar/x509':
         specifier: 2.2.0
         version: 2.2.0
@@ -4110,7 +4106,17 @@ importers:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
 
-  packages/smrt-mobile: {}
+  packages/smrt-mobile:
+    devDependencies:
+      '@happyvertical/smrt-access-relay':
+        specifier: workspace:*
+        version: link:../access-relay
+      '@happyvertical/smrt-connection-ticket':
+        specifier: workspace:*
+        version: link:../smrt-connection-ticket
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   packages/smrt-mobile-contract:
     devDependencies:

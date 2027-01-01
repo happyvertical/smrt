@@ -13,6 +13,15 @@ android {
     namespace = "com.happyvertical.smrt.androidhost"
     compileSdk = 36
 
+    // Only the source checkout has the cross-platform conformance tests.
+    if (!rootProject.file("product.properties").exists()) {
+        val parity = rootProject.file("../../smrt-mobile/test/parity")
+        sourceSets.getByName("test") {
+            kotlin.directories.add(rootProject.file("../test/parity/host").absolutePath)
+            resources.directories.add(parity.resolve("fixtures").absolutePath)
+        }
+    }
+
     defaultConfig {
         applicationId = product.getProperty("applicationId", "com.happyvertical.smrt.androidhost")
         minSdk = 29

@@ -1,5 +1,4 @@
 #if os(iOS)
-import Darwin
 import Foundation
 import WebKit
 
@@ -12,7 +11,6 @@ public final class LocalBrowserSession: NSObject, WKNavigationDelegate {
 
     public let webView: WKWebView
     public private(set) var status: Status = .idle
-    private static var started = false
     private let nodeStart: NodeStart
     private var launch: LocalLaunch?
     private var timeout: Task<Void, Never>?
@@ -29,7 +27,7 @@ public final class LocalBrowserSession: NSObject, WKNavigationDelegate {
     /// Start only once. An embedded runtime that exits requires an app restart.
     public func start() {
         guard status == .idle else { return }
-        guard !Self.started, let resources = Bundle.main.resourceURL else { fail(); return }
+        guard let resources = Bundle.main.resourceURL else { fail(); return }
         #if SWIFT_PACKAGE
         let scripts = Bundle.module
         #else
@@ -37,41 +35,21 @@ public final class LocalBrowserSession: NSObject, WKNavigationDelegate {
         #endif
         guard let script = scripts.url(forResource: "launch", withExtension: "mjs"),
               let storage = try? LocalRuntimeStorage.prepare() else { fail(); return }
-        Self.started = true
         status = .starting
         let server = resources.appendingPathComponent("server", isDirectory: true)
-        let pipe = Pipe()
-        let arguments = ["node", script.path, storage.root.path, server.path, String(pipe.fileHandleForWriting.fileDescriptor)]
-        let run = nodeStart
-        let thread = Thread { [weak self] in
-            var argv = arguments.map { strdup($0) }
-            defer {
-                argv.forEach { free($0) }
-                try? pipe.fileHandleForWriting.close()
-                Task { @MainActor [weak self] in self?.fail() }
-            }
-            guard argv.allSatisfy({ $0 != nil }) else { return }
-            argv.append(nil)
-            _ = run(Int32(arguments.count), &argv)
-        }
-        thread.stackSize = 8 * 1024 * 1024
-        thread.start()
+        guard EmbeddedNode.shared.start(
+            nodeStart, arguments: [script.path, storage.root.path, server.path],
+            ready: { [weak self] data in
+                guard let self, self.status == .starting else { return }
+                guard let handoff = LocalLaunch(data: data) else { self.fail(); return }
+                self.open(handoff)
+            },
+            exited: { [weak self] in self?.fail() }
+        ) else { fail(); return }
 
         timeout = Task { [weak self] in
             try? await Task.sleep(for: .seconds(45))
             if !Task.isCancelled { self?.fail() }
-        }
-        // A single write smaller than PIPE_BUF. The native thread owns both
-        // descriptors, so Node never closes a descriptor that might be reused.
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var buffer = [UInt8](repeating: 0, count: 513)
-            let count = Darwin.read(pipe.fileHandleForReading.fileDescriptor, &buffer, buffer.count)
-            let handoff = count > 0 ? LocalLaunch(data: Data(buffer.prefix(count))) : nil
-            Task { @MainActor [weak self] in
-                guard let self, self.status == .starting else { return }
-                guard let handoff else { self.fail(); return }
-                self.open(handoff)
-            }
         }
     }
 

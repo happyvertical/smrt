@@ -19,7 +19,7 @@ import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /**
- * Runs the connection to the owner's computer (`lib/computer`), in a process
+ * Runs the shared mobile proxy for the owner's computer in a process
  * of its own. The control secret stays in this process, where the port is
  * certainly ours; the activity asks through messages.
  */

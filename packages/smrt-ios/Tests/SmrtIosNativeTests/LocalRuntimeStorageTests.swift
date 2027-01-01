@@ -27,6 +27,19 @@ final class LocalRuntimeStorageTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: marker), Data("saved".utf8))
     }
 
+    func testPairingIsExcludedFromBackupAndSeparateFromLocalData() throws {
+        let paired = try LocalRuntimeStorage.prepare(home: home, support: support, for: .paired)
+        XCTAssertEqual(paired.root.lastPathComponent, "SmrtPairedComputer")
+        XCTAssertEqual(try paired.root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+        XCTAssertEqual(try fm.attributesOfItem(atPath: paired.root.path)[.posixPermissions] as? Int, 0o700)
+        XCTAssertTrue(try fm.contentsOfDirectory(atPath: paired.root.path).isEmpty)
+        XCTAssertFalse(fm.fileExists(atPath: support.appendingPathComponent("SmrtLocalRuntime").path))
+        let local = try LocalRuntimeStorage.prepare(home: home, support: support)
+        try fm.removeItem(at: paired.root)
+        try fm.createSymbolicLink(at: paired.root, withDestinationURL: local.root)
+        XCTAssertThrowsError(try LocalRuntimeStorage.prepare(home: home, support: support, for: .paired))
+    }
+
     func testWrongSupportLocationIsRejectedBeforeCreatingState() {
         XCTAssertThrowsError(try LocalRuntimeStorage.prepare(home: home, support: home))
         XCTAssertFalse(fm.fileExists(atPath: support.path))

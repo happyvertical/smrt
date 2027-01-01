@@ -1,12 +1,9 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 
-const ENTRY = join(
-  dirname(fileURLToPath(import.meta.url)),
-  'computer',
-  'main.mjs',
-);
+// esbuild includes module names in the file. Keep checkout paths out of it.
+const WORKSPACE = resolve(import.meta.dirname, '../../../..');
+
 /** Native speedups `ws` tries to load and works without. */
 const OPTIONAL = ['bufferutil', 'utf-8-validate'];
 
@@ -15,8 +12,7 @@ async function licences(inputs) {
   const roots = new Set();
   for (const input of Object.keys(inputs)) {
     const root = /^.*node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/.exec(input)?.[0];
-    // esbuild names files from its working directory, which is `/` here.
-    if (root) roots.add(join('/', root));
+    if (root) roots.add(resolve(WORKSPACE, root));
   }
   const texts = [];
   for (const root of [...roots].sort()) {
@@ -31,10 +27,12 @@ async function licences(inputs) {
  * "Connect to my computer" as one file. `platform: 'node'` matters: `ws` gives
  * bundlers for other platforms a stub that always throws.
  */
-export async function bundleComputer(outfile) {
+export async function bundleComputer(entry, directory) {
+  const outfile = join(directory, 'computer.mjs');
+  await mkdir(directory, { recursive: true });
   const { build } = await import('esbuild');
   const { metafile } = await build({
-    entryPoints: [ENTRY],
+    entryPoints: [entry],
     outfile,
     bundle: true,
     platform: 'node',
@@ -45,7 +43,7 @@ export async function bundleComputer(outfile) {
     banner: {
       js: "import { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);",
     },
-    absWorkingDir: '/',
+    absWorkingDir: WORKSPACE,
     metafile: true,
     logLevel: 'warning',
   });

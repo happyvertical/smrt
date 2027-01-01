@@ -91,6 +91,14 @@ a technology-specific wrapper or competing public host without an explicit
 architecture decision. No Capacitor dependency for new shells. Do not create
 empty packages or advertise build commands ahead of support.
 
+### Mobile execution modes
+
+Android and iOS must support standalone, hosted and paired desktop execution.
+Applications choose which modes to offer. Neither a hosted page nor a page
+served by a paired computer inherits standalone device privileges. Both native
+hosts must pass the [shared conformance cases](../../packages/smrt-mobile/README.md#mobile-mode-parity).
+Platform-specific device features may still differ.
+
 ### Removal order
 
 1. Consolidate native hosting into the canonical platform packages. Android

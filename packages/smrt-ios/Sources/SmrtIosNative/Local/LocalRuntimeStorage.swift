@@ -6,17 +6,22 @@ struct LocalRuntimeStorage {
     enum Failure: Error { case invalidContainer, unsafeDirectory, protectionUnavailable }
     let root: URL
 
-    static func prepare() throws -> Self {
+    enum Purpose: String {
+        case standalone = "SmrtLocalRuntime"
+        case paired = "SmrtPairedComputer"
+    }
+
+    static func prepare(for purpose: Purpose = .standalone) throws -> Self {
         let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).resolvingSymlinksInPath()
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
         )
-        return try prepare(home: home, support: support)
+        return try prepare(home: home, support: support, for: purpose)
     }
 
     // A simulator may spell the system path /var/... instead of /private/var/....
     // Resolve only the trusted container. Walk its children without following links.
-    static func prepare(home: URL, support: URL) throws -> Self {
+    static func prepare(home: URL, support: URL, for purpose: Purpose = .standalone) throws -> Self {
         let container = home.resolvingSymlinksInPath()
         let expected = container.appendingPathComponent("Library/Application Support", isDirectory: true)
         guard support.resolvingSymlinksInPath().path == expected.path else { throw Failure.invalidContainer }
@@ -27,10 +32,17 @@ struct LocalRuntimeStorage {
         defer { close(library) }
         let parent = try directory("Application Support", under: library, privateMode: false)
         defer { close(parent) }
-        let name = "SmrtLocalRuntime"
-        let root = expected.appendingPathComponent(name, isDirectory: true)
+        let name = purpose.rawValue
+        var root = expected.appendingPathComponent(name, isDirectory: true)
         let fd = try directory(name, under: parent, privateMode: true)
         defer { close(fd) }
+        if purpose == .paired {
+            // A phone credential must not travel to a new device via backup.
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try root.setResourceValues(values)
+            return Self(root: root)
+        }
         for child in ["state", "data"] {
             let childFD = try directory(child, under: fd, privateMode: true)
             close(childFD)

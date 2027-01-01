@@ -8,12 +8,63 @@ export const CONFIG_FILE = 'smrt-android.json';
 const APPLICATION_ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
-const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'location', 'computer', 'media', 'files', 'auth', 'updates', 'uploads']);
+const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const LOCAL_KEYS = ['location', 'computer', 'media', 'files', 'auth', 'updates', 'uploads'];
+const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'cloud', ...LOCAL_KEYS]);
 
 export class ConfigError extends Error {}
 
 function check(condition, message) {
   if (!condition) throw new ConfigError(`${CONFIG_FILE}: ${message}`);
+}
+
+// Require a canonical HTTPS URL before writing Java properties, BuildConfig
+// constants and an App Link. Never turn a normalized lookalike into a callback.
+function cloudEndpoint(input, field) {
+  const message = `cloud.${field} must be a fixed HTTPS URL with an explicit path`;
+  check(typeof input === 'string' && input.length <= 2048 && URL.canParse(input), message);
+  const url = new URL(input);
+  check(
+    url.protocol === 'https:' && url.port !== '0' &&
+      url.hostname.length <= 253 &&
+      url.hostname.split('.').every((label) => HOST_LABEL.test(label)) &&
+      /^\/(?:[A-Za-z0-9_.~-]+\/)*[A-Za-z0-9_.~-]*$/.test(url.pathname) &&
+      input === url.origin + url.pathname,
+    message,
+  );
+  return url;
+}
+
+function parseCloud(value) {
+  check(
+    !LOCAL_KEYS.some((key) => Object.hasOwn(value, key)),
+    'cloud cannot be combined with local capabilities or computer mode',
+  );
+  const cloud = value.cloud;
+  const keys = ['home', 'signIn', 'authorization', 'callback', 'lifetimeSeconds'];
+  check(
+    cloud && typeof cloud === 'object' && !Array.isArray(cloud) &&
+      Object.keys(cloud).every((key) => keys.includes(key)),
+    'invalid cloud configuration',
+  );
+  const home = cloudEndpoint(cloud.home, 'home');
+  const signIn = cloudEndpoint(cloud.signIn, 'signIn');
+  const callback = cloudEndpoint(cloud.callback, 'callback');
+  const authorization = cloudEndpoint(cloud.authorization, 'authorization');
+  check(
+    home.origin === signIn.origin && home.origin === callback.origin,
+    'cloud home, signIn and callback must share an origin',
+  );
+  check(
+    new Set([home, signIn, callback, authorization].map((url) => url.href.replace(/\/$/, ''))).size === 4,
+    'cloud endpoints must be distinct',
+  );
+  const { lifetimeSeconds = 300 } = cloud;
+  check(
+    Number.isInteger(lifetimeSeconds) && lifetimeSeconds >= 1 && lifetimeSeconds <= 900,
+    'cloud.lifetimeSeconds must be an integer between 1 and 900',
+  );
+  return Object.freeze({ ...cloud, lifetimeSeconds });
 }
 
 /** Validate the parsed file; paths resolve against `directory`. */
@@ -43,6 +94,14 @@ export function parseConfig(value, directory) {
       COLOR.test(value.iconBackground),
     'iconBackground must be a #rrggbb colour',
   );
+  const product = {
+    applicationId: value.applicationId,
+    appDir: resolve(directory, value.app),
+    icon: resolve(directory, value.icon),
+    iconBackground: value.iconBackground,
+  };
+  if (value.cloud !== undefined)
+    return Object.freeze({ ...product, cloud: parseCloud(value) });
   for (const capability of ['location', 'computer', 'media', 'files'])
     check(
       value[capability] === undefined || typeof value[capability] === 'boolean',
@@ -52,10 +111,7 @@ export function parseConfig(value, directory) {
   const uploads = parseUploadConfig(value.uploads, session.auth?.upload);
   check(!uploads || value.media === true || value.files === true, 'uploads require media or files');
   return Object.freeze({
-    applicationId: value.applicationId,
-    appDir: resolve(directory, value.app),
-    icon: resolve(directory, value.icon),
-    iconBackground: value.iconBackground,
+    ...product,
     location: value.location === true,
     media: value.media === true,
     files: value.files === true,

@@ -11,6 +11,7 @@
         "LocalRuntimeFixture/**",
         "CLOUD-SESSION.md",
         "LOCAL-HOST.md",
+        "PAIRING.md",
         "Tests/**",
         "project.yml",
         "scripts/**",

@@ -13,6 +13,9 @@ persisted storage namespace. Cloud WKWebView stays bridge-free.
   location separate from the photo bytes.
 - [Local host](LOCAL-HOST.md) describes the one-app server bundle, native
   entry and loopback owner handoff. Run `node --test packages/smrt-ios/Tests/local-launch.test.mjs`.
+- [Desktop pairing](PAIRING.md) uses the same process reservation as standalone.
+  Keep the native control channel separate from the ephemeral WebView. Run
+  `swift test` for handoff and storage checks.
 - `CloudFixture/` preserves the warm/cold WebKit test. The opt-in
   [LocalRuntimeFixture](LocalRuntimeFixture/README.md) checks protected SQLite
   restart and custody refusals. Swift owns the private root in `Sources/SmrtIosNative/Local`.

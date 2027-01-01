@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-android",
   "version": "0.83.1",
-  "description": "Packages one smrt application as a standalone Android test app with a local Node server and native device capabilities",
+  "description": "Packages one SMRT application for Android with a local server, paired desktop or hosted HTTPS session",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
@@ -11,12 +11,16 @@
     "bin",
     "lib",
     "project",
+    "cloud/app/src",
+    "cloud/app/build.gradle.kts",
+    "CLOUD-SESSION.md",
     "NATIVE-SESSION-RELEASE.md",
     "UPLOADS.md",
-    "dist/device"
+    "dist/device",
+    "dist/computer"
   ],
   "scripts": {
-    "build": "node --check bin/smrt-android.mjs && node scripts/validate-android.mjs && npm run build:device",
+    "build": "node --check bin/smrt-android.mjs && node scripts/validate-android.mjs && npm run build:device && npm run build:computer",
     "validate:android": "node scripts/validate-android.mjs",
     "build:gradle": "./gradlew build",
     "test:gradle": "./gradlew test",
@@ -25,7 +29,8 @@
     "test:connected": "vitest run test/computer.test.mjs",
     "test:packed": "node test/packed.mjs",
     "build:device": "tsc -p tsconfig.device.json",
-    "prepack": "npm run build:device"
+    "prepack": "npm run build:device && npm run build:computer",
+    "build:computer": "node scripts/bundle-computer.mjs"
   },
   "repository": {
     "type": "git",
@@ -36,12 +41,9 @@
     "smrt-android": "./bin/smrt-android.mjs",
     "smrt-android-release": "./bin/smrt-android-release.mjs"
   },
-  "dependencies": {
+  "devDependencies": {
     "@happyvertical/smrt-access-relay": "workspace:*",
     "@happyvertical/smrt-connection-ticket": "workspace:*",
-    "esbuild": "0.28.2"
-  },
-  "devDependencies": {
     "@peculiar/x509": "2.2.0",
     "reflect-metadata": "0.2.2",
     "typescript": "6.0.3",
