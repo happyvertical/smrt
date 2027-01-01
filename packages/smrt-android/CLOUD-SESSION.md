@@ -34,8 +34,11 @@ smrt-android build --config android --out android/dist
 ```
 
 The command runs the shell's JVM tests and builds a debug APK with a
-`.dev` application ID suffix. Omit `--bundle` and `--node`. The `cloud`
-configuration is exclusive with `computer`, `media`, `files`, `location`,
+`.dev` application ID suffix. Add `--release` for an
+[unsigned release APK](NATIVE-SESSION-RELEASE.md#release-artifacts) with the
+configured application ID. Both builds use the same isolated cloud template
+and App Link. Omit `--bundle` and `--node`. The `cloud` configuration
+is exclusive with `computer`, `media`, `files`, `location`,
 `auth`, `uploads`, and `updates`. See the [standalone and paired build](README.md)
 for those settings. The standalone native token exchange and the hosted
 site's WebView cookie session are independent.

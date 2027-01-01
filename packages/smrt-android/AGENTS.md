@@ -7,6 +7,10 @@ execution in SMRT and OS integration in this package.
 - `bin/` and `lib/` hold the build command and its staging logic. `project/`
   is an APK template copied to the output folder. The published package only
   guarantees an executable bit on the command.
+- Keep native manifest grants identical across debug and release. Build
+  [unsigned release APKs](NATIVE-SESSION-RELEASE.md#release-artifacts) with
+  `--release`. Run `pnpm test:packed:release` for packaged release checks.
+  Signing stays separate from the builder.
 - `cloud/app/` is the isolated [hosted shell](CLOUD-SESSION.md). Stage only
   the shared Gradle wrapper, icons and themes with it. Keep the native device
   bridge and local server out. Run `sh project/gradlew -p cloud :app:testDebugUnitTest :app:lintDebug`

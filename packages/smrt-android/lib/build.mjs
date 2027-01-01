@@ -171,7 +171,7 @@ export async function stageComputer(
 export async function gradle(projectDir, task) {
   const child = spawn(
     'sh',
-    [join(projectDir, 'gradlew'), '--console=plain', '--quiet', task],
+    [join(projectDir, 'gradlew'), '--console=plain', '--quiet', task, '--no-watch-fs'],
     { cwd: projectDir, stdio: 'inherit' },
   );
   const code = await new Promise((done, fail) => {
@@ -202,13 +202,45 @@ async function writeProduct(project, config, version, name, settings) {
   );
 }
 
-async function assemble(project, config, version, outDir, log) {
-  log('building the app');
-  await gradle(project, ':app:testDebugUnitTest');
-  await gradle(project, ':app:assembleDebug');
-  const apk = join(resolve(outDir), `${config.applicationId}.dev-${version}.apk`);
-  await copyFile(join(project, 'app/build/outputs/apk/debug/app-debug.apk'), apk);
+// AGP aligns the APK when packaging it. Check the actual artifact before
+// handing it to the separate signing step, including 16 KB native pages.
+export async function checkReleaseApk(apk, applicationId, version, env = process.env) {
+  const sdk = env.ANDROID_HOME ?? env.ANDROID_SDK_ROOT;
+  function tool(name) {
+    const path = sdk && join(sdk, 'build-tools', '36.0.0', name);
+    return env[name.toUpperCase()] || (path && existsSync(path) ? path : name);
+  }
+  await run(tool('zipalign'), ['-c', '-P', '16', '4', apk]);
+  const { stdout } = await run(tool('aapt2'), ['dump', 'badging', apk]);
+  const identity = /^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/m.exec(stdout);
+  if (!identity || identity[1] !== applicationId || identity[2] !== String(versionCode(version)) ||
+      identity[3] !== version || /^application-debuggable\b/m.test(stdout))
+    throw new Error('Release APK has unexpected package, version or debug flags');
+}
+
+async function assemble(project, config, version, outDir, log, release) {
+  const variant = release ? 'Release' : 'Debug';
+  log(release ? 'building the unsigned release APK' : 'building the app');
+  // AGP registers the shared JVM suite for debug only. Run all configured
+  // unit tests, then assemble and inspect the requested artifact.
+  await gradle(project, ':app:test');
+  await gradle(project, `:app:assemble${variant}`);
+  const source = join(project, 'app/build/outputs/apk',
+    release ? 'release/app-release-unsigned.apk' : 'debug/app-debug.apk');
+  if (release) await checkReleaseApk(source, config.applicationId, version);
+  const file = release ? `${config.applicationId}-${version}-unsigned.apk` :
+    `${config.applicationId}.dev-${version}.apk`;
+  const apk = join(resolve(outDir), file);
+  await copyFile(source, apk);
   return { apk, bytes: (await stat(apk)).size };
+}
+
+// The CLI replaces inputs outside Gradle. A previous invocation can leave
+// mergeReleaseAssets with the old server and a new versionCode. Reset the
+// staged module and its project state together. Keep the shared Gradle cache.
+async function resetStagedProject(project) {
+  for (const entry of ['app', '.gradle', '.kotlin', 'build'])
+    await rm(join(project, entry), { recursive: true, force: true });
 }
 
 // Keep hosted pages out of the local and paired hosts altogether. Share the
@@ -219,7 +251,7 @@ export async function stageCloud(project, config) {
   const { hostname, pathname } = new URL(callback);
   const template = join(PACKAGE, 'project');
   await mkdir(project, { recursive: true });
-  await rm(join(project, 'app'), { recursive: true, force: true });
+  await resetStagedProject(project);
   for (const file of [
     'gradle', 'gradle.properties', 'gradlew', 'gradlew.bat',
     'settings.gradle.kts', 'build.gradle.kts',
@@ -245,13 +277,14 @@ export async function stageCloud(project, config) {
 }
 
 /**
- * Build a debug APK for a hosted site or a bundled local app.
+ * Build a debug or unsigned release APK for a hosted site or bundled app.
  */
 export async function buildAndroid({
   configDir,
   outDir,
   bundleDir,
   nodeVersion,
+  release = false,
   log = () => {},
 }) {
   const config = await readConfig(configDir);
@@ -262,16 +295,12 @@ export async function buildAndroid({
     const project = join(work, 'cloud');
     log('staging the hosted app');
     const version = await stageCloud(project, config);
-    return assemble(project, config, version, outDir, log);
+    return assemble(project, config, version, outDir, log, release);
   }
   const project = join(work, 'project');
   await mkdir(work, { recursive: true });
-  // Gradle's caches in the project survive; everything we write is replaced.
-  // An APK updated in place keeps the space of what it replaced.
-  for (const stale of ['app/src', 'app/build/outputs'])
-    await rm(join(project, stale), { recursive: true, force: true });
-
   if (!bundleDir) throw new Error('--bundle must name the staged server bundle');
+  await resetStagedProject(project);
   const bundle = resolve(bundleDir);
   const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
   const { version } = await read(join(config.appDir, 'package.json'));
@@ -292,11 +321,15 @@ export async function buildAndroid({
     filter: (path) => !generated.has(basename(path)),
   });
   const main = join(project, 'app/src/main');
-  const debug = join(project, 'app/src/debug');
-  await mkdir(debug, { recursive: true });
   const uploadsManifest = config.uploads ?
     await readFile(join(project, 'app/src/uploads/AndroidManifest.xml'), 'utf8') : null;
-  await writeFile(join(debug, 'AndroidManifest.xml'), nativeManifest(config, uploadsManifest));
+  // Both variants of the staged project must carry identical capability policy.
+  const manifest = nativeManifest(config, uploadsManifest);
+  for (const variant of ['debug', 'release']) {
+    const directory = join(project, 'app/src', variant);
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, 'AndroidManifest.xml'), manifest);
+  }
   const assets = join(main, 'assets');
   await mkdir(assets, { recursive: true });
   if (config.auth || config.updates) {
@@ -319,5 +352,5 @@ export async function buildAndroid({
 
   const name = server.env.SMRT_APP_SHELL_NAME;
   await writeProduct(project, config, version, name, `computer=${config.computer}`);
-  return { ...(await assemble(project, config, version, outDir, log)), server };
+  return { ...(await assemble(project, config, version, outDir, log, release)), server };
 }

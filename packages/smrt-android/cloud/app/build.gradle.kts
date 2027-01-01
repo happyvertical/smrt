@@ -43,6 +43,10 @@ android {
     }
 
     buildTypes {
+        release {
+            isDebuggable = false
+            signingConfig = null // Signing belongs to the app's separate release step.
+        }
         debug { applicationIdSuffix = ".dev" }
     }
 }

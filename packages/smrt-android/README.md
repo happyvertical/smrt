@@ -15,7 +15,8 @@ Use Node 26, JDK 21, Android SDK 36 and an Android NDK. Set `ANDROID_HOME` and
 `ANDROID_NDK_HOME` to your installed toolchain. Android 10 or later and ARM64
 are required. The build downloads a digest-verified community Node 26.12.1
 archive from the [fogtape release](https://github.com/fogtape/nodejs-mobile/releases/tag/v26.12.1-0).
-The full archive supplies `node:sqlite`. The package produces debug builds.
+The full archive supplies `node:sqlite`. The default build produces a debug
+APK. Add `--release` for an [unsigned release APK](NATIVE-SESSION-RELEASE.md#release-artifacts).
 
 Create a `smrt-android.json` alongside the PNG icon:
 
@@ -67,6 +68,20 @@ adb install -r android/dist/com.example.fieldnotes.dev-0.1.0.apk
 The app opens in standalone mode by default. Set `"computer": true` to offer
 the user a choice between this phone and their paired computer. Each mode
 keeps separate WebView storage and data.
+
+## Build an unsigned release APK
+
+```sh
+smrt-android build --release --config android --bundle path/to/bundle --out android/dist
+```
+
+For the example above with version `0.1.0`, this produces
+`android/dist/com.example.fieldnotes-0.1.0-unsigned.apk`. The hosted
+build accepts the same flag without `--bundle`. The release APK uses the
+configured application ID and leaves signing to the app owner. The default
+debug build keeps its separate `.dev` identity and data. See the
+[release steps](NATIVE-SESSION-RELEASE.md#release-artifacts) for toolchain,
+alignment, signing and upgrade checks.
 
 ## Native capabilities
 

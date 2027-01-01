@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { assertPageAligned, gradle, nodeArchive } from '../lib/build.mjs';
+import { assertPageAligned, checkReleaseApk, gradle, nodeArchive } from '../lib/build.mjs';
 import { nativeManifest } from '../lib/native-manifest.mjs';
 import { parseConfig, versionCode } from '../lib/config.mjs';
 import { excludesAndroid, stagePayload } from '../lib/payload.mjs';
@@ -66,10 +66,14 @@ describe('smrt-android.json', () => {
 
   it('adds only opted-in native permissions', () => {
     const empty = nativeManifest(parseConfig(valid, '/repo'));
-    assert.doesNotMatch(empty, /CAMERA|LOCATION|\.media|\.files/);
+    assert.doesNotMatch(empty, /CAMERA|LOCATION|\.media|\.files|\.photos/);
     const media = nativeManifest(parseConfig({ ...valid, media: true, files: true }, '/repo'));
     assert.match(media, /android.permission.CAMERA/);
     assert.match(media, /smrt.android.files/);
+    assert.match(media, /android:authorities="\$\{applicationId\}\.photos" android:exported="false"/);
+    const computer = nativeManifest(parseConfig({ ...valid, computer: true }, '/repo'));
+    assert.match(computer, /android.permission.CAMERA/);
+    assert.doesNotMatch(computer, /\.photos/);
     assert.doesNotMatch(media, /LOCATION/);
     const location = nativeManifest(parseConfig({ ...valid, location: true }, '/repo'));
     assert.match(location, /ACCESS_COARSE_LOCATION/);
@@ -321,8 +325,34 @@ it('runs a Gradle wrapper that is not executable', async () => {
     mode: 0o644,
   });
   await gradle(dir, ':app:build');
-  assert.match(await readFile(join(dir, 'ran'), 'utf8'), /:app:build/);
+  assert.match(await readFile(join(dir, 'ran'), 'utf8'), /:app:build --no-watch-fs/);
   await assert.rejects(gradle(dir, ':fail'), /Gradle :fail failed \(exit 1\)/);
+});
+
+it('checks zip alignment, version and production identity before exporting a release', async () => {
+  const apk = join(dir, 'app-release-unsigned.apk');
+  const env = { ZIPALIGN: join(dir, 'zipalign'), AAPT2: join(dir, 'aapt2') };
+  await writeFile(env.ZIPALIGN, `#!/bin/sh
+    [ "$1" = -c ] && [ "$2" = -P ] && [ "$3" = 16 ] && [ "$4" = 4 ] && [ -f "$5" ]
+  `, { mode: 0o700 });
+  await writeFile(env.AAPT2, `#!/bin/sh
+    [ "$1" = dump ] && [ "$2" = badging ] && cat "$3"
+  `, { mode: 0o700 });
+  const check = () => checkReleaseApk(apk, 'com.example.app', '1.2.3', env);
+  await assert.rejects(check(), /zipalign/);
+  const identity = "package: name='com.example.app' versionCode='1002003' versionName='1.2.3' platformBuildVersionCode='36'";
+  for (const badging of [
+    '',
+    identity.replace('com.example.app', 'com.example.app.dev'),
+    identity.replace('1002003', '1002002'),
+    identity.replace('1.2.3', '1.2.2'),
+    `${identity}\napplication-debuggable`,
+  ]) {
+    await writeFile(apk, badging);
+    await assert.rejects(check(), /unexpected package, version or debug flags/);
+  }
+  await writeFile(apk, identity);
+  await check();
 });
 
 it('requires 16 KB page alignment', () => {

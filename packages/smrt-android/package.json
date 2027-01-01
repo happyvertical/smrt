@@ -28,6 +28,7 @@
     "test": "vitest run",
     "test:connected": "vitest run test/computer.test.mjs",
     "test:packed": "node test/packed.mjs",
+    "test:packed:release": "node test/packed-release.mjs",
     "build:device": "tsc -p tsconfig.device.json",
     "prepack": "npm run build:device && npm run build:computer",
     "build:computer": "node scripts/bundle-computer.mjs"
@@ -45,6 +46,7 @@
     "@happyvertical/smrt-access-relay": "workspace:*",
     "@happyvertical/smrt-connection-ticket": "workspace:*",
     "@peculiar/x509": "2.2.0",
+    "fast-xml-parser": "5.12.1",
     "reflect-metadata": "0.2.2",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

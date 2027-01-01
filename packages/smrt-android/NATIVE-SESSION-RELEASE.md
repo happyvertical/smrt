@@ -43,14 +43,76 @@ The bundled app may call `updates.check` and `updates.install` with empty parame
 
 ## Release artifacts
 
-Run release tooling with an already-built, zip-aligned unsigned APK and the issuer's configured Android build tools. The current standalone packaging command produces development APKs. Release tooling remains a separate command.
+Use the same validated `smrt-android.json` as the debug build. Install
+Android SDK Build Tools 36.0.0 under `ANDROID_HOME`, or set `ZIPALIGN`
+and `AAPT2` to the corresponding tool paths. The build also accepts those
+tools on `PATH`. It runs the shared JVM tests, assembles the release
+variant, checks zip alignment including 16 KB native pages, and checks
+the package name, version and debug flag in the resulting APK.
+
+For an app with `applicationId` set to `com.example.fieldnotes` and version
+`1.2.3`, use the following commands. The [hosted build](CLOUD-SESSION.md)
+omits `--bundle path/to/bundle` and uses its own isolated browser template.
 
 ```sh
-smrt-android-release sign aligned-unsigned.apk signed.apk
-smrt-android-release manifest signed.apk latest.json \
-  --app-id interactive.example --version-name 1.2.3 --build 1002003 \
-  --url https://release.example/android/signed/signed.apk \
-  --checksum signed.apk.sha256
+smrt-android build --release --config android --bundle path/to/bundle --out android/dist
+unsigned=android/dist/com.example.fieldnotes-1.2.3-unsigned.apk
+tools="$ANDROID_HOME/build-tools/36.0.0"
+"$tools/zipalign" -c -P 16 4 "$unsigned"
+"$tools/aapt2" dump badging "$unsigned"
+"$tools/aapt2" dump xmltree --file AndroidManifest.xml "$unsigned"
 ```
 
+Review the merged manifest before signing. The bundled app's generated
+permissions, verified callback URLs, providers and upload services follow
+the same capability choices in both variants. The release ID is exactly
+`com.example.fieldnotes`. The default debug build uses
+`com.example.fieldnotes.dev` and a separate data directory. The version
+code for `1.2.3` is `1002003`, computed as major times a million plus minor
+times a thousand plus patch, with a minimum of 1.
+
+You can reuse the same output directory for upgrades. The builder recreates
+the staged Android module and Gradle project state under `work/` so an
+earlier server cannot be reused with a new version code. Keep source files
+and signing material outside that generated staging area.
+
+### Sign and verify
+
+The builder needs no signing key. Pass its aligned, unsigned APK directly
+to the separate signing command with the app owner's configured credentials.
+
+```sh
+export APKSIGNER="$tools/apksigner"
+signed=android/dist/com.example.fieldnotes-1.2.3.apk
+smrt-android-release sign "$unsigned" "$signed"
+"$APKSIGNER" verify --verbose --print-certs "$signed"
+"$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 --max-sdk-version 27 "$signed"
+smrt-android-release manifest "$signed" android/dist/latest.json \
+  --app-id com.example.fieldnotes --version-name 1.2.3 --build 1002003 \
+  --url https://release.example/android/signed/com.example.fieldnotes-1.2.3.apk \
+  --checksum "$signed.sha256"
+```
+
+For this APK, [apksigner](https://developer.android.com/tools/apksigner) checks
+v3 over the manifest’s supported Android versions. The second invocation
+checks v2 separately for API levels 24–27. Both must identify the same
+single certificate. These checks leave the app’s minimum SDK unchanged.
+
 Set `APKSIGNER` if it is outside `PATH`. Signing also requires `keytool`, `SMRT_APK_KEYSTORE`, `SMRT_APK_KEY_ALIAS`, and `SMRT_APK_KEYSTORE_PASSWORD_FILE` or `SMRT_APK_KEYSTORE_PASSWORD`. A different key password can be provided via `SMRT_APK_KEY_PASSWORD_FILE` or `SMRT_APK_KEY_PASSWORD`. Password values stay in the environment or supplied files. The command emits the signer fingerprint after verifying v2 and v3 signatures and the keystore certificate. Publish the verified APK before its manifest. The manifest's configured app ID and build must match the APK.
+
+### Test an upgrade
+
+Use a disposable test key and an isolated emulator. Prepare two release
+APKs with the same application ID, the same test signer, and increasing
+version codes. Also prepare a default debug build. Set `emulator` to
+the emulator serial and the APK variables to the corresponding files.
+
+1. Run `adb -s "$emulator" install "$first_signed"`. Save a local record
+   in the release app and note its ID and value.
+2. Run `adb -s "$emulator" install "$debug_apk"`. Open the separate
+   `.dev` app and confirm it cannot see the release record.
+3. Run `adb -s "$emulator" install -r "$next_signed"` without uninstalling
+   or clearing storage. Open the upgraded release app, confirm the new
+   build number and check that the record ID and value are unchanged.
+
+Keep the test key and test builds out of distribution.
