@@ -12,6 +12,7 @@ import WorkspaceAccountMenu from '../components/workspace/admin-shell/WorkspaceA
 import { M } from '../i18n/strings.workspace.js';
 
 export interface Props {
+  /** Use the host controller that admits each tenant and owns the active session. */
   connections: ShellConnections;
   /** Provide safe labels for the choices the host wants to offer. Omit to hide the picker. */
   label?: (connection: ShellConnection) => string;
