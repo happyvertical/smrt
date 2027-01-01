@@ -10,7 +10,7 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const LOCAL_KEYS = ['location', 'computer', 'media', 'files', 'auth', 'updates', 'uploads'];
-const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'cloud', ...LOCAL_KEYS]);
+const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'cloud', 'client', 'clientOrigin', ...LOCAL_KEYS]);
 
 export class ConfigError extends Error {}
 
@@ -21,7 +21,9 @@ function check(condition, message) {
 // Require a canonical HTTPS URL before writing Java properties, BuildConfig
 // constants and an App Link. Never turn a normalized lookalike into a callback.
 function cloudEndpoint(input, field) {
-  const message = `cloud.${field} must be a fixed HTTPS URL with an explicit path`;
+  const originOnly = field === 'clientOrigin';
+  const message = originOnly ? 'clientOrigin must be a canonical HTTPS origin without a path' :
+    `cloud.${field} must be a fixed HTTPS URL with an explicit path`;
   check(typeof input === 'string' && input.length <= 2048 && URL.canParse(input), message);
   const url = new URL(input);
   check(
@@ -29,18 +31,13 @@ function cloudEndpoint(input, field) {
       url.hostname.length <= 253 &&
       url.hostname.split('.').every((label) => HOST_LABEL.test(label)) &&
       /^\/(?:[A-Za-z0-9_.~-]+\/)*[A-Za-z0-9_.~-]*$/.test(url.pathname) &&
-      input === url.origin + url.pathname,
+      input === (originOnly ? url.origin : url.origin + url.pathname),
     message,
   );
   return url;
 }
 
-function parseCloud(value) {
-  check(
-    !LOCAL_KEYS.some((key) => Object.hasOwn(value, key)),
-    'cloud cannot be combined with local capabilities or computer mode',
-  );
-  const cloud = value.cloud;
+function parseCloud(cloud) {
   const keys = ['home', 'signIn', 'authorization', 'callback', 'lifetimeSeconds'];
   check(
     cloud && typeof cloud === 'object' && !Array.isArray(cloud) &&
@@ -65,6 +62,29 @@ function parseCloud(value) {
     'cloud.lifetimeSeconds must be an integer between 1 and 900',
   );
   return Object.freeze({ ...cloud, lifetimeSeconds });
+}
+
+// Android App Links match host and path independently of the HTTPS port.
+// Keep both receivers unambiguous even if a provider normalizes trailing slashes.
+function checkClientEndpoints({ cloud, clientOrigin }, { auth, updates }) {
+  const reserved = 'appassets.androidplatform.net';
+  for (const endpoint of [
+    clientOrigin, cloud?.home, cloud?.authorization, auth?.authorizeUrl, auth?.redirectUrl,
+    auth?.tokenUrl, auth?.upload?.origin, updates?.manifestUrl,
+  ]) {
+    if (endpoint) check(new URL(endpoint).hostname !== reserved, 'packaged client origin is reserved');
+  }
+  if (!cloud || !auth) return;
+  const route = (endpoint) => {
+    const { hostname, pathname } = new URL(endpoint);
+    return hostname + pathname.replace(/\/$/, '');
+  };
+  check(
+    ![cloud.home, cloud.signIn, cloud.authorization, cloud.callback].some(
+      (url) => route(url) === route(auth.redirectUrl),
+    ) && ![auth.authorizeUrl, auth.tokenUrl].some((url) => route(url) === route(cloud.callback)),
+    'cloud and native callback routes must be distinct',
+  );
 }
 
 /** Validate the parsed file; paths resolve against `directory`. */
@@ -100,14 +120,35 @@ export function parseConfig(value, directory) {
     icon: resolve(directory, value.icon),
     iconBackground: value.iconBackground,
   };
-  if (value.cloud !== undefined)
-    return Object.freeze({ ...product, cloud: parseCloud(value) });
+  if (value.client !== undefined) {
+    check(
+      typeof value.client === 'string' && value.client.trim() !== '' &&
+        !/^[a-z][a-z0-9+.-]*:/i.test(value.client) && !value.client.includes('\0'),
+      'client must be a local path to the built static site',
+    );
+    product.clientDir = resolve(directory, value.client);
+  }
+  if (value.clientOrigin !== undefined) {
+    check(product.clientDir && value.cloud === undefined, 'clientOrigin requires a client without cloud');
+    product.clientOrigin = cloudEndpoint(value.clientOrigin, 'clientOrigin').origin;
+  }
+  if (value.cloud !== undefined) {
+    product.cloud = parseCloud(value.cloud);
+    if (!product.clientDir) {
+      check(
+        !LOCAL_KEYS.some((key) => Object.hasOwn(value, key)),
+        'cloud cannot be combined with local capabilities without a packaged client',
+      );
+      return Object.freeze(product);
+    }
+  }
   for (const capability of ['location', 'computer', 'media', 'files'])
     check(
       value[capability] === undefined || typeof value[capability] === 'boolean',
       `${capability} must be true or false`,
     );
   const session = parseNativeSessionConfig(value);
+  if (product.clientDir) checkClientEndpoints(product, session);
   const uploads = parseUploadConfig(value.uploads, session.auth?.upload);
   check(!uploads || value.media === true || value.files === true, 'uploads require media or files');
   return Object.freeze({

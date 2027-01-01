@@ -14,6 +14,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.PersistableBundle;
 import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -31,6 +32,7 @@ final class SmrtUploads {
     static final int JOB_ID = 0x534d5255;
     static final int NOTIFICATION_ID = 0x534d5255;
     static final String CHANNEL_ID = "smrt_uploads";
+    static final String DISPATCH_KEY = "smrt_upload_dispatch";
 
     interface Watcher {
         void changed(Map<String, Object> record);
@@ -79,7 +81,8 @@ final class SmrtUploads {
         }
         try {
             if (Build.VERSION.SDK_INT >= 34) return kickUserInitiated(app, binding);
-            ContextCompat.startForegroundService(app, new Intent(app, SmrtUploadForegroundService.class));
+            ContextCompat.startForegroundService(app, new Intent(app, SmrtUploadForegroundService.class)
+                .putExtra(DISPATCH_KEY, binding.getDispatchKey()));
             return true;
         } catch (RuntimeException e) {
             // Missing permission, or the app is not visible.
@@ -102,7 +105,10 @@ final class SmrtUploads {
         }
         // Not persisted: after a reboot Android drops a user-initiated job
         // that is waiting to retry, so the app starts it again when it opens.
+        PersistableBundle extras = new PersistableBundle();
+        extras.putString(DISPATCH_KEY, binding.getDispatchKey());
         JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(app, SmrtUploadJobService.class))
+            .setExtras(extras)
             .setUserInitiated(true)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setEstimatedNetworkBytes(0, Math.max(1, bytes))

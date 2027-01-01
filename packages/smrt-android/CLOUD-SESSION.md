@@ -3,7 +3,7 @@
 Build a single-site HTTPS app using the Android system WebView and a browser
 sign-in. This build requires Node 26 on the build machine, JDK 21, and
 Android SDK 36 with `ANDROID_HOME` set. It runs on Android 10 or later.
-The APK contains neither an embedded server nor a native device bridge.
+The hosted-only APK contains neither an embedded server nor a native device bridge.
 It needs no NDK, staged server bundle, or Android Node archive.
 
 ## Build
@@ -37,11 +37,28 @@ The command runs the shell's JVM tests and builds a debug APK with a
 `.dev` application ID suffix. Add `--release` for an
 [unsigned release APK](NATIVE-SESSION-RELEASE.md#release-artifacts) with the
 configured application ID. Both builds use the same isolated cloud template
-and App Link. Omit `--bundle` and `--node`. The `cloud` configuration
-is exclusive with `computer`, `media`, `files`, `location`,
-`auth`, `uploads`, and `updates`. See the [standalone and paired build](README.md)
-for those settings. The standalone native token exchange and the hosted
-site's WebView cookie session are independent.
+and App Link. Omit `--bundle` and `--node` for a hosted-only build.
+A hosted-only APK rejects native capabilities.
+
+## Combine with offline capture
+
+Add a [packaged client](README.md#build-a-packaged-client) to the same
+configuration to enable local device capabilities. The app starts its
+trusted client directly. Its native **Cloud** button opens the same hosted
+browser in the `:cloud` process with WebView storage scoped to the four
+configured cloud endpoints. An unchanged configuration retains its storage
+across upgrades. Changing an endpoint or moving from a hosted-only build
+starts a separate browser profile and may require signing in again.
+An App Link goes straight to that browser even on a cold start. **Offline**
+opens the trusted launcher with no callback data. Neither action requires
+Node. A cloud browser return cannot authorize uploads or transfer a session
+to the client.
+
+For native authorization, configure a separate `auth.redirectUrl` with a
+different host or path from every cloud route. Keep the cloud callback
+separate from native authorization and token endpoints too. Verify both
+associations. Hosted sign-out affects the site session. Apps that offer
+native sign-in use `auth.signOut` separately when ending the native session.
 
 ## Configure browser sign-in
 

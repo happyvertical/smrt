@@ -24,6 +24,18 @@ class CloudBrowserTest {
     private val file get() = File(folder.root, "pending")
     private val store get() = FileBrowserReturnStore(file)
 
+    @Test fun composedStorageAndPendingReturnBelongToOneCloudDestination() {
+        val client = CloudBrowserConfiguration(home, kickoff, provider, callback, 30, true)
+        val upgrade = CloudBrowserConfiguration(home, kickoff, provider, callback, 45, true)
+        val changed = CloudBrowserConfiguration(home + "other", kickoff, provider, callback, 30, true)
+        assertEquals("smrt-cloud", config.storageSuffix)
+        assertTrue(client.storageSuffix.matches(Regex("smrt-cloud-[a-zA-Z0-9_-]{43}")))
+        assertEquals(client.storageSuffix, upgrade.storageSuffix)
+        assertFalse(client.storageSuffix == changed.storageSuffix)
+        handoff()
+        assertFalse(CloudBrowserFlow(client, store, now + 20).accept(returned, now + 21))
+    }
+
     @Test fun rejectInvalidConfiguration() {
         for (value in listOf(
             "http://work.example:8443/", "${home}a//b", "${home}x/../y", "${home}%2f",

@@ -8,10 +8,12 @@ import java.security.MessageDigest
 import org.json.JSONObject
 
 internal class UploadBinding(
+    val dispatchKey: String,
     val store: UploadStore,
     val runner: UploadRunner,
     val protocol: Map<String, Any>,
     private val isActive: () -> Boolean,
+    val authorized: () -> Boolean,
 ) {
     fun active(): Boolean = isActive()
 }
@@ -36,10 +38,15 @@ internal object UploadRuntime {
         }
     }.getOrNull()
 
+    /** An OS retry may outlive a logout or an in-place upgrade. Never start the next owner's queue. */
+    fun dispatchKey(queue: String, epoch: String): String = UploadEngine.hex(
+        MessageDigest.getInstance("SHA-256").digest("$queue\n$epoch".toByteArray()),
+    )
+
     @JvmStatic
-    fun fromAssets(context: Context): UploadBinding? = runCatching {
+    fun fromAssets(context: Context, scheduled: String?): UploadBinding? = runCatching {
         val config = config(context) ?: return null
-        binding(context, DeviceFileStore(context), config)
+        binding(context, DeviceFileStore(context), config)?.takeIf { it.dispatchKey == scheduled }
     }.getOrNull()
 
     @Synchronized
@@ -49,10 +56,13 @@ internal object UploadRuntime {
         val scope = UploadJson.string(protocol["scope"]) ?: return null
         val origin = UploadPolicy.validateProtocol(protocol, false)
         val session = AndroidSessionStore(app)
-        val identity = session.uploadIdentity(scope, origin) ?: return null
+        val grant = session.uploadGrant(scope, origin) ?: return null
+        val identity = grant.identity
+        val policy = if (BuildConfig.SMRT_CLIENT) files.grant().destination else UploadJson.write(protocol)
         val key = UploadEngine.hex(MessageDigest.getInstance("SHA-256")
-            .digest("$identity\n${UploadJson.write(protocol)}".toByteArray()))
-        if (currentKey == key) return current
+            .digest("$identity\n$policy".toByteArray()))
+        val dispatch = dispatchKey(key, grant.epoch)
+        if (currentKey == dispatch) return current
 
         val store = UploadStore(File(app.filesDir, "${UploadPolicy.UPLOADS_DIR_NAME}/$key"))
         val source = object : UploadSource {
@@ -61,15 +71,16 @@ internal object UploadRuntime {
 
             override fun open(id: String): InputStream? = files.open(id)
         }
-        val sessionMatches = { session.uploadIdentity(scope, origin) == identity }
+        val sessionMatches = { session.uploadGrant(scope, origin) == grant }
+        val liveToken = { session.accessToken(scope, origin, identity, grant.epoch) }
         val runner = UploadRunner(store, source, false, object : UploadRunner.Host {
             override fun active(): Boolean = sessionMatches()
-            override fun token(): String? = session.accessToken(scope, origin, identity)
+            override fun token(): String? = liveToken()
             override fun changed(record: Map<String, Any>) = SmrtUploads.changed(record)
         })
         // Never hold the runtime lock across a socket disconnect.
-        current = UploadBinding(store, runner, protocol, sessionMatches)
-        currentKey = key
+        current = UploadBinding(dispatch, store, runner, protocol, sessionMatches) { liveToken() != null }
+        currentKey = dispatch
         return current
     }
 }

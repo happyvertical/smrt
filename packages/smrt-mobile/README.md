@@ -11,13 +11,28 @@ and [iOS](../smrt-ios/README.md). Apps select their platform package.
 | Hosted | [Cloud build](../smrt-android/CLOUD-SESSION.md) | [CloudBrowserSession](../smrt-ios/CLOUD-SESSION.md) |
 | Paired desktop | [Computer option](../smrt-android/README.md) | [PairedBrowserView](../smrt-ios/PAIRING.md) |
 
-Each app chooses the modes it exposes. A hosted or paired page receives no
-standalone device bridge. A phone losing connectivity retains its pairing.
-Forgetting the computer or revoking access ends it.
+Each app chooses the modes it exposes. Offline capture is independent of
+backend execution. A trusted client bundled with the app can request opted-in
+device operations even when the app has no Node runtime. Only the packaged
+main frame can use that client's bridge. Hosted and paired pages have separate
+browser state and receive no device bridge. A phone losing connectivity
+retains its pairing. Forgetting the computer or revoking access ends it.
 
 Both native suites run [the same cases](test/parity/fixtures/mobile-modes.json)
-for page isolation, pairing state and one-use browser returns. Add shared
-cases here when a mode changes. The [mobile workflow](../../.github/workflows/mobile.yml)
+for page isolation, pairing state, one-use browser returns and permission to
+resume pending work. The hosted callback must work after a cold start without
+a local server. It cannot satisfy a native grant or resume a transfer.
+
+- `packagedPages` substitutes the platform's trusted origin for `{client}`.
+  A sender from another origin or a nested frame cannot use the bridge.
+- `queued` records the original account, tenant and destination. Each `resume`
+  case varies one condition. A packaged client must explicitly request
+  resumption with a live grant matching all three. A foreground transition
+  alone is insufficient. The platform keeps file bytes private.
+
+When adding a capability, extend this fixture and both native suites.
+Run `pnpm --filter @happyvertical/smrt-mobile build` to check coverage
+of the shared cases. The [mobile workflow](../../.github/workflows/mobile.yml)
 also compiles a Swift consumer, checks the contents of the Android APKs
 built from the packed CLI and runs both generated pairing clients against
 a desktop listener.

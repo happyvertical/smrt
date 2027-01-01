@@ -22,7 +22,12 @@ internal class NativeAuth(private val activity: Activity) {
                 }
                 val store = AndroidSessionStore(activity)
                 when (method) {
-                    "auth.status" -> reply.success(store.status())
+                    "auth.status" -> {
+                        val destination = if (BuildConfig.SMRT_CLIENT) {
+                            FileGrant.reader(activity).invoke().destination
+                        } else null
+                        reply.success(store.status(fileDestination = destination))
+                    }
                     "auth.cancel" -> {
                         store.cancel()
                         reply.success(store.status())

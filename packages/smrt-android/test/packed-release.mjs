@@ -1,7 +1,7 @@
 // Build from the packed CLI in isolation, without any signing keys or devices.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { inspectManifest, sdkTool } from './apk-manifest.mjs';
@@ -43,7 +43,9 @@ function verifyLink(activity, callback) {
   assert.deepEqual(links[0].data, [{ scheme: 'https', host: hostname, path: pathname }]);
 }
 
-function verifyLocal(manifest, entries, enabled) {
+function verifyLocal(manifest, entries, capabilities, server) {
+  const enabled = Boolean(capabilities.uploads);
+  const computer = Boolean(capabilities.computer);
   const app = manifest.application;
   const permissions = manifest['uses-permission'].map(({ name }) => name);
   assert.ok(permissions.includes('android.permission.INTERNET'));
@@ -55,7 +57,7 @@ function verifyLocal(manifest, entries, enabled) {
   ]) {
     assert.equal(permissions.includes(`android.permission.${permission}`), enabled, permission);
   }
-  for (const key of ['media', 'files', 'location', 'auth', 'updates', 'uploads', 'computer']) {
+  for (const key of ['media', 'files', 'location', 'auth', 'updates', 'uploads']) {
     const flag = app['meta-data'].find(({ name }) => name === `com.happyvertical.smrt.android.${key}`);
     assert.equal(flag?.value ?? 'false', String(enabled), key);
   }
@@ -76,7 +78,23 @@ function verifyLocal(manifest, entries, enabled) {
   if (callback) verifyLink(callback, full.auth.redirectUrl);
   const service = (type) => app.service.find(({ name }) => name === host + type);
   assert.equal(service('ServerService').exported, 'false');
-  assert.equal(service('ComputerService').enabled ?? 'true', String(enabled));
+  assert.equal(service('ComputerService').enabled ?? 'true', String(computer));
+  assert.equal(service('ServerService').enabled ?? 'true', String(server));
+  assert.equal(entries.includes('assets/computer/computer.mjs'), computer);
+  const flag = app['meta-data'].find(({ name }) => name === 'com.happyvertical.smrt.android.computer');
+  assert.equal(flag?.value ?? 'false', String(computer));
+  const optional = app.activity.find(({ name }) => name === host + 'StandaloneActivity');
+  assert.equal(optional.exported, 'false');
+  assert.equal(optional.enabled ?? 'true', String(Boolean(capabilities.client) && server));
+  const website = app.activity.find(({ name }) => name === 'com.happyvertical.smrt.androidcloud.CloudActivity');
+  assert.equal(Boolean(website), Boolean(capabilities.cloud));
+  if (website) {
+    verifyLink(website, cloud.callback);
+    assert.equal(website.process, ':cloud');
+    // apkanalyzer also emits the compiled LAUNCH_SINGLE_TASK value.
+    assert.ok(['singleTask', '2'].includes(website.launchMode));
+    assert.equal(website['intent-filter'].length, 1);
+  }
   const job = service('SmrtUploadJobService');
   const foreground = service('SmrtUploadForegroundService');
   assert.equal(Boolean(job), enabled);
@@ -89,9 +107,11 @@ function verifyLocal(manifest, entries, enabled) {
     const type = foreground.foregroundServiceType;
     assert.ok(type === 'dataSync' || Number(type) === 1, `Expected dataSync, got ${type}`);
   }
-  for (const file of ['assets/server.zip', 'assets/server.json', 'lib/arm64-v8a/libnode.so'])
-    assert.ok(entries.includes(file), file);
-  for (const file of ['assets/uploads.json', 'assets/smrt-native-session.json', 'assets/computer/computer.mjs'])
+  for (const file of ['assets/server.zip', 'assets/server.json', 'lib/arm64-v8a/libnode.so', 'lib/arm64-v8a/libsmrthost.so'])
+    assert.equal(entries.includes(file), server, file);
+  for (const file of ['assets/smrt-client/index.html', 'assets/smrt-client/_app/app.js'])
+    assert.equal(entries.includes(file), Boolean(capabilities.client), file);
+  for (const file of ['assets/uploads.json', 'assets/smrt-native-session.json'])
     assert.equal(entries.includes(file), enabled, file);
 }
 
@@ -114,11 +134,56 @@ function put(file, contents) {
   writeFileSync(path(file), contents);
 }
 
-function build(applicationId, capabilities, patch = 3) {
+// The Android-only CI install deliberately excludes smrt-web. With --with-web,
+// also exercise the generated reports through its packed public entry point.
+function verifyPackedResolver() {
+  const cwd = join(import.meta.dirname, '../../smrt-web');
+  const [{ filename, name }] = JSON.parse(execFileSync('npm', [
+    'pack', '--offline', '--ignore-scripts', '--json', '--pack-destination', dir,
+  ], { cwd, encoding: 'utf8' }));
+  const dest = path('node_modules/' + name);
+  mkdirSync(dest, { recursive: true });
+  execFileSync('tar', ['xf', path(filename), '--strip-components=1', '-C', dest]);
+  const { dependencies } = JSON.parse(readFileSync(join(dest, 'package.json'), 'utf8'));
+  for (const dep of Object.keys(dependencies)) {
+    const link = join(dest, 'node_modules', dep);
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(realpathSync(join(cwd, 'node_modules', dep)), link, 'junction');
+  }
+  put('consumer.mjs', `
+    import assert from 'node:assert/strict';
+    import { readFileSync } from 'node:fs';
+    import { resolveShellCapabilities } from '@happyvertical/smrt-web';
+    const offer = (app, patch = 3) => JSON.parse(readFileSync(
+      'out/com.example.' + app + '-1.2.' + patch + '-unsigned.apk.capabilities.json', 'utf8',
+    ));
+    const resolve = (preset, report) => resolveShellCapabilities({ preset }, report);
+    assert.equal(resolve('offline-capable', offer('offline', 4)).offline, true);
+    assert.equal(resolve('local-and-cloud', offer('offline')).local, true);
+    const api = offer('api');
+    assert.equal(resolveShellCapabilities({ preset: 'offline-capable', hostedUI: false }, api).cloud, true);
+    assert.throws(() => resolve('hosted', api), /Unsupported/);
+    const computer = offer('packed');
+    assert.equal(resolve('paired', computer).paired, true);
+    assert.equal(resolveShellCapabilities({ preset: 'local-and-cloud', hostedUI: false }, computer).cloud, true);
+    assert.throws(() => resolve('hosted', computer), /Unsupported/);
+    assert.equal(resolve('hosted', offer('hosted')).hostedUI, true);
+    assert.throws(() => resolve('standalone', offer('offline', 4)), /Unsupported/);
+    assert.throws(() => resolve('offline-capable', offer('hosted')), /Unsupported/);
+    assert.throws(() => resolve('paired', offer('offline')), /Unsupported/);
+    assert.throws(() => resolve('hosted', offer('minimal')), /Unsupported/);
+  `);
+  execFileSync(process.execPath, ['consumer.mjs'], { cwd: dir, stdio: 'inherit' });
+  process.stdout.write('Verified Android build reports against the installed SMRT web resolver.\n');
+}
+
+function build(applicationId, capabilities, patch = 3, server = !capabilities.cloud) {
   const version = `1.2.${patch}`;
   const entry = `export const version = '${version}';`;
   put('app/package.json', JSON.stringify({ name: 'Release', version }));
   put('bundle/resources/app/build/index.js', entry);
+  put('client/index.html', '<script type="module" src="_app/app.js"></script>');
+  put('client/_app/app.js', entry);
   put('android/smrt-android.json', JSON.stringify({
     version: 1, app: '../app', applicationId, icon: 'icon.png', iconBackground: '#ffffff',
     ...capabilities,
@@ -126,7 +191,7 @@ function build(applicationId, capabilities, patch = 3) {
   execFileSync(process.execPath, [
     path('package/bin/smrt-android.mjs'), 'build', '--release',
     '--config', path('android'), '--out', path('out'),
-    ...(capabilities.cloud ? [] : ['--bundle', path('bundle')]),
+    ...(server ? ['--bundle', path('bundle')] : []),
   ], { stdio: 'inherit' });
   const apk = path(`out/${applicationId}-${version}-unsigned.apk`);
   execFileSync(sdkTool('zipalign'), ['-c', '-P', '16', '4', apk]);
@@ -136,8 +201,29 @@ function build(applicationId, capabilities, patch = 3) {
   assert.match(signature.stderr, /Missing META-INF\/MANIFEST.MF|No signatures/);
   const manifest = inspectManifest(apk, { appId: applicationId, version, code: 1002000 + patch, debug: false });
   const entries = execFileSync('unzip', ['-Z1', apk], { encoding: 'utf8' }).split('\n');
-  if (capabilities.cloud) return verifyCloud(manifest, entries);
-  verifyLocal(manifest, entries, Boolean(capabilities.uploads));
+  const report = JSON.parse(readFileSync(apk + '.capabilities.json', 'utf8'));
+  assert.deepEqual(report, {
+    packagedUI: Boolean(capabilities.client || server),
+    hostedUI: Boolean(capabilities.cloud),
+    local: server, cloud: true, paired: Boolean(capabilities.computer), offline: Boolean(capabilities.client),
+  });
+  if (capabilities.cloud && !capabilities.client) return verifyCloud(manifest, entries);
+  verifyLocal(manifest, entries, capabilities, server);
+  if (capabilities.client) {
+    if (!capabilities.computer)
+      assert.ok(!entries.some((entry) => entry.includes('barhopper')), 'unrequested paired scanner');
+    const installed = execFileSync('unzip', ['-p', apk, 'assets/smrt-client/smrt-shell.json'], { encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(installed), report);
+    const script = execFileSync('unzip', ['-p', apk, 'assets/smrt-client/_app/app.js'], { encoding: 'utf8' });
+    assert.equal(script, entry, 'The APK contains a stale client');
+    if (capabilities.clientOrigin) {
+      const dex = entries.filter((file) => /^classes\d*\.dex$/.test(file));
+      const bytes = execFileSync('unzip', ['-p', apk, ...dex], { maxBuffer: 96_000_000 });
+      assert.ok(bytes.includes(capabilities.clientOrigin + '/\0'), 'missing client HTTPS origin');
+      assert.ok(!bytes.includes('Lcom/happyvertical/smrt/androidcloud/CloudActivity;'));
+    }
+  }
+  if (!server) return;
   put('server.zip', execFileSync('unzip', ['-p', apk, 'assets/server.zip']));
   const bundled = execFileSync('unzip', ['-p', path('server.zip'), 'app/build/index.js'], { encoding: 'utf8' });
   assert.equal(bundled, entry, 'The APK contains a stale server');
@@ -162,13 +248,18 @@ try {
   put('bundle/resources/licenses/LICENSE', 'MIT');
 
   // Reuse one output folder so stale release manifests and assets are visible.
+  const composed = { ...full, client: '../client', computer: false, cloud };
+  build('com.example.api', { client: '../client', clientOrigin: 'https://api.example.test:8443' }, 3, false);
+  build('com.example.offline', composed, 3, true);
+  build('com.example.offline', composed, 4, false);
   build('com.example.packed', full);
   const initial = build('com.example.minimal', {});
   // Keep app identity, capabilities and payload length constant across upgrades.
   const upgraded = build('com.example.minimal', {}, 4);
   assert.notEqual(upgraded, initial, 'The upgraded APK reuses the previous server identity');
   build('com.example.hosted', { cloud });
-  process.stdout.write('Verified unsigned Android release APKs with all, minimal and hosted capabilities.\n');
+  if (process.argv.includes('--with-web')) verifyPackedResolver();
+  process.stdout.write('Verified unsigned Android release APKs with composed, offline, all, minimal and hosted capabilities.\n');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

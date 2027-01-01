@@ -92,6 +92,8 @@ internal class AndroidSessionStore(
                 val owner = token.remove("upload_owner") as? String
                 val config = checkNotNull(settings)
                 val identity = AuthPolicy.uploadIdentity(config.descriptor, owner)
+                // The session epoch changes even if the same owner signs in again.
+                token.put("epoch", AuthPolicy.nonce())
                 record.put("session", token.put("identity", identity))
             }
             save(record)
@@ -110,13 +112,36 @@ internal class AndroidSessionStore(
 
     fun signOut() = synchronized(lock) { records.clear() }
 
-    fun status(now: Long = System.currentTimeMillis()): JSONObject = synchronized(lock) {
+    fun status(now: Long = System.currentTimeMillis(), fileDestination: String? = null): JSONObject = synchronized(lock) {
         val record = read()
         active(record, now)
         val signedIn = record.optJSONObject("session")?.optLong("expiresAt")?.let { it > now } == true
         val status = record.optString("status", "signedOut")
         JSONObject().put("status", if (!signedIn && status == "signedIn") "expired" else status)
-            .put("signedIn", signedIn)
+            .put("signedIn", signedIn).apply {
+                val scope = settings?.uploadScope
+                val origin = settings?.uploadOrigin
+                if (fileDestination != null && scope != null && origin != null) {
+                    val owner = uploadIdentity(scope, origin)
+                    if (owner != null) put("uploadBinding", JSONObject()
+                        .put("owner", owner).put("destination", fileDestination).put("authorized", signedIn))
+                }
+            }
+    }
+
+    /** Called under lock. An upgraded session gets its own epoch exactly once. */
+    private fun epoch(session: JSONObject): String = session.optString("epoch").ifEmpty {
+        val record = read()
+        AuthPolicy.nonce().also {
+            record.getJSONObject("session").put("epoch", it)
+            save(record)
+        }
+    }
+
+    /** A known owner can still capture offline after token expiry. Uploads require a fresh grant. */
+    fun fileOwner(): String? = synchronized(lock) {
+        val session = read().optJSONObject("session") ?: return null
+        session.optString("identity").ifEmpty { epoch(session) }
     }
 
     private fun uploadSession(scope: String, origin: String): JSONObject? {
@@ -131,9 +156,18 @@ internal class AndroidSessionStore(
         uploadSession(scope, origin)?.optString("identity")?.takeIf(String::isNotEmpty)
     }
 
-    fun accessToken(scope: String, origin: String, identity: String): String? = synchronized(lock) {
+    data class UploadGrant(val identity: String, val epoch: String)
+
+    fun uploadGrant(scope: String, origin: String): UploadGrant? = synchronized(lock) {
+        val session = uploadSession(scope, origin) ?: return null
+        val identity = session.optString("identity").takeIf(String::isNotEmpty) ?: return null
+        UploadGrant(identity, epoch(session))
+    }
+
+    fun accessToken(scope: String, origin: String, identity: String, expectedEpoch: String? = null): String? = synchronized(lock) {
         val session = uploadSession(scope, origin) ?: return null
         if (identity.isEmpty() || session.optString("identity") != identity ||
+            (expectedEpoch != null && epoch(session) != expectedEpoch) ||
             session.getLong("expiresAt") <= System.currentTimeMillis()) {
             return null
         }

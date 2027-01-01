@@ -29,6 +29,8 @@ internal class DeviceBridge(
     private val streams = ConcurrentHashMap<String, StreamGrant>()
     @Volatile private var generation = 0L
     @Volatile private var closed = false
+    var observedUpload: FileGrant? = null
+        private set
 
     fun start(dispatch: (String, JSONObject, DeviceReply) -> Unit) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
@@ -53,7 +55,14 @@ internal class DeviceBridge(
                     val send = Runnable {
                         if (!sent && active && current()) {
                             sent = true
-                            runCatching { proxy.postMessage(JSONObject().put("id", id).put(key, value).toString()) }
+                            runCatching {
+                                proxy.postMessage(JSONObject().put("id", id).put(key, value).toString())
+                                if (method == "auth.status" && key == "result") {
+                                    observedUpload = (value as? JSONObject)?.optJSONObject("uploadBinding")?.let {
+                                        FileGrant(it.getString("destination"), it.getString("owner"))
+                                    }
+                                }
+                            }
                         }
                     }
                     if (Looper.myLooper() == Looper.getMainLooper()) send.run() else main.post(send)
@@ -67,12 +76,17 @@ internal class DeviceBridge(
                 reply.failure("invalid", "Invalid device request")
                 return@addWebMessageListener
             }
+            if (method == "auth.start" || method == "auth.signOut") {
+                observedUpload = null
+                streams.clear()
+            }
             dispatch(method, params as? JSONObject ?: JSONObject(), reply)
         }
     }
 
     fun navigate() {
         generation++
+        observedUpload = null
         streams.clear()
     }
 

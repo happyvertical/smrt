@@ -39,6 +39,23 @@ records that needed sign-in. A different owner receives a separate queue.
 The scheduler retries when the server is still verifying a committed
 upload at the end of a polling window.
 
+## Offline capture
+
+A [packaged client](README.md#build-a-packaged-client) can capture before
+it has an upload grant. Save the file ID and a stable capture ID with the
+local draft. Keep drafts separate from disposable read caches. When a
+file has no owner, its first enqueue requires native confirmation of the
+destination under the current account. Changing users, tenants or servers
+does not transfer ownership. A trusted document must check
+[`auth.status` and its upload binding](NATIVE-SESSION-RELEASE.md#authorization)
+before enqueue or resume and recheck it after a grant change, sign-out or
+page navigation. Require the original owner and destination before retrying.
+Signing in to the cloud browser alone never starts the queue.
+
+Use the same capture ID when the device misses an acknowledgement. The
+server must deduplicate that ID within the authorized destination and
+account so retries produce one submission.
+
 ## Call from the app
 
 Use the capability from the trusted main frame with an opaque `fileId`

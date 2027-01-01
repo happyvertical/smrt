@@ -92,7 +92,17 @@ export function parseDeviceFile(value: unknown): DeviceFile {
   };
 }
 
-/** Adapter for the in-page Android message port. Absent features throw unsupported. */
+// Packaged WebKit pages can expose getRandomValues without randomUUID.
+function requestPrefix(): string {
+  const source = globalThis.crypto;
+  if (typeof source?.getRandomValues !== 'function')
+    throw new NativeDeviceError('unsupported', 'Secure randomness unavailable');
+  return Array.from(source.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+/** Adapter for the in-page native message port. Absent features throw unsupported. */
 export function connectNativeDevice(port?: NativeMessagePort) {
   const pending = new Map<
     string,
@@ -103,7 +113,7 @@ export function connectNativeDevice(port?: NativeMessagePort) {
   >();
   let closed = false;
   let nextId = 0;
-  const prefix = port ? globalThis.crypto.randomUUID() : '';
+  const prefix = port ? requestPrefix() : '';
 
   function message(event: Event) {
     const data = (event as MessageEvent<unknown>).data;

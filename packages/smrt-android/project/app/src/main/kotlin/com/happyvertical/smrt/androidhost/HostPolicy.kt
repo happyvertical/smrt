@@ -20,6 +20,9 @@ internal object HostPolicy {
         mainFrame && destination(source, origin) == Destination.APP &&
             page != null && destination(page, origin) == Destination.APP
 
+    /** Only the original standalone app resumes scheduled work just for becoming visible. */
+    fun mayResumeUploads(clientPackaged: Boolean, trustedLocal: Boolean) = trustedLocal && !clientPackaged
+
     /** The path to reopen after a restart, or null when it is not the app's. */
     fun pathWithin(url: String?, origin: String, launchUrl: String? = null): String? {
         val uri = url?.let(::parse) ?: return null
@@ -61,6 +64,7 @@ internal object HostPolicy {
 
     private fun originOf(uri: URI): String? {
         if (uri.scheme == null || uri.host == null || uri.rawUserInfo != null) return null
-        return "${uri.scheme}://${uri.host}:${uri.port}"
+        val port = if (uri.port == -1) "" else ":${uri.port}"
+        return "${uri.scheme}://${uri.host}$port"
     }
 }

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="open_cloud">Cloud</string>
+    <string name="open_standalone">On this device</string>
+    <string name="return_client">Offline client</string>
+    <string name="client_unavailable">The packaged page is unavailable. Your saved work is still on this device.</string>
+    <string name="attach_capture">Send local file %1$s to %2$s using the current account? Only this account and organization will have access to the file.</string>
+    <string name="send_capture">Attach and send</string>
     <string name="starting">Starting…</string>
     <string name="unpacking">Getting ready. This takes a few seconds the first time.</string>
     <string name="stopped">The app stopped and could not restart. Your saved data is still on this phone.</string>

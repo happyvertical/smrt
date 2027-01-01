@@ -61,6 +61,43 @@ test('uses the native request envelope and propagates denial and unsupported', a
   });
 });
 
+test('packaged clients can correlate replies without secure-context randomUUID', async (t) => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  assert.ok(descriptor);
+  t.after(() => Object.defineProperty(globalThis, 'crypto', descriptor));
+  const requests: string[] = [];
+  const port = new (class extends EventTarget {
+    postMessage(value: string) {
+      const { id } = JSON.parse(value);
+      requests.push(id);
+      this.dispatchEvent(
+        new MessageEvent('message', {
+          data: JSON.stringify({ id, result: id }),
+        }),
+      );
+    }
+  })();
+  const getRandomValues = crypto.getRandomValues.bind(crypto);
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: { getRandomValues },
+  });
+  const first = connectNativeDevice(port);
+  const second = connectNativeDevice(port);
+  const replies = await Promise.all([
+    first.request('files.pick'),
+    first.request('files.pick'),
+    second.request('files.pick'),
+  ]);
+  assert.deepEqual(replies, requests);
+  assert.equal(new Set(requests).size, 3);
+  first.close();
+  second.close();
+  Object.defineProperty(globalThis, 'crypto', { value: undefined });
+  assert.throws(() => connectNativeDevice(port), { code: 'unsupported' });
+  assert.equal(requests.length, 3);
+});
+
 test('opens bytes as a restricted stream using a durable handle', async () => {
   const url = `${origin}/__smrt/device-file/${id}`;
   let requests = 0;

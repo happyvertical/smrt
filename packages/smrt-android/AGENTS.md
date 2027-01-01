@@ -1,7 +1,7 @@
 # @happyvertical/smrt-android
 
 Android integration for one SMRT app under [ADR 0007](../../docs/adr/0007-framework-and-application-boundaries.md).
-Apps provide the built server or cloud endpoints and decide product policy. Keep runtime
+Apps provide static assets, a built server or cloud endpoints and decide product policy. Keep runtime
 execution in SMRT and OS integration in this package.
 
 - `bin/` and `lib/` hold the build command and its staging logic. `project/`
@@ -10,10 +10,13 @@ execution in SMRT and OS integration in this package.
 - Keep native manifest grants identical across debug and release. Build
   [unsigned release APKs](NATIVE-SESSION-RELEASE.md#release-artifacts) with
   `--release`. Run `pnpm test:packed:release` for packaged release checks.
-  Signing stays separate from the builder.
+  After building `smrt-web`, run `node test/packed-release.mjs --with-web` to
+  check generated offers against its packed resolver. Signing stays separate.
 - `cloud/app/` is the isolated [hosted shell](CLOUD-SESSION.md). Stage only
-  the shared Gradle wrapper, icons and themes with it. Keep the native device
-  bridge and local server out. Run `sh project/gradlew -p cloud :app:testDebugUnitTest :app:lintDebug`
+  the shared Gradle wrapper, icons and themes for hosted-only builds. A
+  [packaged client](README.md#build-a-packaged-client) can also include this
+  activity in its own process. Keep the bridge out of hosted pages and the
+  packaged UI independent of server startup. Run `sh project/gradlew -p cloud :app:testDebugUnitTest :app:lintDebug`
   for repository checks and `pnpm test:packed` to exercise the staged template.
 - `ServerService` owns the Node process for local mode. Keep the start timeout,
   bounded crash recovery, and readiness report from the process that actually

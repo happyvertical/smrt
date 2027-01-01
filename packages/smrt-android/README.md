@@ -1,9 +1,114 @@
 # @happyvertical/smrt-android
 
-Package one smrt application for Android. Build a standalone app with an
-optional paired desktop connection, or a [hosted HTTPS app](CLOUD-SESSION.md)
-with browser sign-in. The hosted build needs only the app metadata, icon
-and cloud endpoints. It has no server bundle or native device bridge.
+Package one smrt application for Android. Choose how it runs in
+`smrt-android.json` and pass a staged server with `--bundle` only when needed.
+
+| Build | Inputs | Device access |
+| --- | --- | --- |
+| [Hosted](CLOUD-SESSION.md) | `cloud` | None |
+| [Packaged client](#build-a-packaged-client) | `client` | Opt-in, works without a server |
+| Packaged client with API access | `client` and `clientOrigin` | Packaged pages only |
+| Packaged client and hosted sign-in | `client` and `cloud` | Packaged pages only |
+| Standalone | `--bundle` | Opt-in, local server pages |
+| Packaged client with optional local server | `client`, `--bundle` and optional `cloud` | Packaged and trusted local server pages |
+
+Add `"computer": true` to a server build for desktop pairing.
+Hosted and paired pages always have separate browser storage and no device bridge.
+
+## Build a packaged client
+
+Use this for offline capture and later delivery in one installation. Build
+the app's static frontend into its own directory. The following example
+includes the [hosted browser](CLOUD-SESSION.md) as a second, isolated surface.
+Remove `cloud` if only the packaged pages are needed.
+
+```json
+{
+  "version": 1,
+  "app": "../field-notes",
+  "applicationId": "com.example.fieldnotes",
+  "icon": "icon.png",
+  "iconBackground": "#334455",
+  "client": "../field-notes/site",
+  "media": true,
+  "files": true,
+  "cloud": {
+    "home": "https://cloud.example.com/",
+    "signIn": "https://cloud.example.com/auth/provider",
+    "authorization": "https://accounts.example.com/oidc/authorize",
+    "callback": "https://cloud.example.com/auth/provider/callback"
+  }
+}
+```
+
+```sh
+smrt-android build --release --config android --out android/dist
+```
+
+Use Node 26 **on the build machine**, JDK 21 and Android SDK 36. Set
+`ANDROID_HOME` to the SDK root. This APK needs no NDK or server bundle
+and contains no embedded Node. The `app` directory provides the version
+and display name from `package.json`. Paths resolve from the config file.
+
+- Put a regular `index.html` in `client` and include only public assets.
+  Use letters, digits and `_@.+~-` in path segments. The builder rejects
+  hidden files, symbolic links, `node_modules`, `package.json` and overlap
+  with the build work directory. Keep data and credentials out of the APK.
+- Use separate packaged scripts such as `<script type="module" src="/_app/main.js"></script>`.
+  Inline and remote scripts, frames, workers and form submissions are blocked.
+  The packaged page can fetch data from just the HTTPS origin of
+  `cloud.home`. For API access without a hosted browser, replace the entire
+  `cloud` object with `"clientOrigin": "https://api.example.com"`. The
+  origin must be canonical, with no trailing slash, path or credentials.
+  The builder requires `client` and rejects combining `clientOrigin` with
+  `cloud`. Omitting both blocks remote requests from the packaged page.
+- Configure CORS on that API for `https://appassets.androidplatform.net`.
+  Other apps can also use that origin. Authenticate every API request.
+  Native upload, authorization and update endpoints operate separately and
+  never grant the page direct network access.
+- The app opens the packaged page without starting a server. **Cloud** opens
+  the isolated site. **Offline** returns to the packaged page. Save drafts
+  before leaving a page. Adding `--bundle path/to/bundle` also offers
+  **On this device**, which starts the local server on demand.
+- Enable [native authorization](NATIVE-SESSION-RELEASE.md#authorization) and
+  [uploads](UPLOADS.md) for background delivery. The hosted login establishes
+  a site cookie. Only trusted code can request a separate native grant or
+  resume the upload queue. Register distinct verified App Links for
+  `cloud.callback` and `auth.redirectUrl`. A port change alone is insufficient.
+
+Keep one application ID, signing lineage and a higher version code for
+[an in-place upgrade](NATIVE-SESSION-RELEASE.md#release-artifacts).
+Preserve pending work with stable capture and file IDs, account, tenant and
+destination. If the server is unavailable, return to the packaged page.
+After a failed update, ship a corrected build with a higher version code
+and the same signing lineage. Clearing storage or uninstalling destroys local work.
+
+## Check the installed capabilities
+
+Each build writes `<apk>.capabilities.json` next to the APK. In a packaged
+client the same JSON is available at the reserved path `/smrt-shell.json`.
+The six booleans describe available features. They carry no identifiers,
+tokens, active session, server URLs or permissions.
+
+```ts
+import { resolveShellCapabilities } from '@happyvertical/smrt-web';
+
+const offer = await (await fetch('/smrt-shell.json')).json();
+const capabilities = resolveShellCapabilities({ preset: 'offline-capable' }, offer);
+```
+
+The example requires both packaged and hosted pages. For `clientOrigin`
+builds, request `{ preset: 'offline-capable', hostedUI: false }`.
+The `cloud` flag reports cloud service support via a local server, a
+configured site, `clientOrigin`, or a native authorization or update
+operation. It grants no WebView access. A `computer` build enables
+`paired` independently of the `hostedUI` cloud browser.
+
+A capture-only client with no backend or network operations reports
+only `packagedUI` and `offline`. It can save local work but has no execution
+target. Skip connection preset selection until a backend is configured.
+An unavailable feature fails resolution. Native permission checks still
+apply to every operation.
 
 ## Build a standalone test APK
 
@@ -85,8 +190,8 @@ alignment, signing and upgrade checks.
 
 ## Native capabilities
 
-Each capability is opt-in in `smrt-android.json`. The exact bundled
-application origin can call the native bridge from its main frame.
+Each capability is opt-in in `smrt-android.json`. Only the trusted packaged
+client or the app's local server can call the bridge from its main frame.
 Paired-computer pages use the separate computer session.
 
 | Option | Behavior |

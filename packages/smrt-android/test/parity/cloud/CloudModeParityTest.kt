@@ -37,7 +37,7 @@ class CloudModeParityTest {
             assertTrue(flow.prepareHandoff(fixture.getString("handoff"), now))
             val returned = now + 1000 * test.getLong("seconds")
             if (test.getBoolean("cold")) flow = CloudBrowserFlow(config, store, returned)
-            val url = endpoints.getString("callback") + "?" + test.getString("query")
+            val url = test.optString("callback", endpoints.getString("callback")) + "?" + test.getString("query")
             assertEquals(url, test.getBoolean("load"), flow.accept(url, returned))
             assertFalse(url, flow.accept(url, returned))
         }

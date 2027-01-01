@@ -39,6 +39,35 @@
     { "query": "state=other&code=ok", "cold": false, "seconds": 1, "load": false },
     { "query": "state=first&st%61te=first&code=ok", "cold": true, "seconds": 1, "load": false },
     { "query": "state=first&error=access_denied", "cold": false, "seconds": 1, "load": false },
-    { "query": "state=first&code=ok&error=x", "cold": false, "seconds": 1, "load": false }
+    { "query": "state=first&code=ok&error=x", "cold": false, "seconds": 1, "load": false },
+    { "callback": "https://work.example:8443/native/callback", "query": "state=first&code=ok", "cold": true, "seconds": 1, "load": false },
+    { "callback": "https://other.example:8443/auth/callback", "query": "state=first&code=ok", "cold": false, "seconds": 1, "load": false },
+    { "query": "state=first&error=access_denied", "cold": true, "seconds": 1, "load": false }
+  ],
+  "nativeCallback": "https://work.example:8443/native/callback",
+  "packagedPages": [
+    { "url": "{client}/index.html", "mainFrame": true, "bridge": true },
+    { "url": "{client}/index.html", "mainFrame": false, "bridge": false },
+    { "url": "https://work.example:8443/notes", "mainFrame": true, "bridge": false },
+    { "url": "http://127.0.0.1:41002/notes", "mainFrame": true, "bridge": false },
+    { "url": "http://127.0.0.1:41001/notes", "mainFrame": true, "bridge": false },
+    { "url": "{client}.other.example/index.html", "mainFrame": true, "bridge": false },
+    { "url": "file:///private/index.html", "mainFrame": true, "bridge": false }
+  ],
+  "queued": {
+    "principal": "abc",
+    "tenant": "north",
+    "destination": "https://uploads.example"
+  },
+  "resume": [
+    { "trigger": "packaged", "principal": "abc", "tenant": "north", "destination": "https://uploads.example", "grant": "active", "allow": true },
+    { "trigger": "foreground", "principal": "abc", "tenant": "north", "destination": "https://uploads.example", "grant": "active", "allow": false },
+    { "trigger": "cloud", "principal": "abc", "tenant": "north", "destination": "https://uploads.example", "grant": "active", "allow": false },
+    { "trigger": "paired", "principal": "abc", "tenant": "north", "destination": "https://uploads.example", "grant": "active", "allow": false },
+    { "trigger": "packaged", "principal": "abc", "tenant": "north", "destination": "https://uploads.example", "grant": "absent", "allow": false },
+    { "trigger": "packaged", "principal": "abc", "tenant": "north", "destination": "https://uploads.example", "grant": "expired", "allow": false },
+    { "trigger": "packaged", "principal": "def", "tenant": "north", "destination": "https://uploads.example", "grant": "active", "allow": false },
+    { "trigger": "packaged", "principal": "abc", "tenant": "south", "destination": "https://uploads.example", "grant": "active", "allow": false },
+    { "trigger": "packaged", "principal": "abc", "tenant": "north", "destination": "https://elsewhere.example", "grant": "active", "allow": false }
   ]
 }

@@ -34,6 +34,7 @@ android {
         targetSdk = 36
         versionCode = product.getProperty("versionCode").toInt()
         versionName = product.getProperty("versionName")
+        buildConfigField("boolean", "SMRT_CLIENT", "false")
         manifestPlaceholders["cloudHost"] = product.getProperty("cloudHost")
         manifestPlaceholders["cloudPath"] = product.getProperty("cloudPath")
         for (field in listOf("CLOUD_HOME", "CLOUD_SIGN_IN", "CLOUD_AUTHORIZATION", "CLOUD_CALLBACK")) {

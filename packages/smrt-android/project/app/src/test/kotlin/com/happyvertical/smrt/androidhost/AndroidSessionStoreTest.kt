@@ -118,6 +118,67 @@ class AndroidSessionStoreTest {
         assertFalse(records.value!!.contains("account-1:tenant-1"))
     }
 
+    @Test fun preUpgradeSessionWithoutUploadOwnerReceivesOnlyAnIsolatedFileGrant() {
+        val records = Records()
+        val store = AndroidSessionStore(settings, records)
+        val attempt = store.start(100)!!
+        store.accept(code(attempt.state), 101)
+        store.complete(attempt.state, token().apply { remove("upload_owner") }, 102)
+        val old = JSONObject(records.value!!)
+        old.getJSONObject("session").remove("epoch")
+        records.value = old.toString()
+        val grant = store.fileOwner()
+        assertFalse(grant.isNullOrEmpty())
+        assertEquals(grant, AndroidSessionStore(settings, records).fileOwner())
+        assertNull(store.uploadIdentity("upload:write", "https://upload.example"))
+        store.signOut()
+        assertNull(store.fileOwner())
+        val next = store.start(103)!!
+        store.accept(code(next.state), 104)
+        store.complete(next.state, token().apply { remove("upload_owner") }, 105)
+        assertNotEquals(grant, store.fileOwner())
+    }
+
+    @Test fun onlyTheTrustedSessionCanScheduleTransfersAndExpiryPreservesTheLocalPartition() {
+        val records = Records()
+        val store = AndroidSessionStore(settings, records)
+        val scope = settings.uploadScope!!
+        val origin = settings.uploadOrigin!!
+        fun signIn(owner: String) {
+            val attempt = store.start()!!
+            store.accept(code(attempt.state))
+            store.complete(attempt.state, token().put("upload_owner", owner))
+        }
+        signIn("account:tenant-1")
+        val before = store.uploadGrant(scope, origin)!!
+        assertEquals(before, AndroidSessionStore(settings, records).uploadGrant(scope, origin))
+        assertFalse(store.status().has("uploadBinding"))
+        val binding = store.status(fileDestination = "destination").getJSONObject("uploadBinding")
+        assertEquals(setOf("owner", "destination", "authorized"), binding.keys().asSequence().toSet())
+        assertEquals(before.identity, binding.getString("owner"))
+        assertEquals("destination", binding.getString("destination"))
+        assertTrue(binding.getBoolean("authorized"))
+        assertFalse(binding.toString().contains("account:tenant-1"))
+        assertFalse(binding.toString().contains("test-bearer"))
+        assertFalse(binding.toString().contains(before.epoch))
+        val expired = store.status(Long.MAX_VALUE, "destination").getJSONObject("uploadBinding")
+        assertEquals(before.identity, expired.getString("owner"))
+        assertFalse(expired.getBoolean("authorized"))
+        val scheduled = UploadRuntime.dispatchKey("queue", before.epoch)
+        store.signOut()
+        assertNull(store.uploadGrant(scope, origin))
+        assertFalse(store.status(fileDestination = "destination").has("uploadBinding"))
+        signIn("account:tenant-2")
+        assertNotEquals(before.identity, store.uploadGrant(scope, origin)!!.identity)
+        signIn("account:tenant-1")
+        val after = store.uploadGrant(scope, origin)!!
+        assertEquals(before.identity, after.identity)
+        assertNotEquals(scheduled, UploadRuntime.dispatchKey("queue", after.epoch))
+        assertNotEquals(scheduled, UploadRuntime.dispatchKey("other-target", before.epoch))
+        assertNull(store.accessToken(scope, origin, before.identity, before.epoch))
+        assertNotNull(store.accessToken(scope, origin, after.identity, after.epoch))
+    }
+
     @Test fun envelopeBindsValueToItsRecordAndRejectsDamage() {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val envelope = SecureStorageEnvelope.encrypt(key, "session", "example")

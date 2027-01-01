@@ -52,9 +52,16 @@ internal class CloudBrowserConfiguration(
     val authorization: String,
     val callback: String,
     lifetimeSeconds: Int = 300,
+    packagedClient: Boolean = false,
 ) {
     val lifetimeMillis = lifetimeSeconds * 1000L
-    val fingerprint = digest(listOf(home, signIn, authorization, callback, lifetimeSeconds).joinToString("\n"))
+    private val endpoints = listOf(home, signIn, authorization, callback).joinToString("\n")
+    // Preserve hosted-only storage. A composed installation cannot inherit a
+    // prior site's cookies, even for another path or sibling sharing a domain.
+    val storageSuffix = if (packagedClient) {
+        "smrt-cloud-" + digest(endpoints).replace('/', '_').replace('+', '-').trimEnd('=')
+    } else "smrt-cloud"
+    val fingerprint = digest((if (packagedClient) "client\n" else "") + "$endpoints\n$lifetimeSeconds")
     private val cloud = configured(home)
     private val kickoff = configured(signIn)
     private val provider = configured(authorization)

@@ -28,9 +28,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Only the app's own native control can select its optional local server. -->
+        <activity
+            android:name=".StandaloneActivity"
+            android:enabled="${smrtLocalActivity}"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Node starts once per process and exits with it, so it has its own. -->
         <service
             android:name=".ServerService"
+            android:enabled="${smrtServer}"
             android:exported="false"
             android:foregroundServiceType="shortService"
             android:process=":server" />

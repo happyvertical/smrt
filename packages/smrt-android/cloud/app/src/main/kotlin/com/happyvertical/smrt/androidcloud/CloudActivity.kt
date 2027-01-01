@@ -1,5 +1,8 @@
 package com.happyvertical.smrt.androidcloud
 
+// The combined app imports its generated symbols from the host namespace.
+import com.happyvertical.smrt.androidcloud.BuildConfig
+import com.happyvertical.smrt.androidcloud.R
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
@@ -30,16 +33,17 @@ import java.io.File
 /** A single-task, bridge-free cloud browser. Only a native button can open the provider. */
 class CloudActivity : Activity() {
     companion object {
+        private val config = CloudBrowserConfiguration(
+            BuildConfig.CLOUD_HOME, BuildConfig.CLOUD_SIGN_IN, BuildConfig.CLOUD_AUTHORIZATION,
+            BuildConfig.CLOUD_CALLBACK, BuildConfig.CLOUD_LIFETIME_SECONDS, BuildConfig.SMRT_CLIENT,
+        )
+
         init {
-            // Do not inherit local or paired cookies when upgrading an existing application.
-            WebView.setDataDirectorySuffix("smrt-cloud")
+            // Set once before creating any WebView, including the login handoff.
+            WebView.setDataDirectorySuffix(config.storageSuffix)
         }
     }
 
-    private val config = CloudBrowserConfiguration(
-        BuildConfig.CLOUD_HOME, BuildConfig.CLOUD_SIGN_IN, BuildConfig.CLOUD_AUTHORIZATION,
-        BuildConfig.CLOUD_CALLBACK, BuildConfig.CLOUD_LIFETIME_SECONDS,
-    )
     private lateinit var flow: CloudBrowserFlow
     private lateinit var root: LinearLayout
     private lateinit var signIn: Button
@@ -86,6 +90,22 @@ class CloudActivity : Activity() {
         root.addView(message, MATCH_PARENT, WRAP_CONTENT)
         root.addView(retry, MATCH_PARENT, WRAP_CONTENT)
         root.addView(signIn, MATCH_PARENT, WRAP_CONTENT)
+        if (BuildConfig.SMRT_CLIENT) {
+            root.addView(Button(this).apply {
+                setText(R.string.cloud_device)
+                filterTouchesWhenObscured = true
+                setOnClickListener {
+                    // Only a native user action can leave for the trusted client.
+                    // Never forward a hosted callback, provider URL or inbound extras.
+                    val launcher = packageManager.getLaunchIntentForPackage(packageName)
+                        ?.component ?: return@setOnClickListener
+                    flow.cancel()
+                    startActivity(Intent(Intent.ACTION_MAIN).setComponent(launcher)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                    finish()
+                }
+            }, MATCH_PARENT, WRAP_CONTENT)
+        }
         setContentView(root)
         handle(intent)
         if (page == null) showPage()

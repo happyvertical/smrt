@@ -6,4 +6,5 @@
     <string name="cloud_storage">No se pudo guardar el inicio de sesión. Comprueba el espacio disponible.</string>
     <string name="cloud_retry">Volver a cargar</string>
     <string name="cloud_unavailable">Página no disponible.</string>
+    <string name="cloud_device">Sin conexión</string>
 </resources>

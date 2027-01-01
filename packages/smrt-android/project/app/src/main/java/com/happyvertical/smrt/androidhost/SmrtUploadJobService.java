@@ -45,7 +45,8 @@ public class SmrtUploadJobService extends JobService {
         new Thread(() -> {
             UploadRunner.Result result = UploadRunner.Result.IDLE;
             try {
-                UploadBinding binding = UploadRuntime.fromAssets(this);
+                UploadBinding binding = UploadRuntime.fromAssets(this,
+                    params.getExtras().getString(SmrtUploads.DISPATCH_KEY));
                 if (binding != null && !stop.get()) {
                     activeRunner = binding.getRunner();
                     result = activeRunner.drain(stop::get);

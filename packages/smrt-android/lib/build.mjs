@@ -4,16 +4,18 @@ import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import {
   copyFile,
   cp,
+  lstat,
   mkdir,
   readdir,
   readFile,
+  realpath,
   rename,
   rm,
   stat,
   writeFile,
 } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -218,7 +220,21 @@ export async function checkReleaseApk(apk, applicationId, version, env = process
     throw new Error('Release APK has unexpected package, version or debug flags');
 }
 
-async function assemble(project, config, version, outDir, log, release) {
+// The public smrt-web ShellCapabilities offer is about installed surfaces.
+// A trusted app can call HTTPS APIs without enabling a hosted browser.
+// Grants, sessions, permissions and endpoints never belong in this report.
+function shellCapabilities(config, server) {
+  return Object.freeze({
+    packagedUI: Boolean(config.clientDir || server),
+    hostedUI: Boolean(config.cloud),
+    local: Boolean(server),
+    cloud: Boolean(server || config.cloud || config.clientOrigin || config.auth || config.updates),
+    paired: Boolean(config.computer),
+    offline: Boolean(config.clientDir),
+  });
+}
+
+async function assemble(project, config, version, outDir, log, release, capabilities) {
   const variant = release ? 'Release' : 'Debug';
   log(release ? 'building the unsigned release APK' : 'building the app');
   // AGP registers the shared JVM suite for debug only. Run all configured
@@ -232,7 +248,8 @@ async function assemble(project, config, version, outDir, log, release) {
     `${config.applicationId}.dev-${version}.apk`;
   const apk = join(resolve(outDir), file);
   await copyFile(source, apk);
-  return { apk, bytes: (await stat(apk)).size };
+  await writeFile(`${apk}.capabilities.json`, JSON.stringify(capabilities));
+  return { apk, bytes: (await stat(apk)).size, capabilities };
 }
 
 // The CLI replaces inputs outside Gradle. A previous invocation can leave
@@ -243,12 +260,22 @@ async function resetStagedProject(project) {
     await rm(join(project, entry), { recursive: true, force: true });
 }
 
-// Keep hosted pages out of the local and paired hosts altogether. Share the
-// pinned wrapper and branding, without staging a server, NDK or native bridge.
+function cloudSettings({ home, signIn, authorization, callback, lifetimeSeconds }) {
+  const { hostname, pathname } = new URL(callback);
+  return [
+    `cloudHost=${hostname}`,
+    `cloudPath=${pathname}`,
+    `CLOUD_HOME=${home}`,
+    `CLOUD_SIGN_IN=${signIn}`,
+    `CLOUD_AUTHORIZATION=${authorization}`,
+    `CLOUD_CALLBACK=${callback}`,
+    `CLOUD_LIFETIME_SECONDS=${lifetimeSeconds}`,
+  ].join('\n');
+}
+
+// Hosted-only apps use the pinned wrapper and branding, no server or native bridge.
 export async function stageCloud(project, config) {
   const app = JSON.parse(await readFile(join(config.appDir, 'package.json'), 'utf8'));
-  const { home, signIn, authorization, callback, lifetimeSeconds } = config.cloud;
-  const { hostname, pathname } = new URL(callback);
   const template = join(PACKAGE, 'project');
   await mkdir(project, { recursive: true });
   await resetStagedProject(project);
@@ -264,21 +291,59 @@ export async function stageCloud(project, config) {
   }
   for (const file of ['app/build.gradle.kts', 'app/src'])
     await cp(join(PACKAGE, 'cloud', file), join(project, file), { recursive: true });
-  await writeProduct(project, config, app.version, app.displayName ?? app.name, [
-    `cloudHost=${hostname}`,
-    `cloudPath=${pathname}`,
-    `CLOUD_HOME=${home}`,
-    `CLOUD_SIGN_IN=${signIn}`,
-    `CLOUD_AUTHORIZATION=${authorization}`,
-    `CLOUD_CALLBACK=${callback}`,
-    `CLOUD_LIFETIME_SECONDS=${lifetimeSeconds}`,
-  ].join('\n'));
+  await writeProduct(project, config, app.version, app.displayName ?? app.name, cloudSettings(config.cloud));
   return app.version;
 }
 
-/**
- * Build a debug or unsigned release APK for a hosted site or bundled app.
- */
+// Keep the exact same cloud browser, callback state machine and tests in both
+// APK shapes. The generated application R and BuildConfig use the host namespace.
+async function stageCloudActivity(project) {
+  const source = join(PACKAGE, 'cloud/app/src');
+  const target = join(project, 'app/src');
+  for (const path of ['main/kotlin', 'test/kotlin'])
+    await cp(join(source, path), join(target, path), { recursive: true });
+  const resources = 'main/res';
+  for (const language of await readdir(join(source, resources))) {
+    const output = join(target, resources, language);
+    await mkdir(output, { recursive: true });
+    await copyFile(join(source, resources, language, 'strings.xml'), join(output, 'cloud.xml'));
+  }
+  const activity = join(target, 'main/kotlin/com/happyvertical/smrt/androidcloud/CloudActivity.kt');
+  const code = await readFile(activity, 'utf8');
+  await writeFile(activity, code.replaceAll(
+    'import com.happyvertical.smrt.androidcloud.',
+    'import com.happyvertical.smrt.androidhost.',
+  ));
+}
+
+async function checkClient(directory, work) {
+  // Check before resetStagedProject can remove inputs or cp can recurse into its output.
+  const source = await realpath(directory);
+  const output = await realpath(work);
+  if (source === output || source.startsWith(output + sep) || output.startsWith(source + sep))
+    throw new Error('client and build work directory must not overlap');
+  if (!(await lstat(directory)).isDirectory() || !(await lstat(join(directory, 'index.html'))).isFile())
+    throw new Error('client must be a directory with a regular index.html');
+}
+
+async function stageClient(directory, destination) {
+  await cp(directory, destination, {
+    recursive: true,
+    filter: async (path) => {
+      if (path === directory) return true;
+      const name = basename(path);
+      const info = await lstat(path);
+      // Match the native client's URL grammar. Never dereference assets from
+      // outside the build or accidentally stage hidden files from a source tree.
+      if ((!info.isDirectory() && !info.isFile()) || !/^[a-zA-Z0-9_@.+~-]+$/.test(name) ||
+          name.startsWith('.') || name === 'node_modules' || name === 'package.json')
+        throw new Error(`Invalid client asset: ${path}`);
+      return true;
+    },
+  });
+}
+
+/** Build an isolated hosted APK or a native host with a client, server or both. */
 export async function buildAndroid({
   configDir,
   outDir,
@@ -289,37 +354,34 @@ export async function buildAndroid({
 }) {
   const config = await readConfig(configDir);
   const work = resolve(outDir, 'work');
-  if (config.cloud) {
+  if (config.cloud && !config.clientDir) {
     if (bundleDir !== undefined || nodeVersion !== undefined)
       throw new Error('cloud builds do not accept --bundle or --node');
     const project = join(work, 'cloud');
     log('staging the hosted app');
     const version = await stageCloud(project, config);
-    return assemble(project, config, version, outDir, log, release);
+    return assemble(project, config, version, outDir, log, release, shellCapabilities(config, false));
   }
+  const { project, version, server, capabilities } = await stageHost({ config, work, bundleDir, nodeVersion, log });
+  const result = await assemble(project, config, version, outDir, log, release, capabilities);
+  return server ? { ...result, server } : result;
+}
+
+export async function stageHost({ config, work, bundleDir, nodeVersion, log = () => {} }) {
+  if (!bundleDir && !config.clientDir) throw new Error('--bundle must name the staged server bundle');
+  if (!bundleDir && nodeVersion !== undefined) throw new Error('--node requires --bundle');
+  if (!bundleDir && config.computer) throw new Error('computer requires --bundle');
   const project = join(work, 'project');
   await mkdir(work, { recursive: true });
-  if (!bundleDir) throw new Error('--bundle must name the staged server bundle');
+  if (config.clientDir) await checkClient(config.clientDir, work);
   await resetStagedProject(project);
-  const bundle = resolve(bundleDir);
-  const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
-  const { version } = await read(join(config.appDir, 'package.json'));
-
-  log('staging the server');
-  const stage = join(work, 'server');
-  const { files, omitted, server } = await stagePayload({
-    bundleDir: bundle,
-    stageDir: stage,
-    launcher: join(PACKAGE, 'lib', 'launch.mjs'),
-  });
-
-  for (const name of omitted) log(`left out, not made for Android: ${name}`);
-
+  const app = JSON.parse(await readFile(join(config.appDir, 'package.json'), 'utf8'));
   const generated = new Set(['.gradle', '.kotlin', 'build', 'local.properties', 'product.properties']);
   await cp(join(PACKAGE, 'project'), project, {
     recursive: true,
     filter: (path) => !generated.has(basename(path)),
   });
+  if (config.cloud) await stageCloudActivity(project);
   const main = join(project, 'app/src/main');
   const uploadsManifest = config.uploads ?
     await readFile(join(project, 'app/src/uploads/AndroidManifest.xml'), 'utf8') : null;
@@ -339,18 +401,43 @@ export async function buildAndroid({
   if (config.uploads) {
     await writeFile(join(assets, 'uploads.json'), JSON.stringify(config.uploads));
   }
-  await zip(stage, files, join(assets, 'server.zip'));
-  await writeServerDescription(join(assets, 'server.json'), server);
-  if (config.computer) await stageComputer(join(assets, 'computer'));
+  const capabilities = shellCapabilities(config, bundleDir);
+  if (config.clientDir) {
+    log('staging the packaged client');
+    const client = join(assets, 'smrt-client');
+    await stageClient(config.clientDir, client);
+    await writeFile(join(client, 'smrt-shell.json'), JSON.stringify(capabilities), { flag: 'wx' });
+  }
 
-  log('building the native host');
-  await buildNative({
-    nodeZip: await nodeArchive({ version: nodeVersion }),
-    jniDir: join(main, 'jniLibs', ABI),
-    workDir: work,
-  });
-
-  const name = server.env.SMRT_APP_SHELL_NAME;
-  await writeProduct(project, config, version, name, `computer=${config.computer}`);
-  return { ...(await assemble(project, config, version, outDir, log, release)), server };
+  let server;
+  if (bundleDir) {
+    log('staging the server');
+    const stage = join(work, 'server');
+    const payload = await stagePayload({
+      bundleDir: resolve(bundleDir),
+      stageDir: stage,
+      launcher: join(PACKAGE, 'lib', 'launch.mjs'),
+    });
+    for (const name of payload.omitted) log(`left out, not made for Android: ${name}`);
+    server = payload.server;
+    await zip(stage, payload.files, join(assets, 'server.zip'));
+    await writeServerDescription(join(assets, 'server.json'), server);
+    if (config.computer) await stageComputer(join(assets, 'computer'));
+    log('building the native host');
+    await buildNative({
+      nodeZip: await nodeArchive({ version: nodeVersion }),
+      jniDir: join(main, 'jniLibs', ABI),
+      workDir: work,
+    });
+  }
+  const name = server ? server.env.SMRT_APP_SHELL_NAME : app.displayName ?? app.name;
+  await writeProduct(project, config, app.version, name, [
+    `computer=${config.computer}`,
+    `client=${Boolean(config.clientDir)}`,
+    `server=${Boolean(server)}`,
+    `cloud=${Boolean(config.cloud)}`,
+    ...(config.cloud ? [cloudSettings(config.cloud)] : []),
+    ...(config.clientOrigin ? [`CLOUD_HOME=${config.clientOrigin}/`] : []),
+  ].join('\n'));
+  return { project, version: app.version, server, capabilities };
 }

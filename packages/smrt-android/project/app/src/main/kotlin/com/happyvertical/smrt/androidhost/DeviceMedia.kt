@@ -37,8 +37,9 @@ internal class DeviceMedia(
             reply.failure("invalid", "Invalid device file ID")
             return
         }
+        val expected = files.grant()
         if (method == "files.open") {
-            val file = files.metadata(id)
+            val file = files.metadata(id, expected)
             if (file == null) reply.failure("not_found", "Device file is missing")
             else {
                 try {
@@ -50,9 +51,10 @@ internal class DeviceMedia(
         } else {
             IO.execute {
                 try {
-                    if (method == "files.delete") reply.success(files.delete(id))
-                    else reply.success(files.metadata(id)?.json())
-                } catch (_: IOException) {
+                    if (!reply.active) return@execute
+                    if (method == "files.delete") reply.success(files.delete(id, expected))
+                    else reply.success(files.metadata(id, expected)?.json())
+                } catch (_: Exception) {
                     reply.failure("io", "Could not access the device file")
                 }
             }
@@ -77,7 +79,7 @@ internal class DeviceMedia(
             reply.failure("invalid", "Invalid accepted MIME types")
             return
         }
-        val request = Selection(method, reply, types, params.optBoolean("recursive", true))
+        val request = Selection(method, reply, types, params.optBoolean("recursive", true), files.grant())
         selection = request
         val multiple = params.optBoolean("multiple", false)
         when (method) {
@@ -110,7 +112,7 @@ internal class DeviceMedia(
     fun onPermissionResult(request: Int, results: IntArray): Boolean {
         if (request != CAMERA_PERMISSION) return false
         val pending = selection ?: return true
-        if (!pending.reply.active || results.singleOrNull() != PackageManager.PERMISSION_GRANTED) {
+        if (!pending.reply.active || !files.current(pending.grant) || results.singleOrNull() != PackageManager.PERMISSION_GRANTED) {
             refuse("denied", "Camera permission was denied")
         } else {
             capture(pending)
@@ -160,14 +162,14 @@ internal class DeviceMedia(
         IO.execute {
             val saved = mutableListOf<DeviceFile>()
             try {
-                if (!request.reply.active) throw IOException("Inactive document")
+                if (!request.reply.active || !files.current(request.grant)) throw IOException("Inactive document")
                 if (captured != null) {
                     val file = captured.first
                     val video = request.method == "media.captureVideo"
                     val mime = if (video) "video/mp4" else "image/jpeg"
                     if (file.length() > 0L) {
                         file.inputStream().use {
-                            saved.add(files.store(it, file.name, mime, file.lastModified()) { request.reply.active })
+                            saved.add(files.store(it, file.name, mime, file.lastModified(), expected = request.grant) { request.reply.active })
                         }
                     } else {
                         val returned = data?.data ?: throw IOException("Empty capture")
@@ -188,10 +190,11 @@ internal class DeviceMedia(
                 }
                 activity.runOnUiThread {
                     selection = null
-                    if (request.reply.active) {
+                    if (request.reply.active && files.current(request.grant)) {
                         request.reply.success(JSONObject().put("files", JSONArray(saved.map(DeviceFile::json))))
                     } else {
                         IO.execute { discard(saved) }
+                        request.reply.failure("inactive", "The capture session changed")
                     }
                 }
             } catch (_: Exception) {
@@ -249,7 +252,7 @@ internal class DeviceMedia(
             if (it.moveToFirst()) it.getString(0) else null
         }
         resolver.openInputStream(uri)?.use {
-            saved.add(files.store(it, DevicePolicy.fileName(display, "file"), mime, modified, path) { request.reply.active })
+            saved.add(files.store(it, DevicePolicy.fileName(display, "file"), mime, modified, path, request.grant) { request.reply.active })
         } ?: throw IOException("Cannot open selected content")
     }
 
@@ -283,7 +286,9 @@ internal class DeviceMedia(
         }
     }
 
-    private data class Selection(val method: String, val reply: DeviceReply, val types: List<String>, val recursive: Boolean)
+    private data class Selection(
+        val method: String, val reply: DeviceReply, val types: List<String>, val recursive: Boolean, val grant: FileGrant,
+    )
 
     companion object {
         private val IO = Executors.newSingleThreadExecutor()
