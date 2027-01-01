@@ -85,4 +85,44 @@ answers and file locations are never selectable.
 `batchSize` controls parent IDs per read. It never limits child rows.
 Collection default limits remain per section. Catalog materials reuse these
 projected reads in a page read scope, with authorization still evaluated for
-each operation. No results or authority persist across pages.
+each operation. By default, no results persist across pages.
+
+## Optional reuse across authorized pages
+
+For repeated overview and materials reads, a server can create one bounded
+handle per database and pass it to both services. Keep it in process memory.
+Omit the handle for the ordinary path. The already-admitted host wraps each
+read-only render in its own `withPageReadScope`; omit reuse for writes.
+
+```ts
+import { createCoursePlanReuse, LearnerPlanService } from '@happyvertical/smrt-education';
+
+const coursePlanReuse = createCoursePlanReuse();
+// On each new request, use its fresh authorization callbacks.
+const service = new LearnerPlanService(db, authorizeLearner, authorizeCatalog, {
+  coursePlanReuse,
+  coursePlanReuseObserver: outcome => requestCounters[outcome]++,
+});
+// Pass the same options on the CatalogService constructor for materials.
+```
+
+The handle holds at most 32 courses, each limited to 512 section and lesson
+rows combined and 65,536 input string code units. Each read still checks the
+active actor, exact executor, visibility and scoped course, section and lesson
+rows. Only a matching owner, ordered section IDs, ordered lesson IDs, parent
+links, titles, URLs and current STI kinds permit reuse. Changes in membership,
+order or values rebuild the structure from that same read. No additional
+validation query or write notification is required. Reuse skips grouping,
+per-lesson kind processing and normalization of nonempty URLs. Callers receive
+fresh results. Course data, release selection, enrollment, progress, placements,
+material visibility and all authorization decisions continue through their
+ordinary live paths. No principal, permission or learner state enters the handle.
+
+The optional trusted diagnostic callback records one outcome per completed
+structure read. `build` stores a new projection, `hit` reuses an existing one
+for the first time in this page, and `page` reuses one already seen on this page.
+`bypass` uses the ordinary path for unsupported data or context, including
+oversized inputs and transactions. Denied and failed reads have no outcome.
+Counters concern structural work only. Keep them private to the host.
+Call `coursePlanReuse.clear()` to retire the handle contents, including a
+pending build that started before the clear.

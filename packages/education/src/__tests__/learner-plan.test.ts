@@ -13,6 +13,7 @@ import {
   assertPlanOverviewParity,
   assertPlanProgress,
   assertPlanProjection,
+  assertPlanReuse,
   assertPlanUnavailableIsolation,
   assertPlanWorkbookBinding,
   planFixture,
@@ -109,6 +110,7 @@ describe('Learner Plan SQLite', () => {
   });
   for (const [name, assertion] of Object.entries({
     projection: assertPlanProjection,
+    reuse: assertPlanReuse,
     progress: assertPlanProgress,
     workbook: assertPlanWorkbookBinding,
     unavailable: assertPlanUnavailableIsolation,

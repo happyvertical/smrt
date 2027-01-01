@@ -9,6 +9,7 @@ import {
   assertPlanOverviewParity,
   assertPlanProgress,
   assertPlanProjection,
+  assertPlanReuse,
   assertPlanUnavailableIsolation,
   assertPlanWorkbookBinding,
   planFixture,
@@ -22,6 +23,7 @@ afterAll(() => disableTenancy());
   () => {
     for (const [name, assertion] of Object.entries({
       projection: assertPlanProjection,
+      reuse: assertPlanReuse,
       progress: assertPlanProgress,
       workbook: assertPlanWorkbookBinding,
       unavailable: assertPlanUnavailableIsolation,
