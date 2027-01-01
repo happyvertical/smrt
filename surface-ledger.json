@@ -3442,6 +3442,27 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-linux#./local-inference",
+    "issue": 6768,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./local-inference"
+    ],
+    "reason": "A Linux app needs shared readiness and provider contracts in browser code without importing the native provider, a model downloader or a server runtime.",
+    "summary": "Browser-safe readiness, request, reply and provider status contracts for Linux."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-linux#./managed-inference",
+    "issue": 6768,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./model-bank",
+      "@happyvertical/smrt-desktop#./local-llama"
+    ],
+    "reason": "The Linux sidecar owns platform qualification and runtime selection. The default build entry and browser contracts must remain independent of inference execution.",
+    "summary": "Opt-in Node APIs for verified model inventory and on-demand llama.cpp inference on Linux."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-macos#.",
     "issue": 6724,
     "nearest": [
@@ -3470,6 +3491,27 @@
     ],
     "reason": "Let hosts discover the catalog closure from their direct macOS dependency without loading the packaging runtime or depending directly on the shared desktop implementation.",
     "summary": "Pure required-production message catalog inventory for the macOS target."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-macos#./local-inference",
+    "issue": 6768,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./local-inference"
+    ],
+    "reason": "A macOS app needs shared readiness and provider contracts in browser code without importing the native provider, a model downloader or a server runtime.",
+    "summary": "Browser-safe readiness, request, reply and provider status contracts for macOS."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-macos#./managed-inference",
+    "issue": 6768,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./model-bank",
+      "@happyvertical/smrt-desktop#./local-llama"
+    ],
+    "reason": "The macOS sidecar owns platform qualification and runtime selection. The default build entry and browser contracts must remain independent of inference execution.",
+    "summary": "Opt-in Node APIs for verified model inventory and on-demand llama.cpp inference on macOS."
   },
   {
     "kind": "entry-point",
@@ -6532,6 +6574,27 @@
     ],
     "reason": "Let hosts discover the catalog closure from their direct Windows dependency without loading the packaging runtime or depending directly on the shared desktop implementation.",
     "summary": "Pure required-production message catalog inventory for the Windows target."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-windows#./local-inference",
+    "issue": 6768,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./local-inference"
+    ],
+    "reason": "A Windows app needs shared readiness and provider contracts in browser code without importing the native provider, a model downloader or a server runtime.",
+    "summary": "Browser-safe readiness, request, reply and provider status contracts for Windows."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-windows#./managed-inference",
+    "issue": 6768,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./model-bank",
+      "@happyvertical/smrt-desktop#./local-llama"
+    ],
+    "reason": "The Windows sidecar owns platform qualification and runtime selection. The default build entry and browser contracts must remain independent of inference execution.",
+    "summary": "Opt-in Node APIs for verified model inventory and on-demand llama.cpp inference on Windows."
   },
   {
     "kind": "entry-point",

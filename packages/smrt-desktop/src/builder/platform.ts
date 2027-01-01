@@ -15,6 +15,10 @@ import { deepFreeze } from '../internal/freeze.js';
 import { BuildError } from './errors.js';
 import type { TargetInstallers } from './installer-target.js';
 import {
+  type AcquireNodeRuntimeOptions,
+  acquireRuntime,
+} from './node-runtime.js';
+import {
   type BuildOptionsInput,
   type BuildPlan,
   type BuildSeams,
@@ -47,6 +51,17 @@ export function createDesktopPlatform(installers: TargetInstallers) {
         privateDocuments: installer.privateDocuments ?? false,
         appleFoundationModels: installer.appleFoundationModels !== undefined,
       } as const;
+    },
+    async acquireNodeRuntime(input: AcquireNodeRuntimeOptions) {
+      const { target } = input;
+      if (!isSupportedTarget(target) || targets[target] === undefined) {
+        throw new BundleError(
+          'unsupported_target',
+          { field: 'target', stage: 'node' },
+          'tree',
+        );
+      }
+      return acquireRuntime(target, input);
     },
     async createBundlePlan(
       input: BundleOptionsInput,

@@ -322,6 +322,49 @@ for existing callers, with its original `unverified` provenance:
   every bundle that will be released or signed. Packaging and signing (item 4)
   can also call `assertVerifiedNodePin(report)` on an existing report.
 
+#### Standalone Node for a worker
+
+If you already have a worker, replace direct imports of the internal bundler,
+target table and pin data with `acquireNodeRuntime` from the worker's target
+package. It needs no app manifest, installer, signing inputs or bundle seams.
+For example, package the runtime for an existing report generator:
+
+```js
+import { realpath } from 'node:fs/promises';
+import { join } from 'node:path';
+import { acquireNodeRuntime } from '@happyvertical/smrt-linux';
+
+const { executable, license } = await acquireNodeRuntime({
+  target: 'x86_64-unknown-linux-gnu',
+  version: '26.12.1',
+  outDir: join(await realpath('.'), 'report-worker-runtime'),
+});
+```
+
+Choose a triple from the package's `supportedTargets`. Each of
+`@happyvertical/smrt-linux`, `@happyvertical/smrt-macos` and
+`@happyvertical/smrt-windows` accepts only its own targets. The call requires
+a verified release pin, rechecks the distribution SHA-256 on every use and
+checks the executable format and CPU. It publishes `node` (Windows
+`node.exe`) and `LICENSE` together by directory rename. The returned paths are
+absolute. Use an absent or empty output directory under an existing canonical
+parent, separate from the cache. A nonempty destination is preserved.
+
+Pass an absolute `cacheDir` to override the desktop bundle cache. With
+`offline: true`, a missing file fails with `offline_cache_miss`. An invalid
+cached digest removes that entry and fails with `cache_tampered`. For Windows,
+cache both `<version>/win-<arch>-node.exe` and
+`<version>/node-v<version>-linux-<arch>.tar.gz`, with `arch` set to `x64` or
+`arm64`. The bare EXE contains no license file. The standalone operation reads
+only `LICENSE` from the separately verified archive of the same release and CPU.
+
+Copy [the report worker fixture](examples/standalone-node.mjs) into a consumer
+with all three target packages installed. Run
+`node standalone-node.mjs --check-only` to exercise refusals without a network
+or cache. Run `node standalone-node.mjs ./cache` to populate all six targets,
+then add `--offline` to repeat the proof from cache. The fixture compares
+license contents and removes its temporary outputs.
+
 #### Build-only archive transfer
 
 `createBundleSeams({ nodeArchiveTransfer })` lets a build tool provide an
@@ -1567,13 +1610,13 @@ protocol, threats and what a relay can still see are in the
 
 ### Idle sleep, folder picker and wrapper exit
 
-`@happyvertical/smrt-desktop/host` is the sidecar's access to native features
-of the wrapper that started it. It is Node-only and opt-in: the app calls it
-from its own sidecar entry.
+`@happyvertical/smrt-macos/host` (or the matching Linux or Windows entry)
+gives the sidecar access to native features of the wrapper that started it.
+Opt in from the app's Node sidecar entry.
 
 ```js
 // start.js: the first thing it does, on the main thread
-import { connectDesktopHost } from '@happyvertical/smrt-desktop/host';
+import { connectDesktopHost } from '@happyvertical/smrt-macos/host';
 
 const host = connectDesktopHost({ onHostExit: () => stop(0) });
 ```
@@ -1596,7 +1639,7 @@ same closed pipe and the forced step is `taskkill /T /F`; that path has no
 recorded run.
 
 **Idle sleep.** `host.acquireIdleSleep` is the `acquire` that
-`withIdleSleepInhibition` (`@happyvertical/smrt-desktop/local-llama`) takes:
+`withIdleSleepInhibition` (`@happyvertical/smrt-macos/managed-inference`) takes:
 
 ```js
 const release = await host.acquireIdleSleep(); // rejects if it cannot
@@ -2004,6 +2047,39 @@ retry instructions. Open/preview/Save never approves or sends application data.
 [Managed llama.cpp](agents/managed-llama.md) documents the optional Qwen4 pack,
 the pinned runtime, the fit estimate, and sidecar integration.
 
+### Managed inference migration
+
+**Release notes for #6768.** Apps upgrading from 0.83.1 can replace the direct
+desktop dependency for managed inference with their OS package. Use
+`@happyvertical/smrt-macos`, `@happyvertical/smrt-linux` or
+`@happyvertical/smrt-windows`. The table gives subpaths relative to the old
+shared package and the new target package.
+
+| Previous subpath | Public target subpath | Imports |
+| --- | --- | --- |
+| `/local-inference` | `/local-inference` (browser-safe) | `LocalInferenceReadiness`, `ManagedLocalInferenceAvailability`, request, reply and error contracts |
+| `/model-bank` | `/managed-inference` (Node) | `createModelBank`, `ModelBankOptions`, `ModelBankCatalog`, `ModelPackManifest`, `ModelPackFile`, `ModelPackDisclosure` |
+| `/local-llama` | `/managed-inference` (Node) | `LLAMA_MODEL_CATALOG`, `DEFAULT_LLAMA_MODEL_PACK`, `checkManagedLlamaRuntime`, `createOnDemandLlamaProvider`, `createManagedLlamaProvider` |
+| `/managed-local-model` | `/managed-inference` (macOS Node) | `registerPackagedDesktopManagedLocalModel`, `desktopManagedLocalModel`, `mountManagedLocalModelRoutes` |
+
+The OS package binds storage, runtime checks and provider creation to the
+running platform. A different OS reports `unsupported-backend` at preflight
+and refuses bank and provider construction. The existing hardware and file
+checks still apply. Linux and Windows archive integrity alone cannot qualify a
+runtime. Keep inference opt-in. The app decides which models to offer, enforces
+owner access and license consent, and routes requests. Failed local requests
+stay local. The separate `smrt-inference` package handles tier routing and
+bindings without taking ownership of desktop files or child processes.
+
+**No data migration is required.** Keep the same app profile, data root, model
+IDs, revisions, file pins, license notices and runtime directory. This reuses
+the verified inventory and license acknowledgments. Preserve any explicit
+`modelId` and `accelerator`. Omitting the model still selects the legacy Qwen4
+binding. Choose `DEFAULT_LLAMA_MODEL_PACK.target.id` explicitly for a new host
+that wants the smaller candidate. Stop the provider when the sidecar exits.
+
+### Model bank operations
+
 The installed Node sidecar owns managed model transfers, verification and
 storage. In a desktop build pass the wrapper's `SMRT_DATA_DIR` as `dataRoot`.
 The bank keeps its files under `model-bank-v1` in that directory, which belongs
@@ -2022,7 +2098,7 @@ revision when changing a pack or its license. Configure sources and the native
 backend in server code.
 
 Compose the bank with `createModelBank` from
-`@happyvertical/smrt-desktop/model-bank` in a Node entry point. A host that
+`@happyvertical/smrt-macos/managed-inference` in a Node entry point. A host that
 declares an SDK version exporting `@happyvertical/files/download` can pass
 `downloadVerifiedFile` as `downloadFile`. To display accurately classified
 integrity failures, pass `isDownloadIntegrityError` and check for
@@ -2039,7 +2115,7 @@ names its failure with `ModelBankPrerequisiteError`. Without one,
 installed memory and available disk space, including the step's disk.
 
 Use the existing local owner context for any interface that invokes the bank.
-The browser-safe `@happyvertical/smrt-desktop/local-inference` entry defines
+The browser-safe `@happyvertical/smrt-macos/local-inference` entry defines
 named targets, readiness and the bounded text-provider interface. It can also
 describe a system-managed provider without adding model-bank storage or a
 download UI. Managed profiles expose the target ID, label, revision, notice,

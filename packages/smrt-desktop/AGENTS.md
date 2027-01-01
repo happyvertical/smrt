@@ -125,6 +125,8 @@ from source. See README "Idle sleep, folder picker and wrapper exit".
 
 Normal built-app packaging: [agents/built-apps.md](agents/built-apps.md).
 
+Direct apps to their OS package's `./local-inference` and `./managed-inference`
+entries. See the [migration table](README.md#managed-inference-migration).
 Local inference contract types in `src/local-inference` are browser-safe. The
 Node-only `./model-bank` entry owns curated pack state under `SMRT_DATA_DIR`
 in the installed sidecar. Keep SDK transfer injection and backend authority

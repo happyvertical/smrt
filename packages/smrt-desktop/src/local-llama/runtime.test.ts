@@ -15,6 +15,7 @@ import { curateCatalog } from '../model-bank/catalog.js';
 import type { ModelBank, ModelPackManifest } from '../model-bank/index.js';
 import { estimateLocalModelMemory } from './fit.js';
 import {
+  bindManagedInference,
   checkManagedLlamaRuntime,
   createManagedLlamaProvider,
   createOnDemandLlamaProvider,
@@ -23,6 +24,7 @@ import {
 import { withOnDemandStart } from './on-demand.js';
 import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
 import { checkHost, type QualificationScope } from './qualification.js';
+import * as runtime from './runtime.js';
 import { LlamaRuntime } from './runtime.js';
 
 const profile = {
@@ -133,25 +135,26 @@ async function fixture(
   const resolveInstalled = vi.fn<ModelBank['resolveInstalled']>(
     async () => paths,
   );
-  const provider = new LlamaRuntime(
-    { bank: { resolveInstalled }, binaryDirectory: root },
-    {
-      pack,
-      release: {
-        executable: 'test-server',
-        files: {
-          'test-server': createHash('sha256').update(source).digest('hex'),
-        },
+  const options = { bank: { resolveInstalled }, binaryDirectory: root };
+  const config = {
+    pack,
+    release: {
+      executable: 'test-server',
+      files: {
+        'test-server': createHash('sha256').update(source).digest('hex'),
       },
-      qualify,
-      startupMs,
     },
-  );
+    qualify,
+    startupMs,
+  };
+  const provider = new LlamaRuntime(options, config);
   cleanup.push(async () => {
     await provider.stop();
     await rm(root, { recursive: true, force: true });
   });
   return {
+    options,
+    config,
     paths,
     binary,
     resolveInstalled,
@@ -596,6 +599,36 @@ describe('pinned managed llama.cpp', () => {
     expect((await provider.status()).readiness.state).not.toBe('ready');
     await expect(provider.complete(input)).rejects.toThrow('unavailable');
     expect(resolveInstalled).not.toHaveBeenCalled();
+  });
+
+  it('starts and stops the target-bound on-demand provider offline', async () => {
+    const { options, config, workerState } = await fixture();
+    const host = process.platform;
+    if (host !== 'linux' && host !== 'darwin' && host !== 'win32') return;
+    // Only replace hardware qualification and release pins. The target
+    // factory, file verifier, private transport and watchdog are real.
+    const select = vi
+      .spyOn(runtime, 'configuredLlamaRuntime')
+      .mockReturnValue(config);
+    try {
+      const provider =
+        bindManagedInference(host).createOnDemandLlamaProvider(options);
+      try {
+        expect((await provider.status()).readiness.state).toBe('ready');
+        await expect(workerState()).rejects.toMatchObject({ code: 'ENOENT' });
+        await expect(provider.complete(input)).resolves.toEqual({
+          text: 'Open Settings.',
+        });
+        const { socket } = await workerState();
+        expect((await stat(socket)).isSocket()).toBe(true);
+        await provider.stop();
+        await expect(stat(socket)).rejects.toMatchObject({ code: 'ENOENT' });
+      } finally {
+        await provider.stop();
+      }
+    } finally {
+      select.mockRestore();
+    }
   });
 
   it('checks availability without launching, then starts on the explicit completion', async () => {

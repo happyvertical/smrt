@@ -2,6 +2,8 @@ import { createDesktopPlatform } from '@happyvertical/smrt-desktop/builder';
 import { installers } from './installers.js';
 
 export type {
+  AcquiredNodeRuntime,
+  AcquireNodeRuntimeOptions,
   BuildOptionsInput,
   BuildPlan,
   BuildResult,
@@ -32,6 +34,7 @@ export {
 
 export const {
   supportedTargets,
+  acquireNodeRuntime,
   capabilities,
   createBundlePlan,
   runBundle,

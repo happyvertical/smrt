@@ -13,6 +13,10 @@ export {
 export type { BuildErrorCode, BuildStage } from './errors.js';
 export { BUILD_ERROR_CODES, BUILD_STAGES, BuildError } from './errors.js';
 export type { InstallerTarget, TargetInstallers } from './installer-target.js';
+export type {
+  AcquiredNodeRuntime,
+  AcquireNodeRuntimeOptions,
+} from './node-runtime.js';
 export { createDesktopPlatform } from './platform.js';
 export type {
   BuildFs,

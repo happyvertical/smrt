@@ -111,6 +111,15 @@ jobs:
         with:
           setup-playwright: 'false'
 
+      - name: Test installed desktop APIs offline
+        if: matrix.app == 'generic' && matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          pnpm turbo run build \
+            --filter='@happyvertical/smrt-linux...' \
+            --filter='@happyvertical/smrt-macos...' \
+            --filter='@happyvertical/smrt-windows...'
+          node packages/smrt-desktop/scripts/verify-packed-inference.mjs --check-node
+
       - name: Test the launch scripts
         run: |
           node --test \
