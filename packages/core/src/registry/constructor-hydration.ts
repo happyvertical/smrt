@@ -28,6 +28,7 @@ interface ActiveWriteTrackerFrame {
   installedOn: object | null;
   ignoreWritesAfterOptionRead?: ReadonlySet<string>;
   rawOptions?: Record<string, unknown>;
+  pendingCopies?: Set<string>;
 }
 
 const activeTrackerStack: ActiveWriteTrackerFrame[] = [];
@@ -340,11 +341,18 @@ export function installSmrtConstructorWriteTracker(
         const isVerbatimOptionEcho =
           frame.rawOptions !== undefined &&
           Object.is(val, frame.rawOptions[key]);
-        if (
-          !isVerbatimOptionEcho &&
-          !frame.ignoreWritesAfterOptionRead?.has(key)
-        ) {
-          frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
+        if (isVerbatimOptionEcho) {
+          // A copy alone is not normalization. Count it only if the same
+          // constructor rewrites the field, e.g. this.tags = clean(this.tags).
+          // The defaults probe also runs clean(), but has no input to copy.
+          frame.pendingCopies ??= new Set();
+          frame.pendingCopies.add(key);
+        } else if (!frame.ignoreWritesAfterOptionRead?.has(key)) {
+          const writes = frame.pendingCopies?.delete(key) ? 2 : 1;
+          frame.writeCounts.set(
+            key,
+            (frame.writeCounts.get(key) ?? 0) + writes,
+          );
         }
       },
       enumerable: true,
@@ -933,6 +941,13 @@ export function wrapSmrtObjectConstructor<T extends Function>(ctor: T): T {
         if (frame) activeTrackerStack.pop();
       }
       const tAfter = Date.now();
+
+      if (!isOutermost) {
+        // A child initializer overwriting a parent's verbatim copy is not a
+        // normalization, even if the parent also read that copy (#6770).
+        const outer = activeTrackerStack.at(-1);
+        if (outer?.installedOn === instance) outer.pendingCopies?.clear();
+      }
 
       if (frame) {
         restorePlainDataProperties(instance, frame);
