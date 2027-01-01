@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspectManifest } from './apk-manifest.mjs';
 
 const PACKAGE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = mkdtempSync(join(tmpdir(), 'smrt-android-packed-'));
@@ -106,6 +107,9 @@ try {
     { stdio: 'inherit' },
   );
   const apk = join(dir, 'out/com.example.packed.dev-0.1.0.apk');
+  inspectManifest(apk, {
+    appId: 'com.example.packed.dev', version: '0.1.0', code: 1000, debug: true,
+  });
   const entries = run('unzip', ['-Z1', apk]).split('\n');
   for (const name of [
     'assets/server.zip',
@@ -151,6 +155,9 @@ try {
     { stdio: 'inherit' },
   );
   const hosted = join(dir, 'out/com.example.hosted.dev-0.1.0.apk');
+  inspectManifest(hosted, {
+    appId: 'com.example.hosted.dev', version: '0.1.0', code: 1000, debug: true,
+  });
   const contents = run('unzip', ['-Z1', hosted]).split('\n');
   assert.ok(!contents.some((name) => /^(lib|assets)\//.test(name)), 'unexpected hosted payload');
   const dex = dexContents(hosted, contents);

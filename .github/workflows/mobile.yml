@@ -202,9 +202,11 @@ jobs:
           node --test packages/smrt-mobile/src/media/media.test.ts packages/smrt-ios/Tests/local-launch.test.mjs
 
       # The published package is not the checkout: file modes differ (#6474).
-      - name: Build an APK with the packed tool
+      - name: Verify debug and unsigned release APKs with the packed tool
         working-directory: packages/smrt-android
-        run: node test/packed.mjs
+        run: |
+          node test/packed.mjs
+          node test/packed-release.mjs
 
   gradle-macos:
     name: Full lane incl. iOS targets (macOS)

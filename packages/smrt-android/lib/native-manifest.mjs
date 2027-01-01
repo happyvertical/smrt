@@ -14,6 +14,12 @@ export function nativeManifest(config, uploadsManifest = null) {
     permissions.push('CAMERA');
     features.push('<uses-feature android:name="android.hardware.camera.any" android:required="false" />');
   }
+  if (config.media) {
+    components.push(`<provider android:name="androidx.core.content.FileProvider"
+            android:authorities="\${applicationId}.photos" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/photo_paths" />
+        </provider>`);
+  }
   if (config.computer || config.uploads) {
     permissions.push('ACCESS_NETWORK_STATE');
   } else {
