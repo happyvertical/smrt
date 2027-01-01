@@ -603,4 +603,18 @@ export async function assertPreparedOverview(f: Fixture) {
   paused[0].progressEvidence?.at.setTime(0);
   release();
   expect(await pending).toBe(false);
+
+  // A visible course can leave the catalog between requests, independently
+  // of whether the host still grants the catalog read action.
+  const visible = await prepare();
+  await f.db.query('UPDATE courses SET tenant_id = ? WHERE id = ?', [
+    String(f.foreign.tenantId),
+    String(f.course.id),
+  ]);
+  expect(await verify(visible)).toBe(false);
+  expect((await prepare())[0]).toMatchObject({
+    availability: 'unavailable',
+    course: null,
+    lessons: [],
+  });
 }

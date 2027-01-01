@@ -68,6 +68,13 @@ export type EnrollmentPlanView = Readonly<{
   }> | null;
 }>;
 
+function unavailableCourse(error: unknown) {
+  return (
+    error instanceof LearnerAuthorizationError ||
+    error instanceof CatalogAuthorizationError
+  );
+}
+
 type ReadCourse = (courseId: string) => Promise<{
   course: Course;
   sections: ReadonlyArray<{
@@ -179,7 +186,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
           current,
           readCourse,
         ).catch((error) => {
-          if (error instanceof CatalogAuthorizationError) return null;
+          if (unavailableCourse(error)) return null;
           throw error;
         });
         if (!scope) return false;
@@ -396,11 +403,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
         scope = await this.lessonScope(request, row);
       }
     } catch (error) {
-      if (
-        error instanceof LearnerAuthorizationError ||
-        error instanceof CatalogAuthorizationError
-      )
-        return unavailable;
+      if (unavailableCourse(error)) return unavailable;
       throw error;
     }
     const { byLesson, placedWork } = await this.overviewProgress(request);
