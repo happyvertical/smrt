@@ -169,17 +169,19 @@ it('does not preserve a child initializer over a normalized parent copy (#6770)'
   @smrt()
   class Grandchild extends ChildWithInitializer {}
 
-  const options = Object.freeze({
-    label: ' supplied ',
-    nativeLabel: ' supplied ',
-    _skipLoad: true,
-  });
-  for (const Model of [ChildWithInitializer, Grandchild]) {
-    const child = new Model(options);
-    expect(child.label).toBe(' supplied ');
-    expect(child.nativeLabel).toBe(' supplied ');
-    await child.initialize();
-    expect(child.label).toBe(' supplied ');
-    expect(child.nativeLabel).toBe(' supplied ');
+  for (const label of [' supplied ', ' child ']) {
+    const options = Object.freeze({
+      label,
+      nativeLabel: label,
+      _skipLoad: true,
+    });
+    for (const Model of [ChildWithInitializer, Grandchild]) {
+      const child = new Model(options);
+      expect(child.label).toBe(label);
+      expect(child.nativeLabel).toBe(label);
+      await child.initialize();
+      expect(child.label).toBe(label);
+      expect(child.nativeLabel).toBe(label);
+    }
   }
 });

@@ -30,7 +30,7 @@ interface ActiveWriteTrackerFrame {
   rawOptions?: Record<string, unknown>;
   completedBase?: Function;
   rewrittenCopies?: Set<string>;
-  nativeParentValues?: Map<string, unknown>;
+  nativeParentKeys?: Set<string>;
 }
 
 const activeTrackerStack: ActiveWriteTrackerFrame[] = [];
@@ -338,35 +338,42 @@ export function installSmrtConstructorWriteTracker(
     ) {
       continue;
     }
-    let copyOwner: Function | undefined;
-    Object.defineProperty(instance, key, {
-      get() {
-        return frame.values.get(key);
-      },
-      set(val: unknown) {
-        frame.values.set(key, val);
-        const owner = frame.completedBase ?? frame.newTarget;
-        if (copyOwner !== owner) frame.rewrittenCopies?.delete(key);
-        const isVerbatimOptionEcho =
-          frame.rawOptions !== undefined &&
-          Object.is(val, frame.rawOptions[key]);
-        if (isVerbatimOptionEcho) {
-          // A copy alone is not normalization. Count it only if the same
-          // constructor rewrites the field, e.g. this.tags = clean(this.tags).
-          // The defaults probe also runs clean(), but has no input to copy.
-          copyOwner = owner;
-        } else if (!frame.ignoreWritesAfterOptionRead?.has(key)) {
-          if (copyOwner === owner) {
-            frame.rewrittenCopies ??= new Set();
-            frame.rewrittenCopies.add(key);
-          }
-          frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
-        }
-      },
-      enumerable: true,
-      configurable: true,
-    });
+    trackConstructorField(instance, key, frame);
   }
+}
+
+function trackConstructorField(
+  instance: object,
+  key: string,
+  frame: ActiveWriteTrackerFrame,
+): void {
+  let copyOwner: Function | undefined;
+  Object.defineProperty(instance, key, {
+    get() {
+      return frame.values.get(key);
+    },
+    set(val: unknown) {
+      frame.values.set(key, val);
+      const owner = frame.completedBase ?? frame.newTarget;
+      if (copyOwner !== owner) frame.rewrittenCopies?.delete(key);
+      const isVerbatimOptionEcho =
+        frame.rawOptions !== undefined && Object.is(val, frame.rawOptions[key]);
+      if (isVerbatimOptionEcho) {
+        // A copy alone is not normalization. Count it only if the same
+        // constructor rewrites the field, e.g. this.tags = clean(this.tags).
+        // The defaults probe also runs clean(), but has no input to copy.
+        copyOwner = owner;
+      } else if (!frame.ignoreWritesAfterOptionRead?.has(key)) {
+        if (copyOwner === owner) {
+          frame.rewrittenCopies ??= new Set();
+          frame.rewrittenCopies.add(key);
+        }
+        frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
+      }
+    },
+    enumerable: true,
+    configurable: true,
+  });
 }
 
 function restorePlainDataProperties(
@@ -965,37 +972,34 @@ export function wrapSmrtObjectConstructor<T extends Function>(ctor: T): T {
         const outer = activeTrackerStack.at(-1);
         if (outer?.installedOn === instance) {
           outer.completedBase = target;
-          // Native class fields replace the tracking accessor. Remember what
-          // the parent actually assigned so its constructor cannot claim
-          // a different value installed by a child field initializer.
+          // A native field replaces the tracking accessor. Restore it after
+          // the parent's constructor so we can see a second defineProperty,
+          // even when the child installs exactly the same value (#6770).
           for (const key of getConstructorAssignedProps(target, baseCtor, {
             ownOnly: true,
           })) {
             if (!outer.keysToTrack.has(key)) continue;
             const desc = Object.getOwnPropertyDescriptor(instance, key);
-            if (desc && 'value' in desc) {
-              outer.nativeParentValues ??= new Map();
-              outer.nativeParentValues.set(key, desc.value);
+            if (desc?.writable && desc.enumerable && desc.configurable) {
+              outer.nativeParentKeys ??= new Set();
+              outer.nativeParentKeys.add(key);
+              outer.values.set(key, desc.value);
+              trackConstructorField(instance, key, outer);
             }
           }
         }
       }
 
       if (frame) {
-        if (frame.nativeParentValues) {
+        if (frame.nativeParentKeys) {
           const ownAssignments = getConstructorAssignedProps(
             newTarget,
             baseCtor,
             { ownOnly: true },
           );
-          for (const [key, value] of frame.nativeParentValues) {
+          for (const key of frame.nativeParentKeys) {
             const desc = Object.getOwnPropertyDescriptor(instance, key);
-            if (
-              desc &&
-              'value' in desc &&
-              !ownAssignments.has(key) &&
-              !Object.is(desc.value, value)
-            ) {
+            if (desc && 'value' in desc && !ownAssignments.has(key)) {
               readOptions?.delete(key);
             }
           }
