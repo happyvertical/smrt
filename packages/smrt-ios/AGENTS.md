@@ -11,6 +11,9 @@ persisted storage namespace. Cloud WKWebView stays bridge-free.
   location. Capture uses a scene-owned presenter and copies selected bytes
   into the app's private directory before the picker releases them. Keep
   location separate from the photo bytes.
+- [Packaged client](PACKAGED-CLIENT.md) runs trusted installed assets without
+  Node. Keep its store and device port separate from hosted and paired pages.
+  Exercise the WebKit outbox consumer when changing this boundary.
 - [Local host](LOCAL-HOST.md) describes the one-app server bundle, native
   entry and loopback owner handoff. Run `node --test packages/smrt-ios/Tests/local-launch.test.mjs`.
 - [Desktop pairing](PAIRING.md) uses the same process reservation as standalone.

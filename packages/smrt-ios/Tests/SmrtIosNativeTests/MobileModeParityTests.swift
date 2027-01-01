@@ -7,10 +7,28 @@ private struct MobileModes: Decodable {
         let home, signIn, authorization, callback: URL
     }
     struct Return: Decodable {
+        let callback: String?
         let query: String
         let cold, load: Bool
         let seconds: TimeInterval
     }
+    struct Page: Decodable {
+        let url: String
+        let mainFrame, bridge: Bool
+    }
+    struct Owner: Decodable {
+        let principal, tenant, destination: String
+        let trigger, grant: String?
+        let allow: Bool?
+
+        var scope: PackagedClientScope? {
+            PackagedClientScope(connection: "primary", target: .cloud, installation: "fixture",
+                                principal: principal, tenant: tenant, destination: destination, contract: "v1")
+        }
+    }
+    let packagedPages: [Page]
+    let queued: Owner
+    let resume: [Owner]
     let standalone, paired: Int
     let cloud: Cloud
     let pages: [String: String]
@@ -58,6 +76,26 @@ final class MobileModeParityTests: XCTestCase {
         }
     }
 
+    func testPackagedPageAndResumeBoundaries() throws {
+        let fixture = try MobileModes.read()
+        XCTAssertFalse(fixture.packagedPages.isEmpty)
+        for page in fixture.packagedPages {
+            let address = page.url.replacingOccurrences(of: "{client}", with: PackagedClientAssets.origin)
+            let url = try XCTUnwrap(URL(string: address))
+            XCTAssertEqual(PackagedClientAssets.admits(url, mainFrame: page.mainFrame), page.bridge, address)
+        }
+        let queued = try XCTUnwrap(fixture.queued.scope)
+        XCTAssertFalse(fixture.resume.isEmpty)
+        for test in fixture.resume {
+            let active = try XCTUnwrap(test.scope)
+            let allow = try XCTUnwrap(test.allow)
+            XCTAssertEqual(queued.admitsResume(
+                packagedRequest: test.trigger == "packaged", active: active,
+                uploadGrant: test.grant == "active" ? active : nil
+            ), allow, String(describing: test))
+        }
+    }
+
     func testPairingSurvivesLossOfConnectivity() throws {
         let fixture = try MobileModes.read()
         for (wire, paired) in fixture.pairingStates {
@@ -78,7 +116,7 @@ final class MobileModeParityTests: XCTestCase {
             XCTAssertNotNil(flow.prepareHandoff(fixture.handoff, now: now))
             let returned = now.addingTimeInterval(test.seconds)
             if test.cold { flow = BrowserReturnFlow(configuration: config, store: store, now: returned) }
-            let url = try XCTUnwrap(URL(string: config.callback.absoluteString + "?" + test.query))
+            let url = try XCTUnwrap(URL(string: (test.callback ?? config.callback.absoluteString) + "?" + test.query))
             XCTAssertEqual(flow.accept(url, now: returned) == .load(url), test.load, test.query)
             XCTAssertNotEqual(flow.accept(url, now: returned), .load(url), test.query)
         }

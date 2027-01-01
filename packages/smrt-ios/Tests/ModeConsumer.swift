@@ -23,3 +23,9 @@ func hosted(_ configuration: CloudBrowserConfiguration, id: UUID) throws -> Clou
     session.loadHome()
     return session
 }
+
+@MainActor
+func packaged(scope: PackagedClientScope, active: @escaping @MainActor () -> PackagedClientScope?) throws
+    -> PackagedBrowserSession {
+    try PackagedBrowserSession(scope: scope, activeScope: active)
+}
