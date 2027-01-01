@@ -1,6 +1,7 @@
 # ADR 0007 — Framework and application ownership
 
 Accepted 2026-12-31 in [#6720](https://github.com/happyvertical/smrt/issues/6720).
+Shell composition accepted 2027-01-01 in [#6776](https://github.com/happyvertical/smrt/issues/6776).
 This decision governs new work, including changes inside existing packages.
 It supersedes the live editor extraction in [ADR 0006](0006-extract-cookbook-engine-and-app-models-from-smrt-core.md)
 and earlier guidance recommending runtime Cookbook composition.
@@ -52,17 +53,16 @@ and earlier guidance recommending runtime Cookbook composition.
 ## Platform packages
 
 The six peers below are the sole public owners of platform integration.
-Each adapts one application to one target. These names define the
-architecture. The last column records what exists at adoption.
+Each adapts one application to one target.
 
-| Target | Owner under `@happyvertical/` | Current implementation |
+| Target | Owner under `@happyvertical/` | Platform guide |
 | --- | --- | --- |
-| Web | `smrt-web` | Browser data and transport tools for hosted apps |
-| Android | `smrt-android` | Native components. Experimental local backend in `smrt-android-host` |
-| iOS | `smrt-ios` | Native components. Standalone backend still to prove |
-| Windows | `smrt-windows` | Desktop wrapper in `smrt-desktop`. Target package pending |
-| macOS | `smrt-macos` | Desktop wrapper in `smrt-desktop`. Target package pending |
-| Linux | `smrt-linux` | Desktop wrapper in `smrt-desktop`. Target package pending |
+| Web | `smrt-web` | [Browser data and transport](../../packages/smrt-web/README.md) |
+| Android | `smrt-android` | [Android host and packaging](../../packages/smrt-android/README.md) |
+| iOS | `smrt-ios` | [Swift host and native capabilities](../../packages/smrt-ios/README.md) |
+| Windows | `smrt-windows` | [Windows target](../../packages/smrt-windows/README.md) |
+| macOS | `smrt-macos` | [macOS target](../../packages/smrt-macos/README.md) |
+| Linux | `smrt-linux` | [Linux target](../../packages/smrt-linux/README.md) |
 
 Each package owns packaging, installation, updates, launch and lifecycle,
 private storage and credential integration, native UI and device capabilities,
@@ -90,6 +90,41 @@ Embedded Node, WebViews and Tauri are implementation choices. Do not add
 a technology-specific wrapper or competing public host without an explicit
 architecture decision. No Capacitor dependency for new shells. Do not create
 empty packages or advertise build commands ahead of support.
+
+### Composable shell capabilities
+
+Keep one shell per app. Choose these independently within the combinations
+supported by the platform and the installed build.
+
+| Choice | Contract |
+| --- | --- |
+| UI and trust | Installed code may request explicitly granted device operations. Isolate hosted and paired pages from the trusted UI, its storage, credentials and bridge. |
+| Execution | The app may use its own backend, a cloud service, a paired computer or a selection of these. A packaged UI can call cloud services without displaying remote pages. |
+| Offline work | A packaged client can retain drafts and queue operations with no backend running. A full standalone app also runs its business logic locally. Neither choice implies replication. |
+
+Use [capability presets](../../packages/smrt-web/agents/shell-capabilities.md)
+as configuration defaults inside the app. Keep the supported combinations
+explicit for each build. Fail on unsupported requests. A preset cannot
+supply authority or change the trust level of a document. A hosted browser
+return can restore its own session even when local startup fails. It cannot
+authorize native uploads, resume pending work or unlock files.
+
+A workspace represents a tenant on a particular installation. A single-user
+installation can [create its local owner](../../packages/app-runtime/README.md#desktop-owner-link)
+and use its default tenant with no cloud account or visible selector. Use
+the same membership checks when a user joins additional tenants. Changing
+the active account, tenant or installation requires fresh authorization and
+replacement of the old data owner. Bind durable work to its original app,
+installation, principal, tenant and destination. Preserve it separately
+from disposable caches across sign-out and upgrades. Resume only after
+revalidating the original authority and contract.
+
+SMRT owns the common lifecycle, storage boundaries, retry mechanisms and
+optional UI controls. Only the host can validate the active document and
+native grants. Only the destination can guarantee one effect per idempotency
+key. Products choose which operations can be queued, what conflicts mean
+and when to request delivery. Test the supported paths through each host,
+including denial, restart, lost acknowledgements and tenant changes.
 
 ### Mobile execution modes
 
@@ -151,7 +186,7 @@ consumer exemption never waives the ownership decision.
 rationale for new packages and checks known product dependencies, domain
 imports in shared shells and runtime cookbook dependencies in starters.
 It also freezes legacy platform packages and references and rejects known
-competing shell names.
+competing shell names, including execution presets published as hosts.
 See [the validation guide](../../agents/validation.md). Reviewers decide
 semantic ownership and verify behavior. A static check cannot establish either.
 
