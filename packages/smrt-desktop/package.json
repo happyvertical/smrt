@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-desktop",
-  "version": "0.83.2",
+  "version": "0.83.3",
   "description": "Versioned sidecar manifest, the runtime bundler and the assistant-plugin launcher for smrt desktop apps",
   "author": "HappyVertical",
   "license": "MIT",

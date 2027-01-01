@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-workbench",
-  "version": "0.83.2",
+  "version": "0.83.3",
   "smrtJsdoc": "strict",
   "description": "Shared smrt package and project workbench",
   "type": "module",
