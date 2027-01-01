@@ -4,11 +4,11 @@ import { buildAndroid } from '../lib/build.mjs';
 
 const USAGE = `Usage: smrt-android build [--config DIR] [--out DIR] [--bundle DIR] [--node VERSION]
 
-Packages one SMRT app as an Android test build (debug APK).
+Packages one smrt app as an Android test build (debug APK).
 
   --config DIR    folder with smrt-android.json (default: .)
   --out DIR       output folder (default: <config>/dist)
-  --bundle DIR    staged SMRT server bundle (required unless cloud is configured)
+  --bundle DIR    staged smrt server bundle (required unless cloud is configured)
   --node VERSION  a pinned Android build of Node (local builds only)
 `;
 

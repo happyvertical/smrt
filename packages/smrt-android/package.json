@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-android",
   "version": "0.83.1",
-  "description": "Packages one SMRT application for Android with a local server, paired desktop or hosted HTTPS session",
+  "description": "Packages one smrt application for Android with a local server, paired desktop or hosted HTTPS session",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",

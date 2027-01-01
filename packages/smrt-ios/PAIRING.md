@@ -7,7 +7,7 @@ connection, relay support and revocation checks as Android.
 
 ## Build the proxy
 
-From the SMRT checkout matching the Swift package version, install the
+From the smrt checkout matching the Swift package version, install the
 workspace dependencies and build the proxy with Node 26.
 
 ```sh
