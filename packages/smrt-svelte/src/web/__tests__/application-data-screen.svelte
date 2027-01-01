@@ -2,6 +2,7 @@
 import type {
   ApplicationView,
   ApplicationViewHandle,
+  ApplicationViewSeed,
 } from '@happyvertical/smrt-web';
 import {
   useApplicationData,
@@ -10,13 +11,14 @@ import {
 
 const props: {
   view: ApplicationView<string, string>;
+  initial?: ApplicationViewSeed;
   onReady?: (handle: ApplicationViewHandle<string>) => void;
 } = $props();
 
 const data = useApplicationData();
 // Each screen binds its initial view once.
 // svelte-ignore state_referenced_locally
-const handle = useApplicationView(props.view, 'summary');
+const handle = useApplicationView(props.view, 'summary', props.initial);
 // svelte-ignore state_referenced_locally
 props.onReady?.(handle);
 </script>

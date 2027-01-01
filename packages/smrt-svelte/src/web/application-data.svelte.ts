@@ -1,7 +1,9 @@
 import type {
   ApplicationData,
+  ApplicationPreload,
   ApplicationView,
   ApplicationViewHandle,
+  ApplicationViewSeed,
   ApplicationViewState,
 } from '@happyvertical/smrt-web';
 import { createContext, onDestroy, onMount } from 'svelte';
@@ -23,16 +25,25 @@ export function useApplicationData(): ApplicationData {
 }
 
 /**
- * Bind one view to this component. The state is idle until client mount.
+ * Bind one view to this component. An authorized initial result can render
+ * synchronously, including during SSR. Client mount opens the live view.
  * Remount the component to change the view or its parameters.
  */
 export function useApplicationView<P, T>(
   view: ApplicationView<P, T>,
   params: P,
+  initial?: ApplicationViewSeed,
 ): ApplicationViewHandle<T> {
   const data = useApplicationData();
   const idle = Object.freeze({ status: 'idle', value: undefined } as const);
   let state = $state.raw<ApplicationViewState<T>>(idle);
+  if (initial && data.status === 'active') {
+    try {
+      state = data.hydrate(view, params, initial) ?? idle;
+    } catch {
+      // Invalid bootstrap data falls back to ordinary client activation.
+    }
+  }
   let handle: ApplicationViewHandle<T> | undefined;
   let disposed = false;
   const listeners = new Set<(state: ApplicationViewState<T>) => void>();
@@ -40,8 +51,19 @@ export function useApplicationView<P, T>(
   function current(): ApplicationViewState<T> {
     // The owner clears every handle before notifying the first screen.
     // Track the reactive snapshot and read through to a newer state in between.
+    const snapshot = state;
     const latest = handle?.state;
-    return latest && latest !== state ? latest : state;
+    if (!latest && !disposed && data.status !== 'active') return idle;
+    // Only the owner can confirm that this loading state still belongs to
+    // the original admission. Invalidation, expiry and refresh clear it.
+    if (
+      latest?.status === 'loading' &&
+      data.status === 'active' &&
+      handle?.initial === snapshot
+    ) {
+      return snapshot;
+    }
+    return latest ?? snapshot;
   }
 
   function publish(next: ApplicationViewState<T>) {
@@ -97,7 +119,8 @@ export function useApplicationView<P, T>(
         disposed = true;
         handle = undefined;
       }
-      publish(next);
+      const visible = disposed ? next : current();
+      if (visible !== state) publish(visible);
       if (disposed) listeners.clear();
     });
   });
@@ -119,4 +142,48 @@ export function useApplicationView<P, T>(
     },
     dispose,
   };
+}
+
+/** Schedule a component's explicit preload plan for its active client owner. */
+export function preloadApplicationViews(
+  plan: (data: ApplicationData) => readonly ApplicationPreload[],
+  timing: 'eager' | 'after-render' = 'after-render',
+): void {
+  const data = useApplicationData();
+  onMount(() => {
+    if (data.status !== 'active') return;
+    let frame: number | undefined;
+    let task: ReturnType<typeof setTimeout> | undefined;
+    let pending: readonly ApplicationPreload[] = [];
+
+    function stop() {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      clearTimeout(task);
+      const owned = pending;
+      pending = [];
+      for (const preload of owned) preload.cancel();
+    }
+
+    function start() {
+      if (data.status !== 'active') return;
+      pending = plan(data);
+      // The plan itself may have synchronously closed the owner.
+      if (data.status !== 'active') stop();
+    }
+
+    const unsubscribe = data.onDispose(stop);
+    if (timing === 'eager') {
+      start();
+    } else if (typeof requestAnimationFrame === 'function') {
+      frame = requestAnimationFrame(() => {
+        task = setTimeout(start, 0);
+      });
+    } else {
+      task = setTimeout(start, 0);
+    }
+    return () => {
+      unsubscribe();
+      stop();
+    };
+  });
 }
