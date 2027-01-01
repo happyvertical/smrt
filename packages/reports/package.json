@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-reports",
-  "version": "0.83.2",
+  "version": "0.83.3",
   "description": "Materialized aggregate report models for smrt",
   "type": "module",
   "main": "./dist/index.js",

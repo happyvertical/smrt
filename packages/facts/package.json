@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-facts",
-  "version": "0.83.2",
+  "version": "0.83.3",
   "description": "Distributed memory and knowledge management with provenance tracking for smrt framework",
   "type": "module",
   "main": "./dist/index.js",

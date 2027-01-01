@@ -1,5 +1,11 @@
 # @happyvertical/smrt-assets-local
 
+## 0.83.3
+
+### Patch Changes
+
+- @happyvertical/smrt-assets@0.83.3
+
 ## 0.83.2
 
 ### Patch Changes

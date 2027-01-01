@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-human-resources",
-  "version": "0.83.2",
+  "version": "0.83.3",
   "smrtJsdoc": "strict",
   "description": "HR records for the smrt framework: who works for an organization, as what, and with what standing — employment with dated terms, and qualifications with expiry",
   "type": "module",

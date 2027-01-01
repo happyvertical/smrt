@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-agents",
-  "version": "0.83.2",
+  "version": "0.83.3",
   "smrtJsdoc": "strict",
   "type": "module",
   "smrtRawPrimitives": "strict",

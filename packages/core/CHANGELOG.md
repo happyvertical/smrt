@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.83.3
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - preserve STI normalization, read nullable events and report verified Node sources (#6777)
+- @happyvertical/smrt-config@0.83.3
+  - @happyvertical/smrt-scanner@0.83.3
+  - @happyvertical/smrt-types@0.83.3
+
 ## 0.83.2
 
 ### Patch Changes
