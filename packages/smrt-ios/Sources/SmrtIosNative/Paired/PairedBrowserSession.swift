@@ -9,7 +9,7 @@ import WebKit
 /// Retain this session for the life of the app's embedded runtime.
 @MainActor
 public final class PairedBrowserSession: NSObject, ObservableObject, WKNavigationDelegate {
-    public enum Status { case idle, starting, unpaired, pairing, connecting, offline, connected, removed, forgetting, failed }
+    public enum Status { case idle, starting, unpaired, pairing, connecting, offline, connected, pageUnavailable, removed, forgetting, failed }
     public enum Problem { case unreadable, expired, used, offline, failed }
 
     @Published public private(set) var status: Status = .idle
@@ -25,6 +25,7 @@ public final class PairedBrowserSession: NSObject, ObservableObject, WKNavigatio
     private var opening: Task<Void, Never>?
     private var visibility: Task<Void, Never>?
     private var busy = false
+    private var pageRecovery = PairedPageRecovery()
 
     public init(nodeStart: @escaping LocalBrowserSession.NodeStart) {
         self.nodeStart = nodeStart
@@ -101,7 +102,7 @@ public final class PairedBrowserSession: NSObject, ObservableObject, WKNavigatio
 
     /// The caller confirms this destructive action with the user.
     public func forget() {
-        guard status == .connected || status == .offline || status == .connecting else { return }
+        guard [.connected, .pageUnavailable, .offline, .connecting].contains(status) else { return }
         dropPage()
         change(.forget, to: .forgetting)
     }
@@ -137,6 +138,11 @@ public final class PairedBrowserSession: NSObject, ObservableObject, WKNavigatio
 
     public func retry() {
         guard let launch, snapshot.state.paired else { return }
+        if status == .pageUnavailable {
+            // Reopen home with a fresh WebView. Never repeat a failed POST.
+            pageRecovery.reset()
+            render()
+        }
         Task { _ = try? await transport.data(for: launch.request(.network)) }
     }
 
@@ -168,13 +174,17 @@ public final class PairedBrowserSession: NSObject, ObservableObject, WKNavigatio
     }
 
     private func render() {
-        if snapshot.state != .connected { dropPage() }
+        if snapshot.state != .connected {
+            pageRecovery.reset()
+            dropPage()
+        }
         switch snapshot.state {
         case .none: status = .unpaired
         case .removed: status = .removed
         case .offline: status = .offline
         case .connecting: status = .connecting
         case .connected:
+            guard !pageRecovery.needsRetry else { status = .pageUnavailable; return }
             guard webView == nil, opening == nil, let launch else { return }
             status = .connecting
             opening = Task {
@@ -194,7 +204,7 @@ public final class PairedBrowserSession: NSObject, ObservableObject, WKNavigatio
                     view.navigationDelegate = self
                     webView = view
                     opening = nil
-                    guard view.load(URLRequest(url: launch.home)) != nil else { fail(); return }
+                    guard view.load(URLRequest(url: launch.home)) != nil else { pageFailed(view); return }
                     status = .connected
                 } catch {
                     if !Task.isCancelled { fail() }
@@ -237,16 +247,37 @@ public final class PairedBrowserSession: NSObject, ObservableObject, WKNavigatio
         _ sender: WKWebView, decidePolicyFor response: WKNavigationResponse,
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
-        guard sender === webView, response.isForMainFrame, response.canShowMIMEType,
+        guard sender === webView, response.isForMainFrame,
               let url = response.response.url, launch?.includes(url) == true else {
             decisionHandler(.cancel)
+            return
+        }
+        guard let http = response.response as? HTTPURLResponse,
+              pageRecovery.admit(statusCode: http.statusCode), response.canShowMIMEType else {
+            decisionHandler(.cancel)
+            pageFailed(sender)
             return
         }
         decisionHandler(.allow)
     }
 
+    private func pageFailed(_ sender: WKWebView, error: Error? = nil) {
+        guard sender === webView, (error as? URLError)?.code != .cancelled else { return }
+        pageRecovery.failed()
+        dropPage()
+        status = .pageUnavailable
+    }
+
+    public func webView(_ sender: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        pageFailed(sender, error: error)
+    }
+
+    public func webView(_ sender: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        pageFailed(sender, error: error)
+    }
+
     public func webViewWebContentProcessDidTerminate(_ sender: WKWebView) {
-        if sender === webView { fail() }
+        pageFailed(sender)
     }
 }
 #endif

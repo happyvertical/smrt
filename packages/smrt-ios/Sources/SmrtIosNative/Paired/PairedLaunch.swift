@@ -93,6 +93,21 @@ struct PairedState: Decodable {
     }
 }
 
+/// Page availability and the desktop pairing are independent. A healthy
+/// heartbeat must not automatically replay a failed form submission.
+struct PairedPageRecovery {
+    private(set) var needsRetry = false
+
+    mutating func failed() { needsRetry = true }
+
+    mutating func admit(statusCode: Int) -> Bool {
+        if (500...599).contains(statusCode) { failed() }
+        return !needsRetry
+    }
+
+    mutating func reset() { needsRetry = false }
+}
+
 final class PairedTransport: NSObject, URLSessionTaskDelegate {
     static func session() -> URLSession {
         let config = URLSessionConfiguration.ephemeral

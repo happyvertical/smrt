@@ -10,6 +10,21 @@ final class PairedLaunchTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: ["port": port, "launch": launch, "control": secret ?? control])
     }
 
+    func testPageFailureNeedsExplicitRetryEvenWhenThePairingStaysConnected() {
+        var recovery = PairedPageRecovery()
+        XCTAssertTrue(recovery.admit(statusCode: 200))
+        XCTAssertTrue(recovery.admit(statusCode: 404))
+        XCTAssertFalse(recovery.admit(statusCode: 503))
+        XCTAssertTrue(recovery.needsRetry)
+        XCTAssertFalse(recovery.admit(statusCode: 200))
+        recovery.reset()
+        XCTAssertTrue(recovery.admit(statusCode: 200))
+        recovery.failed()
+        XCTAssertTrue(recovery.needsRetry)
+        recovery.reset()
+        XCTAssertFalse(recovery.needsRetry)
+    }
+
     func testRejectsMalformedHandoffAndReusedSecrets() throws {
         XCTAssertNil(PairedLaunch(data: Data("{}".utf8)))
         XCTAssertNil(PairedLaunch(data: try message() + Data(repeating: 32, count: 513)))

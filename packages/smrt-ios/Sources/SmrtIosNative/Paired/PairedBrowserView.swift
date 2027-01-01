@@ -18,7 +18,7 @@ public struct PairedBrowserView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            if [.connected, .connecting, .offline].contains(session.status) {
+            if [.connected, .connecting, .offline, .pageUnavailable].contains(session.status) {
                 HStack {
                     Label("My computer", systemImage: "desktopcomputer")
                     Spacer()
@@ -47,6 +47,14 @@ public struct PairedBrowserView: View {
                         Label("Computer offline", systemImage: "wifi.slash")
                     } description: {
                         Text("Check that the app is running on your computer.")
+                    } actions: {
+                        Button("Try again") { session.retry() }
+                    }
+                case .pageUnavailable:
+                    ContentUnavailableView {
+                        Label("Page unavailable", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text("Your computer is still paired. Try opening its home page again.")
                     } actions: {
                         Button("Try again") { session.retry() }
                     }

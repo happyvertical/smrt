@@ -52,7 +52,10 @@ connection and forgetting a computer. A new pairing requires a fresh ticket.
 A product can supply its own controls with `start()`, `pair(_:)`, `retry()`
 and `forget()`. Confirm the user's intent before calling `forget()`. Observe
 `status` and `problem`. Show `webView` only while connected and leave its
-navigation delegate and content rules intact.
+navigation delegate and content rules intact. If a page load fails while the
+computer is still connected, show a retry action for `.pageUnavailable`.
+Retry opens the home page without repeating the failed request or asking
+for another pairing code.
 
 The proxy keeps its private pairing under Application Support in
 `SmrtPairedComputer`, excluded from backup and separate from the local
