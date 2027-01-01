@@ -39944,6 +39944,33 @@
       ],
       "owner": "smrt-web",
       "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/web/application-data.svelte.ts",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/application-collection.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-web/src/view-dependencies.ts",
+      "package": "smrt-web",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "owner": "smrt-web",
+      "baseSourceSha256": null
     }
   ]
 }

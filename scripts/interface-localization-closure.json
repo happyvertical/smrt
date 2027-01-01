@@ -277606,12 +277606,18 @@
             "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
             "packages/smrt-web/src/application-data.test.ts"
           ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "a9892ffab635b822fd87c8d077878f0f53d03a428a14187b49e0f21577dab90b",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
         }
       ],
       "sourceTags": [
         "application-data-inspection"
       ],
-      "currentSourceSha256": "48993b92169e50308f139c9214a95c71cf897e7949d81cba0abcc9b1336e98eb"
+      "currentSourceSha256": "a9892ffab635b822fd87c8d077878f0f53d03a428a14187b49e0f21577dab90b"
     },
     {
       "path": "packages/smrt-web/src/application-inspection.ts",
@@ -277726,12 +277732,96 @@
             "packages/smrt-svelte/src/web/__tests__/application-data-inspection.svelte.test.ts",
             "packages/smrt-web/src/application-data.test.ts"
           ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "ffdcb08b3de10b686bdcd66965c28325a8e3b7cfae131baca4b917ef401e7128",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
         }
       ],
       "sourceTags": [
         "application-data-inspection"
       ],
-      "currentSourceSha256": "0394d0ca176e52c18653357b09a48700d3dd0b6d5ad8f65fbe176982a8470603"
+      "currentSourceSha256": "ffdcb08b3de10b686bdcd66965c28325a8e3b7cfae131baca4b917ef401e7128"
+    },
+    {
+      "path": "packages/smrt-svelte/src/web/application-data.svelte.ts",
+      "owner": "smrt-svelte",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "classification": "protocol",
+      "rationale": "Svelte binding schedules component-owned work and exposes a reactive state. The component consuming the hook owns visible labels.",
+      "evidence": [
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "checks": [
+            "packages/smrt-web/src/application-data.test.ts",
+            "packages/smrt-svelte/e2e/application-data/hydration.spec.ts"
+          ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "727713e55bff0b76dedbbe3302b41e68da5f6a01eef35ec4c4b9e6528f0fbbb0",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
+        }
+      ],
+      "currentSourceSha256": "727713e55bff0b76dedbbe3302b41e68da5f6a01eef35ec4c4b9e6528f0fbbb0"
+    },
+    {
+      "path": "packages/smrt-web/src/application-collection.ts",
+      "owner": "smrt-web",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "classification": "protocol",
+      "rationale": "Validates scope, issued timestamps, row identities and collection admission. The errors identify invalid input or unauthorized reads for the host.",
+      "evidence": [
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "checks": [
+            "packages/smrt-web/src/application-data.test.ts",
+            "packages/smrt-svelte/e2e/application-data/hydration.spec.ts"
+          ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "a125096ea2ba2b8f86d090ee43e8f6934f9382ef0c3d486fb0b035de4406c214",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
+        }
+      ],
+      "currentSourceSha256": "a125096ea2ba2b8f86d090ee43e8f6934f9382ef0c3d486fb0b035de4406c214"
+    },
+    {
+      "path": "packages/smrt-web/src/view-dependencies.ts",
+      "owner": "smrt-web",
+      "sourceTags": [
+        "application-data-hydration"
+      ],
+      "classification": "protocol",
+      "rationale": "Defines static dependency labels and write invalidation. The source strings are identifiers and configuration errors.",
+      "evidence": [
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "checks": [
+            "packages/smrt-web/src/application-data.test.ts",
+            "packages/smrt-svelte/e2e/application-data/hydration.spec.ts"
+          ]
+        },
+        {
+          "method": "Hydration source review",
+          "issue": 6761,
+          "sourceSha256": "6fb9439f3f28c184e485c8e89098730e2cc2a57f72c10556397ee504d096cc9b",
+          "details": "The application owner, registry and hydration adapters use protocol state and static identifiers. User-facing inspection captions come from the Svelte message catalog."
+        }
+      ],
+      "currentSourceSha256": "6fb9439f3f28c184e485c8e89098730e2cc2a57f72c10556397ee504d096cc9b"
     }
   ]
 }
