@@ -126,3 +126,49 @@ oversized inputs and transactions. Denied and failed reads have no outcome.
 Counters concern structural work only. Keep them private to the host.
 Call `coursePlanReuse.clear()` to retire the handle contents, including a
 pending build that started before the clear.
+
+## Prepared overviews on signed navigation
+
+A trusted server can prepare the **original** list of plans in a read-only page
+scope, retain it briefly in a bounded session-local store, then verify it under
+a new signed request. The application owns session admission, the current
+workspace and permissions, selected learner, view identity and the lifetime
+of that store. Keep the result in process memory. Never accept a client array,
+a revision string or a client assertion of authorization as evidence.
+
+```ts
+// Within a fresh authorized withPageReadScope for each operation.
+const plans = await service.listPlanOverview(request, { prepare: true });
+if (service.canVerifyPreparedOverview(plans)) retainForThisSession(plans);
+
+// On a later request, after current host admission and scope selection.
+const visible = prepared && await current.verifyPreparedOverview(request, prepared)
+  ? prepared
+  : await current.listPlanOverview(request);
+```
+
+The host must use the exact array returned for preparation. A copy or a
+serialized round trip has no provenance. Eligible prepared records and arrays
+are frozen. The service checks their original representation before and after
+verification, including mutable Date values. Ordinary overview reads remain
+unchanged. Eligibility alone grants no access.
+
+Verification runs the current actor and guardian authorizers, checks membership,
+each ordered enrollment and curriculum, and re-resolves current release pins
+and course visibility through the existing catalog scope. It compares effective
+lesson order, identity, kind, title, online requirement and safe source URL,
+live progress and release-gated work placement. The service skips rebuilding
+lesson DTOs, evidence, review lists and next-action summaries when the inputs
+still match. The host still reads its current materials, publisher visibility,
+worksheet access, feedback, settings, controls and other page-specific data.
+A successful verification only covers the overview, and never grants a
+subsequent action.
+
+An unavailable course, changed inputs, wrong executor or principal, same page,
+suspended or closed scope, transaction or unknown preparation prevents reuse.
+An actor denial or operational error follows the ordinary service error path.
+The host discards stale entries and uses the full authorized loader for a miss.
+Preparation is limited to 64 enrollments, 2,048 lessons, 512 KiB of serialized
+plan data and 512 Ki of release and catalog evidence code units. Empty plans
+and oversized or unsupported selections bypass retention. A host also bounds
+total entries and expires or discards them on action, session or scope change.

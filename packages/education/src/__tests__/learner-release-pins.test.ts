@@ -503,9 +503,16 @@ describe('LearnerService release pins', () => {
     await s.start(r1.a);
     const read = () =>
       s.f.as(s.f.own, () =>
-        withPageReadScope(() => s.plans.listPlanOverview(s.f.own)),
+        withPageReadScope(() =>
+          s.plans.listPlanOverview(s.f.own, { prepare: true }),
+        ),
       );
     const initial = await read();
+    const verify = (plans: Awaited<ReturnType<typeof read>>) =>
+      s.f.as(s.f.own, () =>
+        withPageReadScope(() => s.plans.verifyPreparedOverview(s.f.own, plans)),
+      );
+    expect(await verify(initial)).toBe(true);
     expect(
       initial.find((entry) => entry.enrollment.id === s.enrollmentId)
         ?.lessons[0].lesson.id,
@@ -521,7 +528,9 @@ describe('LearnerService release pins', () => {
     expect(plan.lessons.map((l) => l.lesson.id)).toEqual([r1.a, r2.b, r2.d]);
     expect(plan.lessons[0].progress?.lessonId).toBe(r1.a);
     expect(plan.lessons[1].progress).toBeNull();
+    expect(await verify(initial)).toBe(false);
     const overview = await read();
+    expect(await verify(overview)).toBe(true);
     expect(await read()).toEqual(overview);
     expect(
       overview.find((entry) => entry.enrollment.id === s.enrollmentId),

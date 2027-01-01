@@ -1095,7 +1095,7 @@ export class LearnerService {
     });
   }
 
-  protected async catalogService() {
+  protected async catalogService(fresh = false) {
     return new CatalogService(
       await CourseCollection.create({ db: this.db }),
       await CourseSectionCollection.create({ db: this.db }),
@@ -1105,6 +1105,7 @@ export class LearnerService {
       this.authorizeCatalog,
       {
         scope: this.learnerOptions.catalogScope,
+        fresh,
         coursePlanReuse: this.canSharePageReads
           ? this.learnerOptions.coursePlanReuse
           : undefined,
@@ -1184,6 +1185,7 @@ export class LearnerService {
       const catalog = await readCourse(enrollment.courseId);
       return {
         course: catalog.course,
+        selection,
         entries: catalog.sections.flatMap((section) =>
           section.lessons.map(({ lesson }) => ({
             lesson,
@@ -1225,6 +1227,7 @@ export class LearnerService {
     }
     return {
       course: (catalogs.get(selection.currentReleaseId) as Projection).course,
+      selection,
       entries,
     };
   }

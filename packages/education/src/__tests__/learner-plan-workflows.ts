@@ -1,6 +1,10 @@
-import { withPageReadScope } from '@happyvertical/smrt-core';
+import {
+  withCallerOwnedDatabaseTransaction,
+  withoutPageReadScope,
+  withPageReadScope,
+} from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import {
   EnrollmentCollection,
   LessonProgressCollection,
@@ -454,4 +458,163 @@ export async function assertPlanReuse(f: Fixture) {
   coursePlanReuse.clear();
   expect(await read()).toEqual(edited);
   expect(observed.at(-1)).toBe('build');
+}
+
+export async function assertPreparedOverview(f: Fixture) {
+  let learnerAllowed = true;
+  let catalogAllowed = true;
+  const authorize = vi.fn(
+    ({
+      executor,
+    }: {
+      executor: DatabaseInterface;
+    }): boolean | Promise<boolean> => learnerAllowed && executor === f.db,
+  );
+  const service = new LearnerPlanService(
+    f.db,
+    authorize,
+    ({ executor }) => catalogAllowed && executor === f.db,
+  );
+  const page = <T>(work: () => Promise<T>) =>
+    f.as(f.parent, () => withPageReadScope(work));
+  const prepare = () =>
+    page(() => service.listPlanOverview(f.parent, { prepare: true }));
+  const verify = (prepared: Awaited<ReturnType<typeof prepare>>) =>
+    page(() => service.verifyPreparedOverview(f.parent, prepared));
+
+  const control = await page(() => service.listPlanOverview(f.parent));
+  expect(service.canVerifyPreparedOverview(control)).toBe(false);
+  const plans = await page(async () => {
+    const result = await service.listPlanOverview(f.parent, { prepare: true });
+    expect(service.canVerifyPreparedOverview(result)).toBe(true);
+    expect(await service.verifyPreparedOverview(f.parent, result)).toBe(false);
+    expect(
+      await withoutPageReadScope(() =>
+        service.verifyPreparedOverview(f.parent, result),
+      ),
+    ).toBe(false);
+    return result;
+  });
+  expect(plans).toEqual(control);
+  const project = vi.spyOn(service, 'listPlanOverview');
+  authorize.mockClear();
+  expect(await verify(plans)).toBe(true);
+  expect(authorize).toHaveBeenCalled();
+  expect(project).not.toHaveBeenCalled();
+  expect(await verify(structuredClone(plans))).toBe(false);
+  expect(Object.isFrozen(plans)).toBe(true);
+  expect(Object.isFrozen(plans[0].lessons[0].lesson)).toBe(true);
+  expect(() => plans.pop()).toThrow(TypeError);
+  const foreign = { ...f.parent, tenantId: String(f.foreign.tenantId) };
+  expect(
+    await f.as(foreign, () =>
+      withPageReadScope(() => service.verifyPreparedOverview(foreign, plans)),
+    ),
+  ).toBe(false);
+  expect(
+    await page(() =>
+      withCallerOwnedDatabaseTransaction(f.db, () =>
+        service.verifyPreparedOverview(f.parent, plans),
+      ),
+    ),
+  ).toBe(false);
+  expect(
+    await f.as(f.own, () =>
+      withPageReadScope(() => service.verifyPreparedOverview(f.own, plans)),
+    ),
+  ).toBe(false);
+  expect(
+    await f.as(f.parent, () => service.verifyPreparedOverview(f.parent, plans)),
+  ).toBe(false);
+  expect(
+    await page(() =>
+      new LearnerPlanService(
+        {} as DatabaseInterface,
+        () => true,
+        () => true,
+      ).verifyPreparedOverview(f.parent, plans),
+    ),
+  ).toBe(false);
+
+  learnerAllowed = false;
+  await expect(verify(plans)).rejects.toThrow(LearnerAuthorizationError);
+  learnerAllowed = true;
+  catalogAllowed = false;
+  expect(await verify(plans)).toBe(false);
+  expect((await prepare())[0].availability).toBe('unavailable');
+  catalogAllowed = true;
+  await f.as(f.own, () =>
+    f.service.startLesson({
+      ...f.own,
+      enrollmentId: f.enrollment.id,
+      lessonId: String(f.lesson.id),
+    }),
+  );
+  expect(await verify(plans)).toBe(false);
+  const started = await prepare();
+  expect(await verify(started)).toBe(true);
+  started[0].lessons[0].progress?.startedAt?.setTime(0);
+  expect(await verify(started)).toBe(false);
+  const beforeEdit = await prepare();
+  await f.as(f.parent, async () => {
+    f.lesson.title = 'Current title';
+    await f.lesson.save();
+  });
+  expect(await verify(beforeEdit)).toBe(false);
+  const beforeCourse = await prepare();
+  await f.as(f.parent, async () => {
+    f.course.title = 'Updated course';
+    await f.course.save();
+  });
+  expect(await verify(beforeCourse)).toBe(false);
+  const beforeOrder = await prepare();
+  await f.as(f.parent, async () => {
+    f.secondLesson.sortOrder = -1;
+    await f.secondLesson.save();
+  });
+  expect(await verify(beforeOrder)).toBe(false);
+  const beforeEnrollment = await prepare();
+  await f.as(f.parent, async () => {
+    const row = await (await EnrollmentCollection.create({ db: f.db })).get(
+      f.enrollment.id,
+    );
+    if (!row) throw new Error('missing enrollment');
+    row.status = 'paused';
+    await row.save();
+  });
+  expect(await verify(beforeEnrollment)).toBe(false);
+  const paused = await prepare();
+  expect(await verify(paused)).toBe(true);
+  let release!: () => void;
+  let signal!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const entered = new Promise<void>((resolve) => {
+    signal = resolve;
+  });
+  authorize.mockImplementationOnce(async () => {
+    signal();
+    await gate;
+    return true;
+  });
+  const pending = verify(paused);
+  await entered;
+  paused[0].progressEvidence?.at.setTime(0);
+  release();
+  expect(await pending).toBe(false);
+
+  // A visible course can leave the catalog between requests, independently
+  // of whether the host still grants the catalog read action.
+  const visible = await prepare();
+  await f.db.query('UPDATE courses SET tenant_id = ? WHERE id = ?', [
+    String(f.foreign.tenantId),
+    String(f.course.id),
+  ]);
+  expect(await verify(visible)).toBe(false);
+  expect((await prepare())[0]).toMatchObject({
+    availability: 'unavailable',
+    course: null,
+    lessons: [],
+  });
 }

@@ -68,7 +68,7 @@ async function readSelection(
   const pins = (
     await (
       await EnrollmentReleasePinCollection.create({ db })
-    ).list({ where: { tenantId, enrollmentId }, limit: 100000 })
+    ).list({ where: { tenantId, enrollmentId }, limit: 100000, cache: false })
   ).sort((a, b) => a.sequence - b.sequence);
   const current = pins.at(-1);
   if (!current) return null;
@@ -98,6 +98,7 @@ async function readSelection(
   const progress = await (await LessonProgressCollection.create({ db })).list({
     where: { tenantId, enrollmentId },
     limit: 1000000,
+    cache: false,
   });
   const startedIds = new Set(
     progress
