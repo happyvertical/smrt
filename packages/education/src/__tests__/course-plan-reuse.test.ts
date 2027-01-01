@@ -1,6 +1,7 @@
 import {
   ObjectRegistry,
   withCallerOwnedDatabaseTransaction,
+  withoutPageReadScope,
   withPageReadScope,
 } from '@happyvertical/smrt-core';
 import { withTenant } from '@happyvertical/smrt-tenancy';
@@ -197,6 +198,46 @@ describe('verified course structure', () => {
       'bypass',
       'bypass',
     ]);
+  });
+
+  it('requires an active page even with an authorized tenant and a warm structure', async () => {
+    const f = fixture();
+    const read = () => f.make().projectCoursePlan(request);
+    await withTenant(
+      { tenantId: request.tenantId, userId: request.actorUserId },
+      async () => {
+        await read();
+        await withPageReadScope(async () => {
+          await read();
+          await withoutPageReadScope(read);
+          await read();
+        });
+        await read();
+      },
+    );
+    expect(f.observed).toEqual(['bypass', 'build', 'bypass', 'page', 'bypass']);
+    await f.read();
+    expect(f.observed.at(-1)).toBe('hit');
+  });
+
+  it('does not use or populate a store after its page ends during a scoped read', async () => {
+    const f = fixture();
+    const gate = Promise.withResolvers<void>();
+    const entered = Promise.withResolvers<void>();
+    f.lessons.mockImplementationOnce(async () => {
+      entered.resolve();
+      await gate.promise;
+      return [lesson];
+    });
+    let late: ReturnType<typeof f.read> | undefined;
+    await f.page(async () => {
+      late = f.make().projectCoursePlan(request);
+      await entered.promise;
+    });
+    gate.resolve();
+    await late;
+    await f.read();
+    expect(f.observed).toEqual(['bypass', 'build']);
   });
 
   it('evicts the oldest course after 32 retained structures', async () => {

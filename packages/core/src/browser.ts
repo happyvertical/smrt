@@ -1019,6 +1019,7 @@ export {
 } from './operation-permission.js';
 export {
   createPageRead,
+  hasPageReadScope,
   pageTableExists,
   withoutPageReadScope,
   withPageReadScope,

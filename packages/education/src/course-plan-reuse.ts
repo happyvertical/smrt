@@ -1,5 +1,6 @@
 import {
   createPageRead,
+  hasPageReadScope,
   isDatabaseTransactionActive,
   ObjectRegistry,
 } from '@happyvertical/smrt-core';
@@ -160,7 +161,8 @@ function copy(projection: Section[]) {
 
 /** Capture the store before admission so clear() fences even a delayed read. */
 export function coursePlanStore(options: CoursePlanReuseOptions) {
-  return options.coursePlanReuse && stores.get(options.coursePlanReuse);
+  if (options.coursePlanReuse && hasPageReadScope())
+    return stores.get(options.coursePlanReuse);
 }
 
 /** Call only after visibility and both scoped child lists have succeeded. */
@@ -174,19 +176,21 @@ export async function projectPlanSections(
   rows: PlanRow[],
 ) {
   const actor = store && getCurrentTenant();
+  const active = () =>
+    hasPageReadScope() && !isDatabaseTransactionActive(executor);
   const eligible =
     store &&
     actor &&
     actor.tenantId === request.tenantId &&
     actor.userId === request.actorUserId &&
     !actor.superAdminBypass &&
-    !isDatabaseTransactionActive(executor) &&
+    active() &&
     fits(course, sections, rows);
   const page =
     eligible &&
     (await readPage(executor, [], async () => new WeakSet<Entry>()));
   const id = String(course.id);
-  const entry = page && store?.get(id);
+  const entry = page && active() && store?.get(id);
   if (
     page &&
     entry &&
@@ -239,7 +243,7 @@ export async function projectPlanSections(
   const projection = sections.map((id) => ({
     lessons: bySection.get(id) ?? [],
   }));
-  if (!store || !page || isDatabaseTransactionActive(executor)) {
+  if (!store || !page || !active()) {
     if (options.coursePlanReuse) options.coursePlanReuseObserver?.('bypass');
     return projection;
   }

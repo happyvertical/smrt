@@ -29,7 +29,7 @@ export function withoutPageReadScope<T>(work: () => Promise<T>): Promise<T> {
   return currentPage.run(undefined, work);
 }
 
-/** @internal Avoid constructing query keys and copying rows outside a render. */
+/** Whether this async execution still belongs to an active read-only page. */
 export function hasPageReadScope(): boolean {
   return currentPage.getStore()?.reads !== undefined;
 }
