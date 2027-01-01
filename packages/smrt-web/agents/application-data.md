@@ -149,6 +149,12 @@ view. If hydration rejects a stale or invalid seed, discard it and use the
 ordinary list path. Never retry a denial with another transport. Invalidation
 retires initial admissions, including pending calls that ignore cancellation.
 
+On first mount, the view loader checks the server revision. The protected
+collection checks its own revision on the first list read. If both are
+unchanged, neither check downloads a second body. Later navigation reuses
+the collection handle and checks protected views again. A destination with
+no seed or cached result needs a full read.
+
 ## Destination loading
 
 Call `data.preload(view, params)` with a likely destination's exact view and
@@ -199,7 +205,12 @@ Changes trigger fresh reads. Silent losses, filtered frames and schema swaps
 can escape the feed. The owner rechecks active views every 30 seconds by
 default. Set `recheckMs` between 1000 and 60000. Resync, dropped streams,
 reconnects, incomplete pages and uncertain cursor coverage invalidate all
-views. A dropped connection hides views and rechecks access while preserving
+views. If a periodic check finds a collection read or view admission still
+pending, it joins that request. The next tick after settlement can refresh
+the result. An actual change or explicit invalidation supersedes the pending
+read, even if its transport ignores cancellation.
+
+A dropped connection hides views and rechecks access while preserving
 eligible public snapshots. Periodic checks retain the last admitted value for
 current subscribers while the service checks its revision. New subscribers
 wait for admission. A poll returning HTTP 401 or 403 revokes the owner. Feed access and
