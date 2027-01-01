@@ -28,18 +28,26 @@ function password(env, key, optional = false) {
   throw new Error(`Set ${key}_FILE or ${key}.`);
 }
 
-export async function verifyApk(apk, env = process.env) {
+async function verifyScheme(apk, env, scheme, range) {
   const result = await run(env.APKSIGNER || 'apksigner', [
-    'verify', '--verbose', '--print-certs', resolve(apk),
+    'verify', '--verbose', '--print-certs', ...range, resolve(apk),
   ], env, 'APK signature verification failed.');
-  if (!result.includes('Verified using v2 scheme (APK Signature Scheme v2): true') ||
-      !result.includes('Verified using v3 scheme (APK Signature Scheme v3): true') ||
-      !/^Number of signers: 1\r?$/m.test(result)) {
+  const verified = `Verified using ${scheme} scheme (APK Signature Scheme ${scheme}): true`;
+  if (!result.split(/\r?\n/).includes(verified) || !/^Number of signers: 1\r?$/m.test(result)) {
     throw new Error('APK must have a single signer and valid v2 and v3 signatures.');
   }
   const signer = SIGNER.exec(result)?.[1];
   if (!signer) throw new Error('APK signer certificate SHA-256 is missing.');
   return signer.toLowerCase();
+}
+
+export async function verifyApk(apk, env = process.env) {
+  // Keep the manifest's full supported range. A minSdk 29 APK uses v3 there,
+  // so also exercise v2 separately on the API levels that predate v3.
+  const signer = await verifyScheme(apk, env, 'v3', []);
+  const v2 = await verifyScheme(apk, env, 'v2', ['--min-sdk-version', '24', '--max-sdk-version', '27']);
+  if (v2 !== signer) throw new Error('APK v2 and v3 signatures use different certificates.');
+  return signer;
 }
 
 export async function signApk(unsignedPath, outputPath, env = process.env) {

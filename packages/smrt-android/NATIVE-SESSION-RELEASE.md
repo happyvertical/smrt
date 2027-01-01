@@ -81,11 +81,17 @@ export APKSIGNER="$tools/apksigner"
 signed=android/dist/com.example.fieldnotes-1.2.3.apk
 smrt-android-release sign "$unsigned" "$signed"
 "$APKSIGNER" verify --verbose --print-certs "$signed"
+"$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 --max-sdk-version 27 "$signed"
 smrt-android-release manifest "$signed" android/dist/latest.json \
   --app-id com.example.fieldnotes --version-name 1.2.3 --build 1002003 \
   --url https://release.example/android/signed/com.example.fieldnotes-1.2.3.apk \
   --checksum "$signed.sha256"
 ```
+
+For this APK, [apksigner](https://developer.android.com/tools/apksigner) checks
+v3 over the manifest’s supported Android versions. The second invocation
+checks v2 separately for API levels 24–27. Both must identify the same
+single certificate. These checks leave the app’s minimum SDK unchanged.
 
 Set `APKSIGNER` if it is outside `PATH`. Signing also requires `keytool`, `SMRT_APK_KEYSTORE`, `SMRT_APK_KEY_ALIAS`, and `SMRT_APK_KEYSTORE_PASSWORD_FILE` or `SMRT_APK_KEYSTORE_PASSWORD`. A different key password can be provided via `SMRT_APK_KEY_PASSWORD_FILE` or `SMRT_APK_KEY_PASSWORD`. Password values stay in the environment or supplied files. The command emits the signer fingerprint after verifying v2 and v3 signatures and the keystore certificate. Publish the verified APK before its manifest. The manifest's configured app ID and build must match the APK.
 

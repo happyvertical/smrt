@@ -41,10 +41,13 @@ async function fixture(t) {
           args.includes(process.env.SMRT_APK_KEYSTORE_PASSWORD)) process.exit(2);
       fs.copyFileSync(args.at(-1), args[args.indexOf('--out') + 1]);
     } else {
-      console.log('Verified using v2 scheme (APK Signature Scheme v2): true');
-      console.log('Verified using v3 scheme (APK Signature Scheme v3): ' + (process.env.SMRT_TEST_V3_FAILED !== '1'));
+      // With minSdk 29, apksigner reports v3 only unless explicitly checking older APIs.
+      const v2 = args.includes('--min-sdk-version') && args[args.indexOf('--min-sdk-version') + 1] === '24' &&
+        args.includes('--max-sdk-version') && args[args.indexOf('--max-sdk-version') + 1] === '27';
+      console.log('Verified using v2 scheme (APK Signature Scheme v2): ' + (v2 && process.env.SMRT_TEST_V2_FAILED !== '1'));
+      console.log('Verified using v3 scheme (APK Signature Scheme v3): ' + (!v2 && process.env.SMRT_TEST_V3_FAILED !== '1'));
       console.log('Number of signers: 1');
-      console.log('Signer #1 certificate SHA-256 digest: ' + (process.env.SMRT_TEST_WRONG_CERT === '1' ? 'ba'.repeat(32) : '${digest}'));
+      console.log('Signer #1 certificate SHA-256 digest: ' + (process.env.SMRT_TEST_WRONG_CERT === '1' || (v2 && process.env.SMRT_TEST_SPLIT_CERT === '1') ? 'ba'.repeat(32) : '${digest}'));
     }
   `, { mode: 0o700 });
   const unsigned = path('unsigned.apk');
@@ -54,6 +57,8 @@ async function fixture(t) {
 
 test('signing verifies both schemes and alias certificate before publishing', async (t) => {
   const { path, env, unsigned } = await fixture(t);
+  await assert.rejects(signApk(unsigned, path('v2.apk'), { ...env, SMRT_TEST_V2_FAILED: '1' }), /valid v2 and v3/);
+  await assert.rejects(signApk(unsigned, path('split.apk'), { ...env, SMRT_TEST_SPLIT_CERT: '1' }), /different certificates/);
   await assert.rejects(signApk(unsigned, path('v3.apk'), { ...env, SMRT_TEST_V3_FAILED: '1' }), /valid v2 and v3/);
   await assert.rejects(signApk(unsigned, path('wrong.apk'), { ...env, SMRT_TEST_WRONG_CERT: '1' }), /does not match/);
   await assert.rejects(signApk(unsigned, path('failed.apk'), { ...env, SMRT_TEST_SIGNING_FAILED: '1' }), (error) => {
