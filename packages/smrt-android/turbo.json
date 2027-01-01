@@ -7,6 +7,8 @@
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/computer/**",
+        "$TURBO_ROOT$/packages/smrt-ios/scripts/*computer*.mjs",
         "$TURBO_ROOT$/packages/smrt-desktop/src/lan/**",
         "$TURBO_ROOT$/packages/smrt-desktop/src/remote/**",
         "$TURBO_ROOT$/packages/smrt-desktop/src/internal/publish-file.ts"
@@ -20,6 +22,10 @@
         "src/**",
         "bin/**",
         "lib/**",
+        "project/app/src/**",
+        "cloud/app/src/**",
+        "test/parity/**",
+        "CLOUD-SESSION.md",
         "library/src/**",
         "library/*.gradle.kts",
         "sample/src/**",
@@ -35,10 +41,12 @@
         "README.md",
         "package.json",
         "tsconfig.device.json",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/computer/**",
         "$TURBO_ROOT$/packages/smrt-mobile/src/media/**",
         "$TURBO_ROOT$/packages/smrt-mobile/src/uploads/**"
       ],
       "outputs": [
+        "dist/computer/**",
         "dist/device/**"
       ]
     }

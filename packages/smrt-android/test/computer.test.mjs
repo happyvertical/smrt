@@ -2,9 +2,9 @@
 // relay. Only the addresses are simulated: a test cannot own 192.168.1.20.
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { connect as connectTcp } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -20,10 +20,10 @@ import {
 } from '@happyvertical/smrt-connection-ticket';
 import { createPhoneAccess } from '../../smrt-desktop/src/lan/index.ts';
 import * as x509 from '@peculiar/x509';
-import { connectOne, isRelay } from '../lib/computer/dial.mjs';
-import { createPairingStore } from '../lib/computer/pairing.mjs';
-import { createComputerProxy } from '../lib/computer/proxy.mjs';
-import { bundleComputer } from '../lib/computer-bundle.mjs';
+import { stageComputer } from '../lib/build.mjs';
+import { connectOne, isRelay } from '../../smrt-mobile/src/computer/dial.mjs';
+import { createPairingStore } from '../../smrt-mobile/src/computer/pairing.mjs';
+import { createComputerProxy } from '../../smrt-mobile/src/computer/proxy.mjs';
 
 const LAN = '192.168.1.20';
 const TAILNET = '100.100.7.33';
@@ -259,7 +259,7 @@ async function ask(port, path, options) {
 const control = (phone, path, body) =>
   ask(phone.port, `/__smrt/control/${path}`, {
     method: path.startsWith('state') ? 'GET' : 'POST',
-    headers: { 'x-smrt-control': CONTROL },
+    headers: { 'x-smrt-control': phone.control ?? CONTROL },
     body: body && JSON.stringify(body),
   });
 
@@ -268,7 +268,7 @@ const pair = async (target, ticket) =>
 
 /** What the WebView does first: open the launch address and keep the cookie. */
 async function signIn(phone) {
-  const opened = await ask(phone.port, `/__smrt/open?launch=${LAUNCH}`);
+  const opened = await ask(phone.port, `/__smrt/open?launch=${phone.launch ?? LAUNCH}`);
   assert.equal(opened.status, 303);
   assert.equal(opened.headers.location, '/');
   const cookie = opened.headers['set-cookie'][0];
@@ -471,6 +471,19 @@ describe('pairing', () => {
     await phone.is('connected');
   });
 
+  it('denies a previous page access to the next pairing', async () => {
+    const target = await world({ relay: false });
+    const { phone } = target;
+    await pair(target);
+    await phone.is('connected');
+    const first = await signIn(phone);
+    await control(phone, 'forget');
+    await pair(target);
+    await phone.is('connected');
+    assert.equal((await first.get('/')).status, 403);
+    assert.equal((await (await signIn(phone)).get('/')).status, 200);
+  });
+
   it('starts unpaired when the file is damaged', async () => {
     const directory = await folder();
     await writeFile(join(directory, 'pairing.json'), '{"v":1');
@@ -579,49 +592,83 @@ describe('the proxy', () => {
   });
 });
 
+/** Run the actual native entry with its platform's handoff, outside the checkout. */
+async function launchBundle(platform, directory, authority) {
+  const ios = platform === 'ios';
+  const script = new URL(`../../smrt-${platform}/scripts/bundle-computer.mjs`, import.meta.url);
+  const outputDirectory = ios ? directory : await folder();
+  execFileSync(process.execPath, [fileURLToPath(script), outputDirectory]);
+  if (!ios) await stageComputer(directory, outputDirectory);
+  const entry = join(directory, 'computer.mjs');
+  assert.match(await readFile(`${entry}.licenses.txt`, 'utf8'), /^ws\n[^]*Permission is hereby granted/);
+  const port = 40_000 + Math.floor(Math.random() * 9_000);
+  const ready = join(directory, 'ready');
+  const ca = join(directory, 'ca.pem');
+  await writeFile(ca, authority);
+  const child = spawn(
+    process.execPath,
+    ios
+      ? [entry, directory, '3']
+      : [join(directory, 'launch.mjs')],
+    {
+      cwd: directory,
+      stdio: ['ignore', 'pipe', 'pipe', ios ? 'pipe' : 'ignore'],
+      env: ios
+        ? { NODE_EXTRA_CA_CERTS: ca }
+        : {
+            HOST: '127.0.0.1',
+            PORT: String(port),
+            NODE_EXTRA_CA_CERTS: ca,
+            SMRT_ANDROID_READY_FILE: ready,
+            SMRT_ANDROID_ENTRY: entry,
+            SMRT_ANDROID_HEALTH_ROUTE: '/__smrt/health',
+            SMRT_ANDROID_COMPILE_CACHE: join(directory, 'cache'),
+            SMRT_COMPUTER_DIRECTORY: directory,
+            SMRT_COMPUTER_LAUNCH_SECRET: LAUNCH,
+            SMRT_COMPUTER_CONTROL_SECRET: CONTROL,
+          },
+    },
+  );
+  cleanups.push(() => child.kill());
+  const output = [];
+  for (const stream of [child.stdout, child.stderr])
+    stream.on('data', (chunk) => output.push(chunk));
+  const pipe = [];
+  child.stdio[3]?.on('data', (chunk) => pipe.push(chunk));
+  await until('the launcher', () => (ios ? pipe.length : existsSync(ready)) || child.exitCode !== null);
+  assert.equal(child.exitCode, null);
+  if (!ios) return { phone: { port, launch: LAUNCH, control: CONTROL }, output };
+  const phone = JSON.parse(Buffer.concat(pipe).toString());
+  assert.ok(Number.isSafeInteger(phone.port) && phone.port > 0 && phone.port <= 65535);
+  assert.match(phone.launch, /^[a-f0-9]{64}$/);
+  assert.match(phone.control, /^[a-f0-9]{64}$/);
+  return { phone, output };
+}
+
 describe('as packaged', () => {
-  it('pairs and shows a page through the relay as one file, in plain Node', async () => {
-    const target = await world();
-    const directory = await folder();
-    const entry = join(directory, 'computer.mjs');
-    await bundleComputer(entry);
-    assert.match(await readFile(`${entry}.licenses.txt`, 'utf8'), /^ws\n[^]*Permission is hereby granted/);
-    // The desktop listens on loopback only, which no ticket names.
-    const { ticket } = await target.access.createPairingTicket();
-    const port = 40_000 + Math.floor(Math.random() * 9_000);
-    const ready = join(directory, 'ready');
-    const ca = join(directory, 'ca.pem');
-    await writeFile(ca, target.relay.ca);
-    const child = spawn(
-      process.execPath,
-      [fileURLToPath(new URL('../lib/launch.mjs', import.meta.url))],
-      {
-        cwd: directory,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: {
-          HOST: '127.0.0.1',
-          PORT: String(port),
-          NODE_EXTRA_CA_CERTS: ca,
-          SMRT_ANDROID_READY_FILE: ready,
-          SMRT_ANDROID_ENTRY: entry,
-          SMRT_ANDROID_HEALTH_ROUTE: '/__smrt/health',
-          SMRT_ANDROID_COMPILE_CACHE: join(directory, 'cache'),
-          SMRT_COMPUTER_DIRECTORY: directory,
-          SMRT_COMPUTER_LAUNCH_SECRET: LAUNCH,
-          SMRT_COMPUTER_CONTROL_SECRET: CONTROL,
-        },
-      },
-    );
-    const output = [];
-    for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => output.push(chunk));
-    cleanups.push(() => child.kill());
-    await until('the launcher', () => existsSync(ready) || child.exitCode !== null);
-    assert.equal(child.exitCode, null, Buffer.concat(output).toString());
-    const phone = { port };
-    const paired = await control(phone, 'pair', { text: ticket, deviceName: 'Phone' });
-    assert.equal(paired.status, 200, paired.body);
-    assert.equal((await (await signIn(phone)).get('/')).body, '<h1>Home</h1>');
-    assert.equal(JSON.parse((await control(phone, 'state')).body).way, 'relay');
-    assert.equal(Buffer.concat(output).toString(), '');
-  });
+  for (const platform of ['android', 'ios']) {
+    it(`pairs, shows a page and forgets through the ${platform} relay bundle`, async () => {
+      const target = await world();
+      const directory = await realpath(await folder());
+      const { phone, output } = await launchBundle(platform, directory, target.relay.ca);
+      assert.notEqual(phone.launch, phone.control);
+      assert.equal((await control({ ...phone, control: phone.launch }, 'state')).status, 403);
+      assert.equal((await ask(phone.port, `/__smrt/open?launch=${phone.control}`)).status, 403);
+
+      // The desktop listens on loopback only, which no generated ticket names.
+      const { ticket } = await target.access.createPairingTicket();
+      const paired = await control(phone, 'pair', { text: ticket, deviceName: 'Phone' });
+      assert.equal(paired.status, 200, paired.body);
+      const page = await signIn(phone);
+      assert.equal((await page.get('/')).body, '<h1>Home</h1>');
+      assert.equal(JSON.parse((await control(phone, 'state')).body).way, 'relay');
+      const file = join(directory, 'pairing.json');
+      assert.equal(statSync(file).mode & 0o777, 0o600);
+      assert.equal((await control(phone, 'forget')).status, 200);
+      assert.equal(JSON.parse((await control(phone, 'state')).body).state, 'none');
+      assert.equal(existsSync(file), false);
+      assert.equal((await page.get('/')).status, 503);
+      assert.equal(Buffer.concat(output).length, 0);
+    });
+  }
 });

@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-ios",
   "version": "0.51.13",
-  "description": "Native SwiftPM iOS platform adapter for hosted smrt sessions and private media capture, with a legacy KMP sample.",
+  "description": "SwiftPM host for standalone, hosted and desktop-paired smrt applications on iOS.",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",

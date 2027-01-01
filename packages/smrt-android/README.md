@@ -1,11 +1,15 @@
 # @happyvertical/smrt-android
 
-Package one smrt application for Android. The test APK runs the app's own
-Node server in a dedicated Android process and opens its pages in a WebView.
-The app chooses its UI, server routes and permissions. Its local smrt runtime
-owns its data and operations.
+Package one smrt application for Android. Build a standalone app with an
+optional paired desktop connection, or a [hosted HTTPS app](CLOUD-SESSION.md)
+with browser sign-in. The hosted build needs only the app metadata, icon
+and cloud endpoints. It has no server bundle or native device bridge.
 
-## Build a test APK
+## Build a standalone test APK
+
+The standalone APK runs the app's own Node server in a dedicated Android
+process and opens its pages in a WebView. The app chooses its UI, server
+routes and permissions. Its local smrt runtime owns its data and operations.
 
 Use Node 26, JDK 21, Android SDK 36 and an Android NDK. Set `ANDROID_HOME` and
 `ANDROID_NDK_HOME` to your installed toolchain. Android 10 or later and ARM64

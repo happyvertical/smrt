@@ -1,19 +1,23 @@
 # @happyvertical/smrt-android
 
-Android integration for one bundled SMRT app under [ADR 0007](../../docs/adr/0007-framework-and-application-boundaries.md).
-Apps provide the built server and decide its product policy. Keep runtime
+Android integration for one SMRT app under [ADR 0007](../../docs/adr/0007-framework-and-application-boundaries.md).
+Apps provide the built server or cloud endpoints and decide product policy. Keep runtime
 execution in SMRT and OS integration in this package.
 
 - `bin/` and `lib/` hold the build command and its staging logic. `project/`
   is an APK template copied to the output folder. The published package only
   guarantees an executable bit on the command.
+- `cloud/app/` is the isolated [hosted shell](CLOUD-SESSION.md). Stage only
+  the shared Gradle wrapper, icons and themes with it. Keep the native device
+  bridge and local server out. Run `sh project/gradlew -p cloud :app:testDebugUnitTest :app:lintDebug`
+  for repository checks and `pnpm test:packed` to exercise the staged template.
 - `ServerService` owns the Node process for local mode. Keep the start timeout,
   bounded crash recovery, and readiness report from the process that actually
   opened the port. The launch secret must never reach another listener or logs.
 - The canonical app-private root has mode 0700 under Android's data directory.
   Keep server versions apart from the existing data and state directories
   during updates. The separate computer mode may not read or write them.
-- The app WebView stays on its exact loopback origin. Open other navigation
+- The local app WebView stays on its exact loopback origin. Open other navigation
   outside the WebView. Keep render process recovery and cookie flushing.
 - Native capture uses a scoped temporary URI. Location is opt-in at build time
   and by user permission at runtime. Keep permission and device results

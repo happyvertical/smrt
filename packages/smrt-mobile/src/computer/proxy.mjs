@@ -139,7 +139,7 @@ export function createComputerProxy({
   dialerOptions,
   timing,
 }) {
-  const session = randomBytes(32).toString('base64url');
+  let session = randomBytes(32).toString('base64url');
   const watchers = new Set();
   let link = null;
   let state = 'none';
@@ -208,6 +208,9 @@ export function createComputerProxy({
         // An earlier pairing stays until there is a new one.
         const paired = await redeem({ text, deviceName, dialerOptions });
         store.write(paired);
+        // WebKit and Android both keep the same loopback listener across
+        // pairings. An old page must not inherit the next computer's access.
+        session = randomBytes(32).toString('base64url');
         open(paired);
         return answer(response, 200, status());
       } catch (error) {

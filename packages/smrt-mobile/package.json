@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-mobile",
   "version": "0.51.13",
-  "description": "Internal mobile media and upload contracts with legacy Kotlin Multiplatform foundations.",
+  "description": "Internal mobile desktop pairing, media and upload contracts with legacy Kotlin Multiplatform foundations.",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
@@ -22,5 +22,10 @@
     "type": "git",
     "url": "https://github.com/happyvertical/smrt.git",
     "directory": "packages/smrt-mobile"
+  },
+  "devDependencies": {
+    "@happyvertical/smrt-access-relay": "workspace:*",
+    "@happyvertical/smrt-connection-ticket": "workspace:*",
+    "esbuild": "0.28.2"
   }
 }

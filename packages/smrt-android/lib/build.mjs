@@ -18,7 +18,6 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { bundleComputer } from './computer-bundle.mjs';
 import { readConfig, versionCode } from './config.mjs';
 import { nativeManifest } from './native-manifest.mjs';
 import { DEFAULT_NODE_VERSION, NODE_PINS } from './node-pins.mjs';
@@ -151,13 +150,18 @@ async function zip(directory, files, archive) {
 }
 
 /** "Connect to my computer": small, and apart from the packaged server. */
-export async function stageComputer(directory) {
+export async function stageComputer(
+  directory,
+  bundle = join(PACKAGE, 'dist', 'computer'),
+) {
   await mkdir(directory, { recursive: true });
   await copyFile(
     join(PACKAGE, 'lib', 'launch.mjs'),
     join(directory, 'launch.mjs'),
   );
-  await bundleComputer(join(directory, 'computer.mjs'));
+  // The published tool carries the same proxy as iOS, already bundled.
+  for (const file of ['computer.mjs', 'computer.mjs.licenses.txt'])
+    await copyFile(join(bundle, file), join(directory, file));
 }
 
 /**
@@ -177,8 +181,71 @@ export async function gradle(projectDir, task) {
   if (code !== 0) throw new Error(`Gradle ${task} failed (exit ${code})`);
 }
 
+async function writeProduct(project, config, version, name, settings) {
+  if (typeof name !== 'string' || !name.trim()) throw new Error('The app has no displayName');
+  const main = join(project, 'app/src/main');
+  await rm(join(main, 'res/drawable/icon_image.xml'), { force: true });
+  await mkdir(join(main, 'res/drawable-nodpi'), { recursive: true });
+  await copyFile(config.icon, join(main, 'res/drawable-nodpi/icon_image.png'));
+  await writeFile(
+    join(main, 'res/values/product.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">${xml(name)}</string>
+    <color name="icon_background">${config.iconBackground}</color>
+</resources>
+`,
+  );
+  await writeFile(
+    join(project, 'product.properties'),
+    `applicationId=${config.applicationId}\nversionName=${version}\nversionCode=${versionCode(version)}\n${settings}\n`,
+  );
+}
+
+async function assemble(project, config, version, outDir, log) {
+  log('building the app');
+  await gradle(project, ':app:testDebugUnitTest');
+  await gradle(project, ':app:assembleDebug');
+  const apk = join(resolve(outDir), `${config.applicationId}.dev-${version}.apk`);
+  await copyFile(join(project, 'app/build/outputs/apk/debug/app-debug.apk'), apk);
+  return { apk, bytes: (await stat(apk)).size };
+}
+
+// Keep hosted pages out of the local and paired hosts altogether. Share the
+// pinned wrapper and branding, without staging a server, NDK or native bridge.
+export async function stageCloud(project, config) {
+  const app = JSON.parse(await readFile(join(config.appDir, 'package.json'), 'utf8'));
+  const { home, signIn, authorization, callback, lifetimeSeconds } = config.cloud;
+  const { hostname, pathname } = new URL(callback);
+  const template = join(PACKAGE, 'project');
+  await mkdir(project, { recursive: true });
+  await rm(join(project, 'app'), { recursive: true, force: true });
+  for (const file of [
+    'gradle', 'gradle.properties', 'gradlew', 'gradlew.bat',
+    'settings.gradle.kts', 'build.gradle.kts',
+    'app/src/main/res/xml/data_extraction.xml',
+    'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+    'app/src/main/res/values/styles.xml',
+    'app/src/main/res/values-night/styles.xml',
+  ]) {
+    await cp(join(template, file), join(project, file), { recursive: true });
+  }
+  for (const file of ['app/build.gradle.kts', 'app/src'])
+    await cp(join(PACKAGE, 'cloud', file), join(project, file), { recursive: true });
+  await writeProduct(project, config, app.version, app.displayName ?? app.name, [
+    `cloudHost=${hostname}`,
+    `cloudPath=${pathname}`,
+    `CLOUD_HOME=${home}`,
+    `CLOUD_SIGN_IN=${signIn}`,
+    `CLOUD_AUTHORIZATION=${authorization}`,
+    `CLOUD_CALLBACK=${callback}`,
+    `CLOUD_LIFETIME_SECONDS=${lifetimeSeconds}`,
+  ].join('\n'));
+  return app.version;
+}
+
 /**
- * Build a debug APK from the app’s server payload.
+ * Build a debug APK for a hosted site or a bundled local app.
  */
 export async function buildAndroid({
   configDir,
@@ -189,6 +256,14 @@ export async function buildAndroid({
 }) {
   const config = await readConfig(configDir);
   const work = resolve(outDir, 'work');
+  if (config.cloud) {
+    if (bundleDir !== undefined || nodeVersion !== undefined)
+      throw new Error('cloud builds do not accept --bundle or --node');
+    const project = join(work, 'cloud');
+    log('staging the hosted app');
+    const version = await stageCloud(project, config);
+    return assemble(project, config, version, outDir, log);
+  }
   const project = join(work, 'project');
   await mkdir(work, { recursive: true });
   // Gradle's caches in the project survive; everything we write is replaced.
@@ -243,28 +318,6 @@ export async function buildAndroid({
   });
 
   const name = server.env.SMRT_APP_SHELL_NAME;
-  if (!name) throw new Error('The app has no displayName');
-  await rm(join(main, 'res/drawable/icon_image.xml'));
-  await mkdir(join(main, 'res/drawable-nodpi'), { recursive: true });
-  await copyFile(config.icon, join(main, 'res/drawable-nodpi/icon_image.png'));
-  await writeFile(
-    join(main, 'res/values/product.xml'),
-    `<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name" translatable="false">${xml(name)}</string>
-    <color name="icon_background">${config.iconBackground}</color>
-</resources>
-`,
-  );
-  await writeFile(
-    join(project, 'product.properties'),
-    `applicationId=${config.applicationId}\nversionName=${version}\nversionCode=${versionCode(version)}\ncomputer=${config.computer}\n`,
-  );
-
-  log('building the app');
-  await gradle(project, ':app:testDebugUnitTest');
-  await gradle(project, ':app:assembleDebug');
-  const apk = join(resolve(outDir), `${config.applicationId}.dev-${version}.apk`);
-  await copyFile(join(project, 'app/build/outputs/apk/debug/app-debug.apk'), apk);
-  return { apk, bytes: (await stat(apk)).size, server };
+  await writeProduct(project, config, version, name, `computer=${config.computer}`);
+  return { ...(await assemble(project, config, version, outDir, log)), server };
 }

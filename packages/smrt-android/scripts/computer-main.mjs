@@ -2,8 +2,8 @@
  * "Connect to my computer", as the Android app runs it: started by
  * `launch.mjs`, which reports when this server is up. Bundled into one file.
  */
-import { createPairingStore } from './pairing.mjs';
-import { createComputerProxy } from './proxy.mjs';
+import { createPairingStore } from '../../smrt-mobile/src/computer/pairing.mjs';
+import { createComputerProxy } from '../../smrt-mobile/src/computer/proxy.mjs';
 
 function take(name) {
   const value = process.env[name];

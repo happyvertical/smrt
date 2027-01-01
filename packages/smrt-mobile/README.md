@@ -1,5 +1,49 @@
 # @happyvertical/smrt-mobile
 
+This internal package shares mobile implementation across [Android](../smrt-android/README.md)
+and [iOS](../smrt-ios/README.md). Apps select their platform package.
+
+## Mobile mode parity
+
+| Execution | Android | iOS |
+| --- | --- | --- |
+| Standalone | [Server bundle](../smrt-android/README.md) | [LocalBrowserSession](../smrt-ios/LOCAL-HOST.md) |
+| Hosted | [Cloud build](../smrt-android/CLOUD-SESSION.md) | [CloudBrowserSession](../smrt-ios/CLOUD-SESSION.md) |
+| Paired desktop | [Computer option](../smrt-android/README.md) | [PairedBrowserView](../smrt-ios/PAIRING.md) |
+
+Each app chooses the modes it exposes. A hosted or paired page receives no
+standalone device bridge. A phone losing connectivity retains its pairing.
+Forgetting the computer or revoking access ends it.
+
+Both native suites run [the same cases](test/parity/fixtures/mobile-modes.json)
+for page isolation, pairing state and one-use browser returns. Add shared
+cases here when a mode changes. The [mobile workflow](../../.github/workflows/mobile.yml)
+also compiles a Swift consumer, checks the contents of the Android APKs
+built from the packed CLI and runs both generated pairing clients against
+a desktop listener.
+
+## Paired desktop
+
+The two shells bundle the same [loopback proxy](src/computer/proxy.mjs).
+It trades an explicit pairing ticket for a private credential, verifies the
+desktop's pinned key on direct and relay connections and restricts page
+requests to that computer. Only native code can control pairing. Each
+successful pairing replaces the prior browser session.
+
+From a workspace with dependencies installed, build the relay and ticket
+packages and test both generated bundles against the desktop listener.
+
+```sh
+pnpm turbo run build --filter=@happyvertical/smrt-access-relay --filter=@happyvertical/smrt-connection-ticket
+pnpm --filter @happyvertical/smrt-android test:connected
+```
+
+Android includes the proxy and third-party notices in its npm package. For
+iOS, run `node packages/smrt-ios/scripts/bundle-computer.mjs <output-directory>`
+and include both generated files in the app resources.
+
+## Existing Kotlin foundation
+
 Kotlin Multiplatform shared mobile foundation for smrt apps: offline pack
 model + integrity, pack i18n resolution, durable evidence uploads, shared
 presenter state, app-shell state, and platform adapter contracts. Android

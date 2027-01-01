@@ -30,10 +30,7 @@ struct LocalLaunch {
         let launch: String
     }
 
-    func includes(_ url: URL) -> Bool {
-        url.scheme == "http" && url.host == "127.0.0.1" && url.port == port &&
-            url.user == nil && url.password == nil
-    }
+    func includes(_ url: URL) -> Bool { LoopbackOrigin(port: port).includes(url) }
 
     mutating func admit(_ url: URL, mainFrame: Bool, method: String?) -> Bool {
         guard mainFrame, includes(url) else { return false }
@@ -46,6 +43,25 @@ struct LocalLaunch {
         return url.standardized.path != ownerRoute
     }
 
+    var rules: String { LoopbackOrigin(port: port).rules }
+
+    func request() -> URLRequest? {
+        guard let bootstrap else { return nil }
+        var request = URLRequest(url: bootstrap, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        return request
+    }
+}
+
+/// Both local backends admit only their own listener.
+struct LoopbackOrigin {
+    let port: Int
+
+    func includes(_ url: URL) -> Bool {
+        url.scheme == "http" && url.host == "127.0.0.1" && url.port == port &&
+            url.user == nil && url.password == nil
+    }
+
     /// Limit subresource loads as well as main-frame and redirect navigation.
     var rules: String {
         #"""
@@ -54,12 +70,5 @@ struct LocalLaunch {
           {"trigger":{"url-filter":"^http://127[.]0[.]0[.]1:\#(port)/"},"action":{"type":"ignore-previous-rules"}}
         ]
         """#
-    }
-
-    func request() -> URLRequest? {
-        guard let bootstrap else { return nil }
-        var request = URLRequest(url: bootstrap, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        return request
     }
 }

@@ -6,6 +6,10 @@ The opt-in [local iOS host](LOCAL-HOST.md) opens one bundled SvelteKit app
 in WKWebView with protected storage and an embedded Node runtime supplied by
 the app. It is verified on the simulator.
 
+The [paired desktop host](PAIRING.md) connects to the same app on the
+user's computer. Its native SwiftUI controls support scanning or pasting a
+ticket, retrying a connection and forgetting the computer.
+
 The standalone [embedded Node simulator diagnostic](LocalRuntimeFixture/README.md) checks the native app-private storage boundary. It verifies secure SQLite restart with a compatible SDK and explicit refusal with the earlier SDK. Standalone distribution still requires the matching app runtime and physical-device qualification.
 
 ## Migration
