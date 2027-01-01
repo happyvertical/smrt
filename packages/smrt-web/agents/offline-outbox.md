@@ -245,6 +245,11 @@ await outbox.publish(itemId);
   Return `{ status: 'rejected', reason: 'auth_required' }` on expiry. Reconnect
   triggers replay unless paused for authorization. Call `resume()` after
   reauthorization or `retry(itemId)` to wake a pending submission.
+- For multiple tabs, use a host supporting Web Locks and BroadcastChannel.
+  A publish, retry or resume in a second tab wakes the lock holder to read
+  the durable queue. It must pass its own current local and send checks.
+  The channel carries only wake and change hints. Hosts without these APIs
+  should mount the outbox in one tab.
 - `subscribe(listener)` signals immediately and on changes. Read
   `summary()` for counts without materializing draft contents. Pending
   includes uploading. Dispose on sign-out, tenant change or departure from

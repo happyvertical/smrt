@@ -27,10 +27,11 @@ try {
   browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
   });
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('https://client.invalid/', (route) =>
+  await context.route('https://client.invalid/', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
   );
   // The server records a submission before its first reply gets lost.
@@ -46,11 +47,11 @@ try {
     return { status: 'applied', idempotencyKey };
   });
 
-  async function launch() {
-    await page.goto('https://client.invalid/');
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  async function launch(target = page) {
+    await target.goto('https://client.invalid/');
+    await target.addScriptTag({ content: bundle.outputFiles[0].text });
     assert.deepEqual(errors, []);
-    await page.evaluate(() => {
+    await target.evaluate(() => {
       const app = 'notes';
       const contract = '1';
       const connections = ['north', 'south'].map((tenant) => ({
@@ -101,6 +102,7 @@ try {
           contract,
           destination: 'inbox',
         };
+        window.setGrant = (value) => { connected = value; };
         const outbox = shell.createShellOutbox({
           scope,
           authorize: async (requested, action) =>
@@ -152,9 +154,41 @@ try {
     [...received.values()],
     [{ tenant: 'north', payload: { note: 'first' }, attachments: ['file-1'] }],
   );
+  // The first tab still holds an idle Web Lock. A publish in a second
+  // tab must wake the authorized leader without another navigation.
+  const follower = await context.newPage();
+  follower.on('pageerror', (error) => errors.push(error.message));
+  await launch(follower);
+  await follower.evaluate(() => window.select('north', true));
+  await expect.poll(() => follower.evaluate(async () => {
+    const locks = await navigator.locks.query();
+    return locks.pending.some(({ name }) => name.includes('smrt-shell-submissions:'));
+  })).toBe(true);
+  // A wake-up is not a grant. The follower's live account must not
+  // override the leader's missing upload authorization.
+  await page.evaluate(() => window.setGrant(false));
+  const fromFollower = await follower.evaluate(async () => {
+    const key = await window.queue.save({ payload: { note: 'second' } });
+    await window.queue.publish(key);
+    return key;
+  });
+  await expect.poll(() => page.evaluate(async () =>
+    (await window.queue.summary()).requiresAuth,
+  )).toBe(true);
+  assert.equal(received.has(fromFollower), false);
+  await page.evaluate(() => window.setGrant(true));
+  await follower.evaluate(() => window.queue.resume());
+  await expect.poll(() => received.has(fromFollower)).toBe(true);
+  await expect.poll(() => follower.evaluate(() => window.queue.snapshot()), {
+    timeout: 15_000,
+  }).toEqual([]);
+  assert.deepEqual(received.get(fromFollower), {
+    tenant: 'north', payload: { note: 'second' }, attachments: [],
+  });
+  assert.equal(received.size, 2);
   assert.deepEqual(errors, []);
   console.log(
-    'Packed browser shell passed tenant isolation, reload and lost-ack replay.',
+    'Packed browser shell passed tenant isolation, reload, lost-ack replay and follower publish.',
   );
 } finally {
   await browser?.close();

@@ -158,6 +158,7 @@ export function createShellOutbox(options: ShellOutboxOptions): ShellOutbox {
   let requiresAuth = false;
   let closing: Promise<void> | undefined;
 
+  let peers: BroadcastChannel | undefined;
   function notify() {
     for (const listener of listeners) {
       try {
@@ -166,6 +167,12 @@ export function createShellOutbox(options: ShellOutboxOptions): ShellOutbox {
         /* A UI failure must not change a durable result. */
       }
     }
+  }
+
+  function changed() {
+    if (signal.aborted) return;
+    peers?.postMessage('changed');
+    notify();
   }
 
   // A host callback may ignore cancellation. Release the old queue's
@@ -246,7 +253,7 @@ export function createShellOutbox(options: ShellOutboxOptions): ShellOutbox {
         requiresAuth =
           event.error === 'sync auth_required' ||
           event.error === 'sync forbidden';
-        notify();
+        changed();
         if (onSyncStateChange) {
           void checkLocal()
             .then(() => {
@@ -258,6 +265,27 @@ export function createShellOutbox(options: ShellOutboxOptions): ShellOutbox {
     },
   );
   active.add(namespace);
+  // A follower can update IndexedDB while the lock holder has no timer.
+  // Send only hints. The leader reads the committed row and checks its own
+  // local and send grants. A hint cannot grant access or reset backoff.
+  if (typeof BroadcastChannel === 'function' && globalThis.navigator?.locks) {
+    try {
+      peers = new BroadcastChannel(namespace);
+      peers.onmessage = ({ data }) => {
+        if (signal.aborted) return;
+        if (data === 'wake') engine.wake();
+        if (data === 'changed') notify();
+      };
+    } catch {
+      // A restricted WebView can still use a single local queue.
+    }
+  }
+
+  async function retryPending(itemId: string) {
+    if (signal.aborted) return;
+    await engine.retry(itemId);
+    if (!signal.aborted) peers?.postMessage('wake');
+  }
 
   async function localStore() {
     const store = await engine.draftStore();
@@ -291,25 +319,25 @@ export function createShellOutbox(options: ShellOutboxOptions): ShellOutbox {
         object: route,
         transport: route,
       });
-      notify();
+      changed();
       return itemId;
     },
     async publish(itemId) {
       await (await localStore()).changeDraft(itemId, 'publish', signal);
-      notify();
-      if (!signal.aborted) await engine.retry(itemId);
+      changed();
+      await retryPending(itemId);
     },
     async discard(itemId) {
       await (await localStore()).changeDraft(itemId, 'discard', signal);
-      notify();
+      changed();
     },
     async retry(itemId) {
       await checkLocal();
-      await engine.retry(itemId);
+      await retryPending(itemId);
     },
     async resume() {
       const first = (await snapshot()).find((row) => row.state === 'pending');
-      if (first && !signal.aborted) await engine.retry(first.itemId);
+      if (first) await retryPending(first.itemId);
     },
     snapshot,
     async summary() {
@@ -329,6 +357,7 @@ export function createShellOutbox(options: ShellOutboxOptions): ShellOutbox {
           .then(() => releaseOutboxEngine(namespace, engine, route, record))
           .finally(() => active.delete(namespace));
         controller.abort();
+        peers?.close();
         notify();
         listeners.clear();
       }

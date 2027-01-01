@@ -548,6 +548,12 @@ export class OutboxEngine {
     const row = rows.find((r) => r.itemId === itemId && r.state === 'pending');
     if (!row || row.seq === undefined) return;
     await this.queue.markState(row.seq, { nextAttemptAt: 0 });
+    this.wake();
+  }
+
+  /** Re-read durable work without changing any other row's backoff or leadership. */
+  wake(): void {
+    if (this.disposed) return;
     this.paused = false;
     void this.drain();
   }
