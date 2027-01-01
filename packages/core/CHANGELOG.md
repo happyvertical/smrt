@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.83.1
+
+### Patch Changes
+
+- ### Features
+  
+  - integrate scoped application data hydration and destination preload (#6762) (web)
+- @happyvertical/smrt-config@0.83.1
+  - @happyvertical/smrt-scanner@0.83.1
+  - @happyvertical/smrt-types@0.83.1
+
 ## 0.83.0
 
 ### Minor Changes
