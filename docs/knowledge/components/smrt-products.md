@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-products"
-description: "SMRT products module: triple-purpose microservice template for standalone apps, federated modules, and NPM libraries"
+description: "smrt products module: triple-purpose microservice template for standalone apps, federated modules, and NPM libraries"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T14:21:16Z"
+  at: "2027-01-02T16:09:19Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:3fb221c5ce4cac9ebda0d4d7cb200e7d25cf6a5db8e737d49ba8265ab020e53c"
+source_revision: "sha256:b3103c48fd31362455fbf0deed47ea3a566fdb0d0533d7a5204ed5f4d26e9104"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/products/package.json"
@@ -65,6 +65,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./models`
+- `./smrt-knowledge.json`
 - `./stock-setup`
 - `./stores`
 - `./stores/product-collection`

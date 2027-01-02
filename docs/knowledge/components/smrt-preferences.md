@@ -5,10 +5,10 @@ description: "Tenant defaults and per-user overrides for user-interface preferen
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T19:10:46Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:52e95ba5152c049c32473254ae7397570671a3980f80ef086565ad17900f2bd7"
+source_revision: "sha256:c981486ff134563be261b95ff0b6caf62275f0296df79574a86d375bba2b1c41"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/preferences/package.json"
@@ -55,6 +55,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

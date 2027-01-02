@@ -5,10 +5,10 @@ description: "The smrt planner as a mountable Svelte component with a typed comm
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-17T00:45:30Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:7c423fd4438e8d6ffd91e4395618679f6f6b820c9ce642946e0ef91e7bf50397"
+source_revision: "sha256:67362337792d3b51f5f0898733cb6a490699f52044e94d35e76ee001c51f19fc"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/package.json"
@@ -20,15 +20,18 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/agents/assistant.md"
     title: "@happyvertical/smrt-planner packages/planner/agents/assistant.md"
   - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/agents/caption-validation.md"
+    title: "@happyvertical/smrt-planner packages/planner/agents/caption-validation.md"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/agents/catalog.md"
     title: "@happyvertical/smrt-planner packages/planner/agents/catalog.md"
-  - id: "agents-4"
+  - id: "agents-5"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/agents/commands.md"
     title: "@happyvertical/smrt-planner packages/planner/agents/commands.md"
-  - id: "agents-5"
+  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/agents/cookbook.md"
     title: "@happyvertical/smrt-planner packages/planner/agents/cookbook.md"
-  - id: "agents-6"
+  - id: "agents-7"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/agents/shell.md"
     title: "@happyvertical/smrt-planner packages/planner/agents/shell.md"
 ---
@@ -46,6 +49,7 @@ sources:
 
 - `packages/planner/AGENTS.md`
 - `packages/planner/agents/assistant.md`
+- `packages/planner/agents/caption-validation.md`
 - `packages/planner/agents/catalog.md`
 - `packages/planner/agents/commands.md`
 - `packages/planner/agents/cookbook.md`
@@ -72,7 +76,6 @@ sources:
 - [smrt-facts](/components/smrt-facts.md)
 - [smrt-features](/components/smrt-features.md)
 - [smrt-fields](/components/smrt-fields.md)
-- [smrt-gnode](/components/smrt-gnode.md)
 - [smrt-human-resources](/components/smrt-human-resources.md)
 - [smrt-images](/components/smrt-images.md)
 - [smrt-inference](/components/smrt-inference.md)

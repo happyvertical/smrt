@@ -5,10 +5,10 @@ description: "Durable tenant-scoped intake and evidence foundations"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2027-01-02T16:09:19Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:2815e82f6960e6735cf5c652a2061fec98bbff26953285d9b15de183b2b6e6fe"
+source_revision: "sha256:0249296a134ff198d20c960e92a8314420c7c83127f5914ae7a0746704cfb6ac"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/ingestion/package.json"
@@ -86,11 +86,13 @@ sources:
 - `./execution`
 - `./i18n/catalog`
 - `./i18n/catalogs`
+- `./local-intake`
 - `./manifest`
 - `./manifest.json`
 - `./models`
 - `./proposals`
 - `./server`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

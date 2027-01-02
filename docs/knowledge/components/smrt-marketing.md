@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-marketing"
-description: "Cross-channel campaign coordination, immutable performance evidence, budget pacing, and reusable Svelte marketing surfaces for SMRT"
+description: "Cross-channel campaign coordination, immutable performance evidence, budget pacing, and reusable Svelte marketing surfaces for smrt"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:5c3d88da4256090d0b79d846d35e0aeb19fd1968da12be07315dc0e967d16bde"
+source_revision: "sha256:2cba0f3bee4051ad860fba297087fe2627a77c568904a9ae8356ef8cfd35a318"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/marketing/package.json"
@@ -50,6 +50,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

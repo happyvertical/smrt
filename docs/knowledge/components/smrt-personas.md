@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-personas"
-description: "Tenant-owned, context-scoped agent personas and resolution for the SMRT framework"
+description: "Tenant-owned, context-scoped agent personas and resolution for the smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:b2b6e57b8fb9d3078fc1498d8b90f8ca904921b0c42ed1f5839f5a21a1e927ad"
+source_revision: "sha256:980e202134ba5571143a989ed2be2e10be405569478566b5b1506769a6e2668d"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/personas/package.json"
@@ -53,6 +53,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

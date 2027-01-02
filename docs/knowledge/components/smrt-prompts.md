@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-prompts"
-description: "Typed prompt registry, override resolution, and tenant-aware prompt settings for SMRT"
+description: "Typed prompt registry, override resolution, and tenant-aware prompt settings for smrt"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-14T17:16:02Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d4c0d7438ea48c8f259f6e7a9a050f15e31340762f9094f7c92c8921c1ff538b"
+source_revision: "sha256:2bdd9d3266e3758dbd2b4213ba2104315be82afe4077b67f9a12740baa78caaf"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/prompts/package.json"
@@ -54,6 +54,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

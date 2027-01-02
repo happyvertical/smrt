@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-human-resources"
-description: "HR records for the SMRT framework: who works for an organization, as what, and with what standing — employment with dated terms, and qualifications with expiry"
+description: "HR records for the smrt framework: who works for an organization, as what, and with what standing — employment with dated terms, and qualifications with expiry"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d87c219492947f9c9a9569e12258229adb3593a9a577f3857c6d2b6b1e66144a"
+source_revision: "sha256:f96f1d0530feece1fd138ae27af93f53deec13c28edae324dca7a1c3713d3e36"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/human-resources/package.json"
@@ -51,6 +51,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./ui`
 

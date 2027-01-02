@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-secrets"
-description: "Per-tenant secret management with envelope encryption for SMRT"
+description: "Per-tenant secret management with envelope encryption for smrt"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:337225058c1b7a46b347512fad80343072f82aaf50e92a4573ac76c0f5f624bd"
+source_revision: "sha256:9d9b8bd760287301f7688d9eab3eca14ffb55f3bed2480e3768f2931f709292d"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/secrets/package.json"
@@ -54,6 +54,7 @@ sources:
 - `./manifest.json`
 - `./models`
 - `./service`
+- `./smrt-knowledge.json`
 
 ## Models
 

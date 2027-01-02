@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-profiles"
-description: "Profile management system with relationships, metadata, and reciprocal associations for SMRT framework"
+description: "Profile management system with relationships, metadata, and reciprocal associations for smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:02d0639a111b7cdb4805b18ab5085a2d2b434098310db98aacd74eda2d947b8f"
+source_revision: "sha256:fe09785e0d0e4c4eb0c9ae3375d5b868b305f891c968c1817d3098c683f03963"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/profiles/package.json"
@@ -52,9 +52,13 @@ sources:
 - `.`
 - `./i18n/catalog`
 - `./i18n/catalogs`
+- `./identity`
+- `./identity-normalization`
 - `./internal/oidc-provisioning`
 - `./manifest`
 - `./manifest.json`
+- `./server-auth`
+- `./smrt-knowledge.json`
 - `./utils`
 
 ## Models

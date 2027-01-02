@@ -5,10 +5,10 @@ description: "Shared type definitions for the HAVE SDK"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2026-12-30T14:08:55Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:3edb2b4a0d6244065bafe31b5abc13e678786de6fc8b54338742b868a0aa941e"
+source_revision: "sha256:ca3924ed99f9bb0eb8668009c566b04f19a73876dc15ad361523b1467c86d675"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/types/package.json"

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-template-site-static-json"
-description: "Static community site template with JSON data storage and SMRT framework"
+description: "Static community site template with JSON data storage and smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-27T03:20:34Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:fbca166059ea2f68b30e09e5b775fc8af0cd06d6c07a54d43e57d3dbaf75c920"
+source_revision: "sha256:b1fff3e14b4e64937aed508c26e9f72402814076a2cccfb7388c0360505f84b1"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/template-site-static-json/package.json"
@@ -34,7 +34,11 @@ sources:
 ## Framework dependencies
 
 - [smrt-config](/components/smrt-config.md)
+- [smrt-content](/components/smrt-content.md)
 - [smrt-core](/components/smrt-core.md)
+- [smrt-events](/components/smrt-events.md)
+- [smrt-places](/components/smrt-places.md)
+- [smrt-profiles](/components/smrt-profiles.md)
 - [smrt-ui](/components/smrt-ui.md)
 
 ## Exports

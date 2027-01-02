@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-assets-local"
-description: "Local image metadata and variant processor for SMRT assets"
+description: "Local image metadata and variant processor for smrt assets"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2026-12-26T22:04:42Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:e8ba4cc90a13f05abf9429ea4c8e7ae0da2d781c23d0545ec282257d3811196a"
+source_revision: "sha256:1ef7024387fb4d90ffcbd1dce989557665b535524957be47262aae18a132345c"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/assets-local/package.json"

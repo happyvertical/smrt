@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-education"
-description: "Tenant-aware learning catalog models and authorized catalog access for SMRT"
+description: "Tenant-aware learning catalog models and authorized catalog access for smrt"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2027-01-02T11:39:39Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:212247c40da00c6c1613f69b14f05f36fcbd47f509f40e672e8c9d347ddab656"
+source_revision: "sha256:4b4f0da455f99f3af2801faa57acdf2b642e59981ac17de53eac87903abc2c64"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/package.json"
@@ -20,54 +20,72 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/catalog-previews.md"
     title: "@happyvertical/smrt-education packages/education/agents/catalog-previews.md"
   - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/catalog-sync.md"
+    title: "@happyvertical/smrt-education packages/education/agents/catalog-sync.md"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/class-crunchlabs.md"
     title: "@happyvertical/smrt-education packages/education/agents/class-crunchlabs.md"
-  - id: "agents-4"
+  - id: "agents-5"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/course-authoring-service.md"
     title: "@happyvertical/smrt-education packages/education/agents/course-authoring-service.md"
-  - id: "agents-5"
+  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/course-bundle-import.md"
     title: "@happyvertical/smrt-education packages/education/agents/course-bundle-import.md"
-  - id: "agents-6"
+  - id: "agents-7"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/course-generation-review.md"
     title: "@happyvertical/smrt-education packages/education/agents/course-generation-review.md"
-  - id: "agents-7"
+  - id: "agents-8"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/course-work-design.md"
     title: "@happyvertical/smrt-education packages/education/agents/course-work-design.md"
-  - id: "agents-8"
+  - id: "agents-9"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/family-intake.md"
     title: "@happyvertical/smrt-education packages/education/agents/family-intake.md"
-  - id: "agents-9"
+  - id: "agents-10"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/field-catalogs.md"
+    title: "@happyvertical/smrt-education packages/education/agents/field-catalogs.md"
+  - id: "agents-11"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/group-sharing.md"
     title: "@happyvertical/smrt-education packages/education/agents/group-sharing.md"
-  - id: "agents-10"
+  - id: "agents-12"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/ingestion.md"
+    title: "@happyvertical/smrt-education packages/education/agents/ingestion.md"
+  - id: "agents-13"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/interactive-activities.md"
+    title: "@happyvertical/smrt-education packages/education/agents/interactive-activities.md"
+  - id: "agents-14"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/learner-plan.md"
     title: "@happyvertical/smrt-education packages/education/agents/learner-plan.md"
-  - id: "agents-11"
+  - id: "agents-15"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/learner-service.md"
     title: "@happyvertical/smrt-education packages/education/agents/learner-service.md"
-  - id: "agents-12"
+  - id: "agents-16"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/lesson-materials.md"
     title: "@happyvertical/smrt-education packages/education/agents/lesson-materials.md"
-  - id: "agents-13"
+  - id: "agents-17"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/lesson-work-service.md"
     title: "@happyvertical/smrt-education packages/education/agents/lesson-work-service.md"
-  - id: "agents-14"
+  - id: "agents-18"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/lesson-work-test-matrix.md"
+    title: "@happyvertical/smrt-education packages/education/agents/lesson-work-test-matrix.md"
+  - id: "agents-19"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/mobile-services.md"
+    title: "@happyvertical/smrt-education packages/education/agents/mobile-services.md"
+  - id: "agents-20"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/photo-intake.md"
     title: "@happyvertical/smrt-education packages/education/agents/photo-intake.md"
-  - id: "agents-15"
+  - id: "agents-21"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/question-extraction.md"
     title: "@happyvertical/smrt-education packages/education/agents/question-extraction.md"
-  - id: "agents-16"
+  - id: "agents-22"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/question-records.md"
     title: "@happyvertical/smrt-education packages/education/agents/question-records.md"
-  - id: "agents-17"
+  - id: "agents-23"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/source-import.md"
     title: "@happyvertical/smrt-education packages/education/agents/source-import.md"
-  - id: "agents-18"
+  - id: "agents-24"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/submission-service.md"
     title: "@happyvertical/smrt-education packages/education/agents/submission-service.md"
-  - id: "agents-19"
+  - id: "agents-25"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/agents/tutor-context.md"
     title: "@happyvertical/smrt-education packages/education/agents/tutor-context.md"
 ---
@@ -85,17 +103,23 @@ sources:
 
 - `packages/education/AGENTS.md`
 - `packages/education/agents/catalog-previews.md`
+- `packages/education/agents/catalog-sync.md`
 - `packages/education/agents/class-crunchlabs.md`
 - `packages/education/agents/course-authoring-service.md`
 - `packages/education/agents/course-bundle-import.md`
 - `packages/education/agents/course-generation-review.md`
 - `packages/education/agents/course-work-design.md`
 - `packages/education/agents/family-intake.md`
+- `packages/education/agents/field-catalogs.md`
 - `packages/education/agents/group-sharing.md`
+- `packages/education/agents/ingestion.md`
+- `packages/education/agents/interactive-activities.md`
 - `packages/education/agents/learner-plan.md`
 - `packages/education/agents/learner-service.md`
 - `packages/education/agents/lesson-materials.md`
 - `packages/education/agents/lesson-work-service.md`
+- `packages/education/agents/lesson-work-test-matrix.md`
+- `packages/education/agents/mobile-services.md`
 - `packages/education/agents/photo-intake.md`
 - `packages/education/agents/question-extraction.md`
 - `packages/education/agents/question-records.md`
@@ -106,6 +130,7 @@ sources:
 ## Framework dependencies
 
 - [smrt-assets](/components/smrt-assets.md)
+- [smrt-config](/components/smrt-config.md)
 - [smrt-core](/components/smrt-core.md)
 - [smrt-ingestion](/components/smrt-ingestion.md)
 - [smrt-profiles](/components/smrt-profiles.md)
@@ -122,12 +147,15 @@ sources:
 ## Exports
 
 - `.`
+- `./activity`
 - `./i18n/catalog`
 - `./i18n/catalogs`
 - `./ingestion`
 - `./manifest`
 - `./manifest.json`
 - `./node`
+- `./services`
+- `./smrt-knowledge.json`
 
 ## Models
 

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-bundle-gate"
-description: "Consumer bundle reachability and size regression gate for SMRT packages"
+description: "Consumer bundle reachability and size regression gate for smrt packages"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-17T20:17:34Z"
+  at: "2026-12-28T04:06:33Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:558565547313099d0485082aa9d0dc41b31d72ea4cfdd8a4475ccc5ab5e842d3"
+source_revision: "sha256:1bcad6edfd3f6a5d158eb74e3d92a4e68c4a5823d82860be4c2ac52406f5da91"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/bundle-gate/package.json"
@@ -89,3 +89,4 @@ sources:
 - [smrt-video](/components/smrt-video.md)
 - [smrt-voice](/components/smrt-voice.md)
 - [smrt-webhooks](/components/smrt-webhooks.md)
+- [smrter](/components/smrter.md)

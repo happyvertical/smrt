@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-timesheets"
-description: "Shared time entries for the SMRT framework: who worked how long on what, approval and correction, with immutable charge and compensation snapshots"
+description: "Shared time entries for the smrt framework: who worked how long on what, approval and correction, with immutable charge and compensation snapshots"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:0d40adc9e97724648603df3634b69d6da83f8519155a0b07d69fd3af2cbd1c9a"
+source_revision: "sha256:ff12b38ae76c98bc35621b3cd753e89625e1eddd7b1a77be15fec0c88579829b"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/timesheets/package.json"
@@ -17,6 +17,9 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/timesheets/AGENTS.md"
     title: "@happyvertical/smrt-timesheets packages/timesheets/AGENTS.md"
   - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/timesheets/agents/labour-valuation.md"
+    title: "@happyvertical/smrt-timesheets packages/timesheets/agents/labour-valuation.md"
+  - id: "agents-3"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/timesheets/agents/period-rollup.md"
     title: "@happyvertical/smrt-timesheets packages/timesheets/agents/period-rollup.md"
 ---
@@ -33,6 +36,7 @@ sources:
 ## Documentation
 
 - `packages/timesheets/AGENTS.md`
+- `packages/timesheets/agents/labour-valuation.md`
 - `packages/timesheets/agents/period-rollup.md`
 
 ## Framework dependencies
@@ -57,6 +61,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./rollup`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./ui`
 

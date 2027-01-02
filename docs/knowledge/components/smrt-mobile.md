@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-mobile"
-description: "Kotlin Multiplatform shared mobile foundation for SMRT apps: durable SQLDelight offline write-queue, offline pack store + integrity, evidence capture model, pack i18n resolver, shell state, and platform adapter contracts (auth and networking land in later phases)"
+description: "Internal shared mobile pairing, media, uploads and platform conformance fixtures."
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2027-01-02T07:23:59Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:c8d8c08e430abfdb63aba861a27163978cf069d2e4f0f40e6c3f42e23e715dbe"
+source_revision: "sha256:794a393020fd520eeb7dc326d1daef0bae4c9f9d9fa4af0d930bed31eb736683"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile/package.json"
@@ -16,6 +16,9 @@ sources:
   - id: "agents"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile/AGENTS.md"
     title: "@happyvertical/smrt-mobile packages/smrt-mobile/AGENTS.md"
+  - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile/README.md"
+    title: "@happyvertical/smrt-mobile packages/smrt-mobile/README.md"
 ---
 
 # @happyvertical/smrt-mobile
@@ -30,3 +33,9 @@ sources:
 ## Documentation
 
 - `packages/smrt-mobile/AGENTS.md`
+- `packages/smrt-mobile/README.md`
+
+## Framework dependencies
+
+- [smrt-access-relay](/components/smrt-access-relay.md)
+- [smrt-connection-ticket](/components/smrt-connection-ticket.md)

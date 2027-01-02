@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-tags"
-description: "Reusable tagging system with hierarchies, contexts, and multi-language support for SMRT framework"
+description: "Reusable tagging system with hierarchies, contexts, and multi-language support for smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d3a0527a0ed6b86d4160f105350571565b2b655d6aa91e20443275135a8819cc"
+source_revision: "sha256:720338f7009bbb2f4115d2f270571e3704001fa3948cb524fa01fde2ad82bdb3"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/tags/package.json"
@@ -51,6 +51,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./utils`
 
 ## Models

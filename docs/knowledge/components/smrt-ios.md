@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-ios"
-description: "SwiftUI foundation for SMRT mobile apps: MobileTheme design tokens, the tab shell scaffold bound to smrt-mobile's MobileShellState, and the native platform adapters (VisionKit barcode, Speech transcription, Foundation Models on-device LLM, device capabilities, SQLDelight native driver, Keychain auth storage, ASWebAuthenticationSession auth launcher) — actually consuming the exported SmrtMobile KMP framework"
+description: "SwiftPM host for standalone, hosted and desktop-paired smrt applications on iOS."
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2027-01-02T07:23:59Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:e7d7e730b5c6c4bd0b05d884549508cce020e6cf6062c831fe54b2c6af089f6c"
+source_revision: "sha256:9869844a54baf250c653996516b652bcebb728e6690ce6c1f4802a855620dc20"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/package.json"
@@ -16,6 +16,24 @@ sources:
   - id: "agents"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/AGENTS.md"
     title: "@happyvertical/smrt-ios packages/smrt-ios/AGENTS.md"
+  - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/CLOUD-SESSION.md"
+    title: "@happyvertical/smrt-ios packages/smrt-ios/CLOUD-SESSION.md"
+  - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/LOCAL-HOST.md"
+    title: "@happyvertical/smrt-ios packages/smrt-ios/LOCAL-HOST.md"
+  - id: "agents-4"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/LocalRuntimeFixture/README.md"
+    title: "@happyvertical/smrt-ios packages/smrt-ios/LocalRuntimeFixture/README.md"
+  - id: "agents-5"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/PACKAGED-CLIENT.md"
+    title: "@happyvertical/smrt-ios packages/smrt-ios/PACKAGED-CLIENT.md"
+  - id: "agents-6"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/PAIRING.md"
+    title: "@happyvertical/smrt-ios packages/smrt-ios/PAIRING.md"
+  - id: "agents-7"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/README.md"
+    title: "@happyvertical/smrt-ios packages/smrt-ios/README.md"
 ---
 
 # @happyvertical/smrt-ios
@@ -30,3 +48,9 @@ sources:
 ## Documentation
 
 - `packages/smrt-ios/AGENTS.md`
+- `packages/smrt-ios/CLOUD-SESSION.md`
+- `packages/smrt-ios/LOCAL-HOST.md`
+- `packages/smrt-ios/LocalRuntimeFixture/README.md`
+- `packages/smrt-ios/PACKAGED-CLIENT.md`
+- `packages/smrt-ios/PAIRING.md`
+- `packages/smrt-ios/README.md`

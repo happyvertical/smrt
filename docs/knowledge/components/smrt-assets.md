@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-assets"
-description: "Asset management system with versioning, metadata, and AI-powered operations for SMRT framework"
+description: "Asset management system with versioning, metadata, and AI-powered operations for smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:a7e54eac61043e4f9f500dfb236bd31738f25ed477b504ff9ee04fe6eb5807e5"
+source_revision: "sha256:21be566168c1dc5065f675305858b362990cac2e94fb600f54bbb912a17b8d58"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/assets/package.json"
@@ -20,6 +20,9 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/assets/README.md"
     title: "@happyvertical/smrt-assets packages/assets/README.md"
   - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/assets/agents/attachments.md"
+    title: "@happyvertical/smrt-assets packages/assets/agents/attachments.md"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/assets/agents/private-assets.md"
     title: "@happyvertical/smrt-assets packages/assets/agents/private-assets.md"
 ---
@@ -37,6 +40,7 @@ sources:
 
 - `packages/assets/AGENTS.md`
 - `packages/assets/README.md`
+- `packages/assets/agents/attachments.md`
 - `packages/assets/agents/private-assets.md`
 
 ## Framework dependencies
@@ -67,6 +71,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./playground`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./ui`
 - `./workbench`

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-agents"
-description: "Agent framework for building autonomous actors in the SMRT ecosystem"
+description: "Agent framework for building autonomous actors in the smrt ecosystem"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:afb90c54b2b80991879d4b31c98a1dcecb1392099db9dd7c165a61654722d6fb"
+source_revision: "sha256:b40a0d5b2f72eb07e1956f5ee3cb211a91b1c980d871d11ba44ba57387d7bef7"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/agents/package.json"
@@ -82,6 +82,7 @@ sources:
 - `./manifest.json`
 - `./playground`
 - `./server`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./svelte/admin`
 - `./ui`

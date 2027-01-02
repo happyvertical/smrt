@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-sites"
-description: "Site lifecycle management for multi-tenant SMRT networks"
+description: "Site lifecycle management for multi-tenant smrt networks"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:a5939ced371a95cc9cb8de3b2d3199051c1d6a40f4f147a4945992879f974c3e"
+source_revision: "sha256:a66a66501539c60141e2417d3539f10cd790adbbe32ab61e9f5015c07461e19b"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/sites/package.json"
@@ -50,6 +50,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

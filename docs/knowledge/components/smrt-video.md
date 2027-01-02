@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-video"
-description: "Video content management for AI-powered video production in the SMRT ecosystem"
+description: "Video content management for AI-powered video production in the smrt ecosystem"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:104f8175a3e9552ffb23b564428c3c98009213e042d4a285de949457e99bd240"
+source_revision: "sha256:ae1af1d96dbc9416a0e2df814f034127f54ca1d8936b42d9dda1dd9fb1f118af"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/video/package.json"
@@ -56,6 +56,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

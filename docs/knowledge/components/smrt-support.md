@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-support"
-description: "AI-first Support Cases: channel-neutral intake, lifecycle, routing, service targets, and service time for the SMRT framework"
+description: "AI-first Support Cases: channel-neutral intake, lifecycle, routing, service targets, and service time for the smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:8a40acf854eb09ba36e1b89db3533b5a90575f9bbd8e48d89460406822ca442b"
+source_revision: "sha256:6c51bce322548507b21470a007e3d9f34e8bf841dd1eb16fc1a687bc8662994c"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/support/package.json"
@@ -56,6 +56,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-dev-mcp"
-description: "Development MCP server for SMRT framework knowledge, review context, architecture context, and code generation"
+description: "Development MCP server for smrt framework knowledge, review context, architecture context, and code generation"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-31T20:18:05Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:d176ce134d92f44a49f7bb4344e73ea47d86453e716258f4d37e20c6df1e336f"
+source_revision: "sha256:d9ef94c0441de1cd29308d6569dce3bff1bea035970d228af7b097aec37c4881"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-dev-mcp/package.json"
@@ -28,6 +28,9 @@ sources:
   - id: "agents-5"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-dev-mcp/agents/protocol-conformance.md"
     title: "@happyvertical/smrt-dev-mcp packages/smrt-dev-mcp/agents/protocol-conformance.md"
+  - id: "agents-6"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-dev-mcp/agents/runtime-fixture-isolation.md"
+    title: "@happyvertical/smrt-dev-mcp packages/smrt-dev-mcp/agents/runtime-fixture-isolation.md"
 ---
 
 # @happyvertical/smrt-dev-mcp
@@ -46,6 +49,7 @@ sources:
 - `packages/smrt-dev-mcp/agents/agent-skills.md`
 - `packages/smrt-dev-mcp/agents/intent-duplicates.md`
 - `packages/smrt-dev-mcp/agents/protocol-conformance.md`
+- `packages/smrt-dev-mcp/agents/runtime-fixture-isolation.md`
 
 ## Framework dependencies
 

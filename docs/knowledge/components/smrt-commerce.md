@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-commerce"
-description: "Commerce models for the SMRT framework - contracts, fulfillments, payments"
+description: "Commerce models for the smrt framework - contracts, fulfillments, payments"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-20T12:49:22Z"
+  at: "2027-01-02T16:09:19Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:6a1da08d1f8dc08c270dc588284b0884118f8f844595961b98e28c9237b7ec63"
+source_revision: "sha256:1bfbf2d0ee1335e0c3ef1e39002334723b72c729a36b2d96e23ac6376c00a286"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/package.json"
@@ -71,39 +71,57 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/invoice-source-binding.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/invoice-source-binding.md"
   - id: "agents-20"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/minor-unit-migration.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/minor-unit-migration.md"
+  - id: "agents-21"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/money-calculator.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/money-calculator.md"
-  - id: "agents-21"
+  - id: "agents-22"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/money-model.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/money-model.md"
-  - id: "agents-22"
+  - id: "agents-23"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/money-upgrade.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/money-upgrade.md"
-  - id: "agents-23"
+  - id: "agents-24"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/observed-purchase-prices.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/observed-purchase-prices.md"
-  - id: "agents-24"
+  - id: "agents-25"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/order-actions.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/order-actions.md"
-  - id: "agents-25"
+  - id: "agents-26"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/ordinary-accounting.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/ordinary-accounting.md"
-  - id: "agents-26"
+  - id: "agents-27"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/payment-allocations.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/payment-allocations.md"
-  - id: "agents-27"
+  - id: "agents-28"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/payment-reversal.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/payment-reversal.md"
+  - id: "agents-29"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/pricing-versions.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/pricing-versions.md"
+  - id: "agents-30"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/procurement-rfq.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/procurement-rfq.md"
+  - id: "agents-31"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/purchasing-ui.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/purchasing-ui.md"
-  - id: "agents-28"
+  - id: "agents-32"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/quote-ui.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/quote-ui.md"
-  - id: "agents-29"
+  - id: "agents-33"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/received-sales-contract-money.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/received-sales-contract-money.md"
-  - id: "agents-30"
+  - id: "agents-34"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/revenue-journal.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/revenue-journal.md"
+  - id: "agents-35"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/seller-identity.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/seller-identity.md"
+  - id: "agents-36"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/settlement-accounts.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/settlement-accounts.md"
-  - id: "agents-31"
+  - id: "agents-37"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/tax-codes.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/tax-codes.md"
 ---
@@ -138,6 +156,7 @@ sources:
 - `packages/commerce/agents/historical-sales.md`
 - `packages/commerce/agents/invoice-quantity.md`
 - `packages/commerce/agents/invoice-source-binding.md`
+- `packages/commerce/agents/minor-unit-migration.md`
 - `packages/commerce/agents/money-calculator.md`
 - `packages/commerce/agents/money-model.md`
 - `packages/commerce/agents/money-upgrade.md`
@@ -145,9 +164,14 @@ sources:
 - `packages/commerce/agents/order-actions.md`
 - `packages/commerce/agents/ordinary-accounting.md`
 - `packages/commerce/agents/payment-allocations.md`
+- `packages/commerce/agents/payment-reversal.md`
+- `packages/commerce/agents/pricing-versions.md`
+- `packages/commerce/agents/procurement-rfq.md`
 - `packages/commerce/agents/purchasing-ui.md`
 - `packages/commerce/agents/quote-ui.md`
 - `packages/commerce/agents/received-sales-contract-money.md`
+- `packages/commerce/agents/revenue-journal.md`
+- `packages/commerce/agents/seller-identity.md`
 - `packages/commerce/agents/settlement-accounts.md`
 - `packages/commerce/agents/tax-codes.md`
 
@@ -184,6 +208,7 @@ sources:
 - `./manifest.json`
 - `./money`
 - `./playground`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

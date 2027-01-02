@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-content"
-description: "Content processing module for SMRT framework - handles documents, web content, and media"
+description: "Content processing module for smrt framework - handles documents, web content, and media"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:c6b91fc34631c2179429ad09dc570b881d7355b76783ed491a84b23c6a5b396e"
+source_revision: "sha256:1593807c9cf44c4931e1eb0bb67bbbabdf51e45f54252d89ad1bdcd4dcac3f9f"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/content/package.json"
@@ -81,6 +81,8 @@ sources:
 - `./mock-smrt-client`
 - `./playground`
 - `./server`
+- `./smrt-knowledge.json`
+- `./smrt-package.json`
 - `./svelte`
 - `./ui`
 - `./workbench`

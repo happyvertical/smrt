@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-bookings"
-description: "Operator-managed service reservations for SMRT"
+description: "Operator-managed service reservations for smrt"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-14T17:16:02Z"
+  at: "2026-12-26T22:04:42Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:5001f3bb1b542f63701090aa0178a63b5d24d142aa4bc23b14d1ca65551ef476"
+source_revision: "sha256:20da11fb90385636da20baee2cbc0673fbcb4b58ba949fcd9ec55c2e51f5b5e8"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/bookings/package.json"

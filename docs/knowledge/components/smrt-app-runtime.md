@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-app-runtime"
-description: "Validated local, self-hosted, and cloud runtime composition for s-m-r-t applications"
+description: "Validated local, self-hosted, and cloud runtime composition for smrt applications"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T14:21:16Z"
+  at: "2027-01-02T16:09:19Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:6fd222aeabd5fac6bf863b32185e18ad8f153725ca801273fe05bfc1792a9526"
+source_revision: "sha256:7aa3467b430287b049dc06f4cbac3fbfbce2ba44da6774898cdbb9d2734cf27a"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/package.json"
@@ -91,6 +91,8 @@ sources:
 - `.`
 - `./device-entitlements`
 - `./i18n/catalogs`
+- `./recipe-transactions`
+- `./service-account`
 - `./sveltekit`
 - `./sveltekit-runtime`
 - `./vault-device-key`
@@ -99,3 +101,4 @@ sources:
 - `./vault-key-lifecycle`
 - `./vault-key-store`
 - `./vault-recovery`
+- `./windows-storage`

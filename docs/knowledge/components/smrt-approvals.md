@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-approvals"
-description: "Approval decision gate for the SMRT framework: revision-bound, single-use approvals with quorum, expiry, and an append-only event ledger"
+description: "Approval decision gate for the smrt framework: revision-bound, single-use approvals with quorum, expiry, and an append-only event ledger"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:3be6128dd2933ffde17c39de7219ae2dd2b7aadac825814382142ad4410e107f"
+source_revision: "sha256:32bddace05a3b0119d496f9ceb78c23571475404ae5fe0e325237c628502c4b4"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/approvals/package.json"
@@ -56,6 +56,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

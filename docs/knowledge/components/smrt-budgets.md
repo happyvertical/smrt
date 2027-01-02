@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-budgets"
-description: "Planned-money budgets for the SMRT framework: approval-bound revisions, a deny-by-default spend check, and committed/spent/remaining positions"
+description: "Planned-money budgets for the smrt framework: approval-bound revisions, a deny-by-default spend check, and committed/spent/remaining positions"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-07T07:53:27Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:f211ebf41ea3f288ff9fa0bf8f767b27a9496999502e30c1b1b4896f4b38326c"
+source_revision: "sha256:76911a57dd674f5a915e0850c73f974d48ea52c526c7cd4a67f5ba02ca5b8a59"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/budgets/package.json"
@@ -55,6 +55,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-svelte"
-description: "Svelte 5 components for SMRT user management - auth, users, tenants, roles, permissions, groups"
+description: "Svelte 5 components for smrt user management - auth, users, tenants, roles, permissions, groups"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-21T00:15:33Z"
+  at: "2027-01-01T11:49:54Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:306c6b13e6e5637a7148b75f67c2220769509cc0446d861cc5f07a21b499d0c8"
+source_revision: "sha256:0c714eda3d63fd79f3a4cfac45dbdb5c8c46cea0ad4670d34656691b82ee7f64"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/package.json"
@@ -38,21 +38,24 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/agents/import-export.md"
     title: "@happyvertical/smrt-svelte packages/smrt-svelte/agents/import-export.md"
   - id: "agents-9"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/agents/overview-presentation.md"
+    title: "@happyvertical/smrt-svelte packages/smrt-svelte/agents/overview-presentation.md"
+  - id: "agents-10"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/agents/overview-surfaces.md"
     title: "@happyvertical/smrt-svelte packages/smrt-svelte/agents/overview-surfaces.md"
-  - id: "agents-10"
+  - id: "agents-11"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/agents/screens.md"
     title: "@happyvertical/smrt-svelte packages/smrt-svelte/agents/screens.md"
-  - id: "agents-11"
+  - id: "agents-12"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/agents/settings.md"
     title: "@happyvertical/smrt-svelte packages/smrt-svelte/agents/settings.md"
-  - id: "agents-12"
+  - id: "agents-13"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/agents/testing.md"
     title: "@happyvertical/smrt-svelte packages/smrt-svelte/agents/testing.md"
-  - id: "agents-13"
+  - id: "agents-14"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/agents/themes.md"
     title: "@happyvertical/smrt-svelte packages/smrt-svelte/agents/themes.md"
-  - id: "agents-14"
+  - id: "agents-15"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/agents/workspace.md"
     title: "@happyvertical/smrt-svelte packages/smrt-svelte/agents/workspace.md"
 ---
@@ -76,6 +79,7 @@ sources:
 - `packages/smrt-svelte/agents/cookbook-shell.md`
 - `packages/smrt-svelte/agents/i18n.md`
 - `packages/smrt-svelte/agents/import-export.md`
+- `packages/smrt-svelte/agents/overview-presentation.md`
 - `packages/smrt-svelte/agents/overview-surfaces.md`
 - `packages/smrt-svelte/agents/screens.md`
 - `packages/smrt-svelte/agents/settings.md`
@@ -137,6 +141,9 @@ sources:
 - `./mcp-apps`
 - `./notifications`
 - `./onboarding`
+- `./onboarding/product-accent`
+- `./operations`
+- `./operations/forms`
 - `./overview`
 - `./overview/server`
 - `./playground`

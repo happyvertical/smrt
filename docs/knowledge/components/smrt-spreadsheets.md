@@ -5,10 +5,10 @@ description: "Spreadsheet capabilities for smrt, starting with validated import 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-27T10:49:36Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:5991f97f8f5cc672ec8d585c2562041f7b646c5e821eceaaf1a24f6a415bcdab"
+source_revision: "sha256:27e6f4a7ce7eaeb2af6773b5d502eb643f00f2f3c42133c7827b876e7274a166"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/spreadsheets/package.json"

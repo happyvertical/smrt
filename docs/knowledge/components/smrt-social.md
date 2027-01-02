@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-social"
-description: "Social media account management for multi-platform publishing in the SMRT ecosystem"
+description: "Social media account management for multi-platform publishing in the smrt ecosystem"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:3d8e94a5ce201875d338c90120b4959d55f279ac6bb2786f9da66c2109d26612"
+source_revision: "sha256:9f71a65d976e4982373929fd367e8712b386956ddb3d5eb9ede4fbcd86f74a4c"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/social/package.json"
@@ -57,6 +57,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./server`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

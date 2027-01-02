@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-languages"
-description: "Code-first language strings with config + tenant overrides and AI auto-translation for SMRT"
+description: "Code-first language strings with config + tenant overrides and AI auto-translation for smrt"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-13T10:19:59Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:0a5cc7c1fb00be380808edcc594bfbbd7988542c80cda57ba0b88306d50797d9"
+source_revision: "sha256:3035d8fb4837a55966c8a1fc303a414becd61828ca1575773c26bc82be16889b"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/languages/package.json"
@@ -59,6 +59,7 @@ sources:
 - `./jobs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./switching`
 - `./switching/operations`

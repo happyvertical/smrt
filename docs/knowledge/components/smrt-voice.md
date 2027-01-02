@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-voice"
-description: "Voice profile management for AI-powered voice synthesis and cloning in the SMRT ecosystem"
+description: "Voice profile management for AI-powered voice synthesis and cloning in the smrt ecosystem"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:b42d20dc63078abf50acfbea16e61a0827e7ed6334070600a02da42abc5a5c3a"
+source_revision: "sha256:db0c1bf68196618dd52920e957f41102a339ce93b8f1970785e4fd5b7cf2ad08"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/voice/package.json"
@@ -54,6 +54,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 
