@@ -1,5 +1,11 @@
 # @happyvertical/smrt-linux
 
+## 0.84.1
+
+### Patch Changes
+
+- @happyvertical/smrt-desktop@0.84.1
+
 ## 0.84.0
 
 ### Patch Changes

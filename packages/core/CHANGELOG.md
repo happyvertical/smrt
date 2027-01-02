@@ -1,5 +1,22 @@
 # @happyvertical/smrt-core
 
+## 0.84.1
+
+### Patch Changes
+
+- ### Features
+  
+  - add 4-tool sandbox worker, non-code jobs, and foreman decisions (#6796) (harness)
+  - confirm selected HTTPS servers in packaged clients (#6794) (android)
+  
+  ### Other Changes
+  
+  - perf: reduce hydration work and repeated relationship and schema reads (#6727)
+  - perf: share repeated tenant and membership reads within a page (#6722)
+- @happyvertical/smrt-config@0.84.1
+  - @happyvertical/smrt-scanner@0.84.1
+  - @happyvertical/smrt-types@0.84.1
+
 ## 0.84.0
 
 ### Minor Changes

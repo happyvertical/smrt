@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-tenancy",
-  "version": "0.84.0",
+  "version": "0.84.1",
   "smrtJsdoc": "strict",
   "description": "Production-ready multi-tenancy framework for smrt with automatic tenant isolation and enforcement",
   "type": "module",

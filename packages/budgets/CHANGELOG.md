@@ -1,5 +1,18 @@
 # @happyvertical/smrt-budgets
 
+## 0.84.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.84.1
+  - @happyvertical/smrt-approvals@0.84.1
+  - @happyvertical/smrt-commerce@0.84.1
+  - @happyvertical/smrt-expenses@0.84.1
+  - @happyvertical/smrt-profiles@0.84.1
+  - @happyvertical/smrt-tenancy@0.84.1
+  - @happyvertical/smrt-users@0.84.1
+
 ## 0.84.0
 
 ### Patch Changes

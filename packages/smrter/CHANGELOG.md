@@ -1,5 +1,20 @@
 # @happyvertical/smrter
 
+## 0.84.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.84.1
+  - @happyvertical/smrt-facts@0.84.1
+  - @happyvertical/smrt-personas@0.84.1
+  - @happyvertical/smrt-projects@0.84.1
+  - @happyvertical/smrt-prompts@0.84.1
+  - @happyvertical/smrt-tenancy@0.84.1
+  - @happyvertical/smrt-users@0.84.1
+  - @happyvertical/smrt-attention@0.84.1
+  - @happyvertical/smrt-ui@0.84.1
+
 ## 0.84.0
 
 ### Patch Changes

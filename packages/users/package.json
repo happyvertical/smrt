@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-users",
-  "version": "0.84.0",
+  "version": "0.84.1",
   "smrtJsdoc": "strict",
   "description": "Multi-tenant user management for the smrt framework - users, tenants, roles, permissions, groups",
   "type": "module",
