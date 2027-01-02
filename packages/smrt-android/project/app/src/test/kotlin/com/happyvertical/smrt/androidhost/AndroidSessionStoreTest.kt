@@ -191,4 +191,121 @@ class AndroidSessionStoreTest {
             SecureStorageEnvelope.decrypt(key, "session", envelope.dropLast(8))
         }
     }
+
+    @Test fun statusExposesOpaqueOwnerAndApiTokenEnforcesExpiryAndOwnerMatch() {
+        val records = Records()
+        val store = AndroidSessionStore(settings, records)
+        assertFalse(store.status(100).has("owner"))
+        assertEquals(AndroidSessionStore.ApiTokenResult.Unauthorized, store.apiAccessToken(now = 100))
+
+        val attempt = store.start(100)!!
+        store.accept(code(attempt.state), 101)
+        val expiresAt = 10_000L
+        store.complete(attempt.state, token().put("expiresAt", expiresAt), 102)
+
+        val status = store.status(103, fileDestination = "dest")
+        assertTrue(status.getBoolean("signedIn"))
+        val owner = status.getString("owner")
+        assertEquals(status.getJSONObject("uploadBinding").getString("owner"), owner)
+        assertEquals(store.fileOwner(), owner)
+        assertFalse(owner.contains("account-1:tenant-1"))
+        assertFalse(status.toString().contains("test-bearer"))
+
+        val live = store.apiAccessToken(expectedOwner = owner, now = 103)
+        assertTrue(live is AndroidSessionStore.ApiTokenResult.Token)
+        live as AndroidSessionStore.ApiTokenResult.Token
+        assertEquals("test-bearer", live.accessToken)
+        assertEquals(owner, live.owner)
+        assertTrue(store.matchesSession(live.owner, live.epoch))
+
+        assertEquals(
+            AndroidSessionStore.ApiTokenResult.OwnerMismatch,
+            store.apiAccessToken(expectedOwner = "other-owner", now = 103),
+        )
+        assertEquals(
+            AndroidSessionStore.ApiTokenResult.OwnerMismatch,
+            store.apiAccessToken(expectedOwner = "", now = 103),
+        )
+        assertEquals(
+            AndroidSessionStore.ApiTokenResult.OwnerMismatch,
+            store.apiAccessToken(expectedOwner = "   ", now = 103),
+        )
+
+        // Expiry fails closed and marks status expired while preserving offline owner identity.
+        assertEquals(
+            AndroidSessionStore.ApiTokenResult.Unauthorized,
+            store.apiAccessToken(expectedOwner = owner, now = expiresAt),
+        )
+        assertEquals("expired", JSONObject(records.value!!).getString("status"))
+        assertFalse(store.status(expiresAt).has("owner"))
+        assertEquals(owner, store.fileOwner())
+
+        // Without upload_owner or auth.upload, a stable per-grant opaque owner is generated.
+        val apiOnlySettings = settings.copy(uploadScope = null, uploadOrigin = null)
+        val apiOnlyRecords = Records()
+        val apiOnlyStore = AndroidSessionStore(apiOnlySettings, apiOnlyRecords)
+        val apiAttempt = apiOnlyStore.start(200)!!
+        apiOnlyStore.accept(code(apiAttempt.state), 201)
+        apiOnlyStore.complete(
+            apiAttempt.state,
+            JSONObject().put("token", "api-bearer").put("scope", "profile")
+                .put("audience", "").put("expiresAt", 20_000L),
+            202,
+        )
+        val apiStatus = apiOnlyStore.status(203)
+        assertTrue(apiStatus.getBoolean("signedIn"))
+        val grantOwner = apiStatus.getString("owner")
+        assertTrue(grantOwner.isNotBlank())
+        assertEquals(grantOwner, AndroidSessionStore(apiOnlySettings, apiOnlyRecords).status(204).getString("owner"))
+        assertEquals(grantOwner, apiOnlyStore.fileOwner())
+        assertFalse(apiStatus.has("uploadBinding"))
+        assertFalse(apiStatus.toString().contains("api-bearer"))
+
+        val apiToken = apiOnlyStore.apiAccessToken(expectedOwner = grantOwner, now = 203)
+        assertTrue(apiToken is AndroidSessionStore.ApiTokenResult.Token)
+        apiToken as AndroidSessionStore.ApiTokenResult.Token
+        assertTrue(apiOnlyStore.matchesSession(apiToken.owner, apiToken.epoch))
+
+        // Signing in again creates a new grant epoch so in-flight requests from the previous grant stop matching.
+        val renewed = apiOnlyStore.start(205)!!
+        apiOnlyStore.accept(code(renewed.state), 206)
+        apiOnlyStore.complete(
+            renewed.state,
+            JSONObject().put("token", "api-bearer-2").put("scope", "profile")
+                .put("audience", "").put("expiresAt", 30_000L),
+            207,
+        )
+        assertNotEquals(grantOwner, apiOnlyStore.status(208).getString("owner"))
+        assertFalse(apiOnlyStore.matchesSession(apiToken.owner, apiToken.epoch))
+
+        // Malformed stored token fails closed before returning credentials.
+        val tampered = JSONObject(apiOnlyRecords.value!!)
+        tampered.getJSONObject("session").put("token", "bad\r\nheader")
+        apiOnlyRecords.value = tampered.toString()
+        assertEquals(AndroidSessionStore.ApiTokenResult.Unauthorized, apiOnlyStore.apiAccessToken(now = 208))
+
+        apiOnlyStore.signOut()
+        assertFalse(apiOnlyStore.status(208).has("owner"))
+        assertFalse(apiOnlyStore.matchesSession(apiToken.owner, apiToken.epoch))
+        assertEquals(AndroidSessionStore.ApiTokenResult.Unauthorized, apiOnlyStore.apiAccessToken(now = 208))
+    }
+
+    @Test fun withoutUploadConfigIssuerUploadOwnerIsStillPreservedAsOwner() {
+        val apiOnlySettings = settings.copy(uploadScope = null, uploadOrigin = null)
+        val records = Records()
+        val store = AndroidSessionStore(apiOnlySettings, records)
+        val attempt = store.start(100)!!
+        store.accept(code(attempt.state), 101)
+        store.complete(
+            attempt.state,
+            JSONObject().put("token", "issuer-bearer").put("scope", "profile")
+                .put("audience", "").put("upload_owner", "account-9:tenant-3")
+                .put("expiresAt", 10_000L),
+            102,
+        )
+        val expectedIdentity = AuthPolicy.uploadIdentity(apiOnlySettings.descriptor, "account-9:tenant-3")!!
+        assertEquals(expectedIdentity, store.status(103).getString("owner"))
+        assertEquals(expectedIdentity, store.fileOwner())
+        assertFalse(records.value!!.contains("account-9:tenant-3"))
+    }
 }

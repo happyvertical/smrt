@@ -1,6 +1,7 @@
 package com.happyvertical.smrt.androidhost
 
 import android.content.Context
+import java.security.MessageDigest
 import org.json.JSONObject
 
 /** Native-only session storage. All shell UI operations share the app process. */
@@ -115,10 +116,14 @@ internal class AndroidSessionStore(
     fun status(now: Long = System.currentTimeMillis(), fileDestination: String? = null): JSONObject = synchronized(lock) {
         val record = read()
         active(record, now)
-        val signedIn = record.optJSONObject("session")?.optLong("expiresAt")?.let { it > now } == true
+        val session = record.optJSONObject("session")
+        val signedIn = session != null && session.optLong("expiresAt") > now
         val status = record.optString("status", "signedOut")
         JSONObject().put("status", if (!signedIn && status == "signedIn") "expired" else status)
             .put("signedIn", signedIn).apply {
+                if (signedIn) {
+                    put("owner", sessionOwner(session))
+                }
                 val scope = settings?.uploadScope
                 val origin = settings?.uploadOrigin
                 if (fileDestination != null && scope != null && origin != null) {
@@ -138,10 +143,59 @@ internal class AndroidSessionStore(
         }
     }
 
+    /** Called under lock. Uses the issuer-supplied identity when present, else the per-grant epoch. */
+    private fun sessionOwner(session: JSONObject): String =
+        session.optString("identity").takeIf(String::isNotBlank) ?: epoch(session)
+
     /** A known owner can still capture offline after token expiry. Uploads require a fresh grant. */
     fun fileOwner(): String? = synchronized(lock) {
-        val session = read().optJSONObject("session") ?: return null
-        session.optString("identity").ifEmpty { epoch(session) }
+        read().optJSONObject("session")?.let(::sessionOwner)
+    }
+
+    sealed interface ApiTokenResult {
+        data class Token(val accessToken: String, val owner: String, val epoch: String) : ApiTokenResult
+        data object Unauthorized : ApiTokenResult
+        data object OwnerMismatch : ApiTokenResult
+    }
+
+    /** Looks up the live bearer token for native API requests without exposing it to WebView JS. */
+    fun apiAccessToken(
+        expectedOwner: String? = null,
+        now: Long = System.currentTimeMillis(),
+    ): ApiTokenResult = synchronized(lock) {
+        if (settings == null) return ApiTokenResult.Unauthorized
+        val record = read()
+        val session = record.optJSONObject("session") ?: return ApiTokenResult.Unauthorized
+        if (session.optLong("expiresAt") <= now) {
+            if (record.optString("status") == "signedIn") {
+                record.put("status", "expired")
+                save(record)
+            }
+            return ApiTokenResult.Unauthorized
+        }
+        val token = session.optString("token")
+        if (!AuthPolicy.validBearerToken(token)) return ApiTokenResult.Unauthorized
+        val owner = sessionOwner(session)
+        if (expectedOwner != null) {
+            val matches = expectedOwner.isNotBlank() && MessageDigest.isEqual(
+                owner.toByteArray(Charsets.UTF_8),
+                expectedOwner.toByteArray(Charsets.UTF_8),
+            )
+            if (!matches) return ApiTokenResult.OwnerMismatch
+        }
+        ApiTokenResult.Token(token, owner, epoch(session))
+    }
+
+    fun matchesSession(owner: String, expectedEpoch: String): Boolean = synchronized(lock) {
+        if (settings == null) return false
+        val session = read().optJSONObject("session") ?: return false
+        MessageDigest.isEqual(
+            sessionOwner(session).toByteArray(Charsets.UTF_8),
+            owner.toByteArray(Charsets.UTF_8),
+        ) && MessageDigest.isEqual(
+            epoch(session).toByteArray(Charsets.UTF_8),
+            expectedEpoch.toByteArray(Charsets.UTF_8),
+        )
     }
 
     private fun uploadSession(scope: String, origin: String): JSONObject? {

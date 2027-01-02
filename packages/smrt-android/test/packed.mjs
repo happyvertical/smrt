@@ -42,8 +42,12 @@ try {
   put('package/device-client-smoke.mjs', `
     import assert from 'node:assert/strict';
     import { connectNativeDevice } from '@happyvertical/smrt-android/media';
+    import { createNativeAuth } from '@happyvertical/smrt-android/auth';
+    import { createNativeUpdates } from '@happyvertical/smrt-android/updates';
     import { createNativeUploads, uploadProgress } from '@happyvertical/smrt-android/uploads';
     await assert.rejects(connectNativeDevice().request('files.pick'), { code: 'unsupported' });
+    await assert.rejects(createNativeAuth().status(), { code: 'unsupported' });
+    await assert.rejects(createNativeUpdates().check(), { code: 'unsupported' });
     const uploads = createNativeUploads(async (method) => {
       assert.equal(method, 'uploads.list');
       return { uploads: [] };

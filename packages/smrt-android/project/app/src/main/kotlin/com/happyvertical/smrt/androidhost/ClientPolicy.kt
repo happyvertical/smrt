@@ -16,6 +16,19 @@ internal object ClientPolicy {
         return "smrt-client/$name"
     }
 
+    internal fun httpsOrigin(url: String): String? {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return null
+        val host = uri.host ?: return null
+        if (uri.scheme != "https" || uri.rawUserInfo != null || host.endsWith('.') ||
+            host.equals("appassets.androidplatform.net", ignoreCase = true)) return null
+        val port = when (uri.port) {
+            -1, 443 -> ""
+            in 1..65535 -> ":${uri.port}"
+            else -> return null
+        }
+        return "https://$host$port"
+    }
+
     /**
      * This WebView gets a data connection to the configured site, never to
      * arbitrary subresources. Chromium can omit Sec-Fetch-Dest from intercepted
@@ -40,19 +53,6 @@ internal object ClientPolicy {
         fun allowNetwork(url: String, main: Boolean, destination: String?): Boolean {
             if (main || allowed == null || (destination != null && destination != "empty")) return false
             return httpsOrigin(url) == allowed
-        }
-
-        private fun httpsOrigin(url: String): String? {
-            val uri = runCatching { URI(url) }.getOrNull() ?: return null
-            val host = uri.host ?: return null
-            if (uri.scheme != "https" || uri.rawUserInfo != null || host.endsWith('.') ||
-                host.equals("appassets.androidplatform.net", ignoreCase = true)) return null
-            val port = when (uri.port) {
-                -1, 443 -> ""
-                in 1..65535 -> ":${uri.port}"
-                else -> return null
-            }
-            return "https://$host$port"
         }
     }
 }

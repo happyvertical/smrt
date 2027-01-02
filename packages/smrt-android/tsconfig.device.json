@@ -13,7 +13,9 @@
     "outDir": "dist/device"
   },
   "files": [
+    "src/auth.ts",
     "src/media.ts",
+    "src/updates.ts",
     "src/uploads.ts"
   ]
 }

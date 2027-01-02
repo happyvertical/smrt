@@ -41,10 +41,14 @@ internal class DeviceBridge(
             ) return@addWebMessageListener
 
             if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
-            val value = message.data?.takeIf { it.length <= 16_384 } ?: return@addWebMessageListener
+            val value = message.data?.takeIf { it.length <= AuthRequestPolicy.MAX_AUTH_REQUEST_MESSAGE_CHARS }
+                ?: return@addWebMessageListener
             val request = try { JSONObject(value) } catch (_: org.json.JSONException) { return@addWebMessageListener }
             val id = (request.opt("id") as? String)?.takeIf { it.length in 1..128 } ?: return@addWebMessageListener
             val method = request.opt("method") as? String
+            if (value.length > AuthRequestPolicy.MAX_MESSAGE_CHARS && method != "auth.request") {
+                return@addWebMessageListener
+            }
             val params = request.opt("params")
             val issued = generation
             val reply = object : DeviceReply {
