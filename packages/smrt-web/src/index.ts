@@ -117,6 +117,11 @@ export {
   type ShellOutboxScope,
   type ShellOutboxSummary,
 } from './shell-outbox.js';
+export {
+  createShellServerDiscovery,
+  type ShellServerOptions,
+  type ShellServerPin,
+} from './shell-server.js';
 export type { ApplicationDataDiagnostics } from './view-diagnostics.js';
 export { createApplicationViewSeed } from './view-registry.js';
 

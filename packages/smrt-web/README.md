@@ -18,7 +18,9 @@ demonstrates the server-to-client handoff and navigation.
 
 For an installed app, [select the available capabilities](agents/shell-capabilities.md)
 with `resolveShellCapabilities()`. Use [`createShellConnections()`](agents/application-data.md#shell-connections)
-to manage one authorized installation, user and tenant at a time. Keep
+to manage one authorized installation, user and tenant at a time.
+For a user-selected HTTPS API, [verify the saved server](agents/application-data.md#saved-https-servers)
+with `createShellServerDiscovery()` before authenticating. Keep
 [trusted shell drafts](agents/offline-outbox.md#trusted-shell-drafts) separate
 from disposable caches with `createShellOutbox()`. Only the trusted packaged
 client may open native attachments or authorize sends.
