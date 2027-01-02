@@ -27,6 +27,8 @@
     <string name="pair_help">En su computadora, abra Configuración y luego Acceso desde el teléfono. Actívelo y elija Vincular un teléfono.</string>
     <string name="pair_scan">Escanear el código</string>
     <string name="pair_paste">O pegue el código aquí</string>
+    <string name="confirm_server">¿Conectarse a este servidor?</string>
+    <string name="server_identity">%1$s\n\nInstalación %2$s\n\nConéctate solo si confías en esta instalación para gestionar tus credenciales y tus datos.</string>
     <string name="pair_connect">Conectar</string>
     <string name="pair_working">Conectando…</string>
     <string name="pair_unreadable">Eso no es un código de vinculación. Copie el código completo o escanéelo.</string>

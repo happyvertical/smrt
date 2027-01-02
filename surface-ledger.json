@@ -1092,6 +1092,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-android#./server",
+    "issue": 6659,
+    "nearest": [
+      "@happyvertical/smrt-android#./auth",
+      "@happyvertical/smrt-android#./paired"
+    ],
+    "reason": "Only the installed Android host can confirm and retain an HTTPS installation and restrict calls to its approved routes while preserving the packaged WebView's fixed origin policy.",
+    "summary": "Discover, confirm and call an independent HTTPS installation from a packaged Android client."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-android#./updates",
     "issue": 6783,
     "nearest": [

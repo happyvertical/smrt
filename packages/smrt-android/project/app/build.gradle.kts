@@ -16,6 +16,7 @@ val cloud = product.getProperty("cloud", "false").toBooleanStrict()
 val checkout = !rootProject.file("product.properties").exists()
 val pairedRoutes = product.getProperty("pairedRoutes", "")
 val paired = checkout || (client && pairedRoutes.isNotEmpty())
+val serverApi = checkout || (client && product.getProperty("serverApi", "false").toBooleanStrict())
 val scanner = checkout || product.getProperty("computer", "false").toBooleanStrict()
 val adapters = if (checkout) listOf("barcode", "speech", "nano")
     else product.getProperty("adapters", "").split(",").filter { it.isNotEmpty() }
@@ -26,6 +27,11 @@ android {
     compileSdk = 36
     val scannerSources = if (scanner) "src/scanner/kotlin" else "src/noScanner/kotlin"
     sourceSets.getByName("main").kotlin.directories.add(file(scannerSources).absolutePath)
+
+    if (paired || serverApi) sourceSets.getByName("main").kotlin.directories.add(file("src/mobileApi/kotlin").absolutePath)
+    val serverSources = if (serverApi) "src/server/kotlin" else "src/noServer/kotlin"
+    sourceSets.getByName("main").kotlin.directories.add(file(serverSources).absolutePath)
+    if (serverApi) sourceSets.getByName("test").kotlin.directories.add(file("src/server/test").absolutePath)
 
     val pairedSources = if (paired) "src/paired/kotlin" else "src/noPaired/kotlin"
     sourceSets.getByName("main").kotlin.directories.add(file(pairedSources).absolutePath)
@@ -57,6 +63,7 @@ android {
         buildConfigField("boolean", "SMRT_CLIENT", client.toString())
         require(pairedRoutes.all { it in "abcdefghijklmnopqrstuvwxyz0123456789/-," })
         buildConfigField("String", "SMRT_PAIRED_ROUTES", "\"$pairedRoutes\"")
+        buildConfigField("boolean", "SMRT_SERVER_API", serverApi.toString())
         buildConfigField("boolean", "SMRT_SERVER", server.toString())
         buildConfigField("boolean", "SMRT_CLOUD", cloud.toString())
         buildConfigField("String", "SMRT_CLIENT_SITE", "\"${product.getProperty("CLOUD_HOME", "")}\"")
@@ -114,7 +121,7 @@ dependencies {
         implementation("androidx.camera:camera-view:1.6.2")
         implementation("com.google.mlkit:barcode-scanning:17.3.0")
     }
-    if (paired) implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    if (paired || serverApi) implementation("com.squareup.okhttp3:okhttp:4.12.0")
     if ("speech" in adapters) implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     if ("nano" in adapters) implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     testImplementation("junit:junit:4.13.2")

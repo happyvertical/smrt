@@ -16,6 +16,7 @@
     "src/auth.ts",
     "src/media.ts",
     "src/paired.ts",
+    "src/server.ts",
     "src/updates.ts",
     "src/uploads.ts"
   ]

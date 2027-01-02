@@ -161,6 +161,45 @@ describe('trusted packaged client', () => {
     assert.match(await props(), /^pairedRoutes=$/m);
   });
 
+  it('stages a fixed Cloud site and opt-in user-selected servers without sharing WebView access', async () => {
+    const routes = ['/api/mobile/login', '/api/mobile/record'];
+    const serverApi = { product: 'field-notes', apiVersion: 2, requiredCapabilities: ['notes'], routes };
+    const { client, cloud: site, auth: login, ...local } = product;
+    assert.throws(() => parseConfig({ ...local, serverApi }, dir), /packaged client/);
+    assert.throws(() => parseConfig({ ...local, cloud: site, serverApi }, dir), /cloud/);
+    for (const invalid of [
+      null, [], true, {}, { ...serverApi, origin: 'https://example.org' },
+      ...['', 'bad product', true, 'a'.repeat(257)].map((value) => ({ ...serverApi, product: value })),
+      ...[null, 1.5, 0, -1, '2', 2 ** 53].map((apiVersion) => ({ ...serverApi, apiVersion })),
+      ...[null, 'notes', ['x', 'x'], [''], ['a\nb']].map((requiredCapabilities) => ({ ...serverApi, requiredCapabilities })),
+      ...[[], ['/api/mobile/connection'], ['/api/mobile/pair'], ['/api/mobile/login?site=other'],
+        ['/api/mobile/../auth'], ['/api/mobile/*'], ['/api/mobile/records', '/api/mobile/records'],
+      ].map((routes) => ({ ...serverApi, routes })),
+    ]) assert.throws(() => parseConfig({ ...product, serverApi: invalid }, dir), /serverApi/);
+
+    const work = join(dir, 'work');
+    const stage = (input) => stageHost({ config: parseConfig(input, dir), work });
+    const { project, capabilities } = await stage({ ...product, serverApi, pairedApi: { routes } });
+    const config = join(project, 'app/src/main/assets/server-api.json');
+    const settings = () => readFile(join(project, 'product.properties'), 'utf8');
+    assert.deepEqual(JSON.parse(await readFile(config, 'utf8')), serverApi);
+    assert.deepEqual(capabilities, {
+      packagedUI: true, hostedUI: true, local: false, cloud: true, paired: false, offline: true,
+    });
+    assert.match(await settings(), /^serverApi=true$/m);
+    assert.ok((await settings()).split('\n').includes('CLOUD_HOME=' + site.home));
+    assert.ok((await settings()).split('\n').includes('pairedRoutes=' + routes.join(',')));
+
+    const apiOnly = await stage({ ...local, client, serverApi: { product: 'notes', apiVersion: 1, routes } });
+    assert.equal(apiOnly.capabilities.cloud, true);
+    assert.equal(apiOnly.capabilities.hostedUI, false);
+    assert.doesNotMatch(await settings(), /CLOUD_HOME/);
+    assert.deepEqual(JSON.parse(await readFile(config, 'utf8')).requiredCapabilities, []);
+    await stage(product);
+    assert.match(await settings(), /^serverApi=false$/m);
+    assert.equal(existsSync(config), false);
+  });
+
   it('limits API-only clients to one explicit canonical HTTPS origin', async () => {
     const { cloud: _cloud, auth: _auth, ...client } = product;
     const clientOrigin = 'https://api.example.org:8443';

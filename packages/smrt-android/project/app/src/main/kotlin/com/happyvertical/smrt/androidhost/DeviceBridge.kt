@@ -92,7 +92,9 @@ internal class DeviceBridge(
                 override fun failure(code: String, message: String) =
                     post("error", JSONObject().put("code", code).put("message", message))
             }
-            if (value.length > AuthRequestPolicy.MAX_MESSAGE_CHARS && method != "auth.request" && method != "paired.request") {
+            if (value.length > AuthRequestPolicy.MAX_MESSAGE_CHARS &&
+                method != "auth.request" && method != "paired.request" && method != "server.request"
+            ) {
                 reply.failure("payload_too_large", "Request payload exceeds the maximum message size.")
                 return@addWebMessageListener
             }

@@ -42,11 +42,21 @@ try {
   put('package/device-client-smoke.mjs', `
     import assert from 'node:assert/strict';
     import { connectNativeDevice } from '@happyvertical/smrt-android/media';
+    import { createServerApi } from '@happyvertical/smrt-android/server';
     import { createPairedApi } from '@happyvertical/smrt-android/paired';
     import { createNativeAuth } from '@happyvertical/smrt-android/auth';
     import { createNativeUpdates } from '@happyvertical/smrt-android/updates';
     import { createNativeUploads, uploadProgress } from '@happyvertical/smrt-android/uploads';
     await assert.rejects(connectNativeDevice().request('files.pick'), { code: 'unsupported' });
+    assert.equal(await createServerApi().available(), false);
+    const serverId = crypto.randomUUID();
+    const pin = { origin: 'https://example.test', installation: 'example' };
+    const servers = createServerApi(async (method, params) => {
+      assert.equal(method, 'server.confirm');
+      assert.equal(params.origin, pin.origin);
+      return { serverId };
+    });
+    assert.deepEqual(await servers.confirm(pin), { ...pin, serverId });
     assert.equal(await createPairedApi().available(), false);
     const paired = createPairedApi(async (method, params) => {
       assert.equal(method, 'paired.request');
