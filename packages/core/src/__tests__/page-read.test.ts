@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { withCallerOwnedDatabaseTransaction } from '../embedded-write-queue';
 import {
   createPageRead,
+  pageTableExists,
   withoutPageReadScope,
   withPageReadScope,
 } from '../page-read';
@@ -60,4 +61,28 @@ it('retries failed reads and closes inherited asynchronous work on exit', async 
   release();
   await late;
   expect(read).toHaveBeenCalledTimes(3);
+});
+
+it('shares present and absent tables without retaining errors or transaction reads', async () => {
+  const tableExists = vi.fn(async (name: string) => name === 'one');
+  const db = { tableExists } as unknown as DatabaseInterface;
+  const check = (table = 'one') => pageTableExists(db, table);
+  await withPageReadScope(async () => {
+    tableExists.mockRejectedValueOnce(new Error('catalog unavailable'));
+    await expect(check()).rejects.toThrow('catalog unavailable');
+    expect(
+      await Promise.all([check(), check(), check('two'), check('two')]),
+    ).toEqual([true, true, false, false]);
+    expect(tableExists).toHaveBeenCalledTimes(3);
+    await withCallerOwnedDatabaseTransaction(db, async () => {
+      await check();
+      await check();
+    });
+    expect(tableExists).toHaveBeenCalledTimes(5);
+    expect(await check()).toBe(true);
+  });
+  await withPageReadScope(() => check());
+  await check();
+  await check();
+  expect(tableExists).toHaveBeenCalledTimes(8);
 });

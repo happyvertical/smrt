@@ -72,7 +72,6 @@ type FilingHeads = ReadonlyMap<
   ReadonlyArray<Readonly<{ enrollmentId: string; lessonId: string }>>
 >;
 const readFilingHeads = createPageRead<FilingHeads>();
-const readActivityStorageExists = createPageRead<boolean>();
 
 /** Actor-bound display reads and private parent notes for an exact enrollment. */
 export class LearnerPlanService extends EnrollmentNoteService {
@@ -111,11 +110,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
   ): Promise<ReadonlyMap<string, string>> {
     const placed = new Map<string, string>();
     const pageRead = this.canSharePageReads;
-    const storageExists = () => this.db.tableExists('workbook_activities');
-    const exists = await (pageRead
-      ? readActivityStorageExists(this.db, [], storageExists)
-      : storageExists());
-    if (!exists) return placed;
+    if (!(await this.hasReadTable('workbook_activities'))) return placed;
     const readHeads = () => this.filingHeads(request);
     const heads = await (pageRead
       ? readFilingHeads(
@@ -154,7 +149,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
       string,
       { enrollmentId: string; lessonId: string }[]
     >();
-    if (!(await this.db.tableExists('lesson_work_filings'))) return heads;
+    if (!(await this.hasReadTable('lesson_work_filings'))) return heads;
     const filings = await this.db.list('lesson_work_filings', {
       tenant_id: request.tenantId,
       learner_id: request.learnerId,

@@ -238,3 +238,9 @@ and returns learner-visible assets only. It omits lesson content and never
 grants answer-key access. Identifiers use the collection projection contract
 (before-list scope plus explicit tenant checks). Use full course projections
 where hydrated lesson hooks or content are required.
+
+Optional storage checks for lesson materials, plans, filings and progress use
+`hasReadTable` on the service executor. Multiple cards in one read-only page
+share the probe for the same table. An absent table still uses the existing
+fallback. Transaction services and write preconditions probe live. A later
+page sees newly installed optional tables.

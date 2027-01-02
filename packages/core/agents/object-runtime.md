@@ -121,6 +121,28 @@ legacy external string targets retain manifest discovery. Junction column naming
 conventions still use display names. Cached reads retain their tenant rechecks.
 
 
+## Model hydration
+
+Initialization reuses the ordered field names for each exact model constructor
+within a stable registry generation. The first resolution still loads manifests
+and merges inherited fields. The cache holds only frozen name arrays. A registry
+change sends the next instance through field resolution again, and public field
+metadata reads keep returning their normal per-call descriptors.
+
+The constructor wrapper resolves registered ancestors only when the current
+class field maps have no match. The write-tracking and option-application passes
+resolve them independently so a custom constructor can change registration in
+between. Collection initialization still runs each model's hook in row order.
+
+To measure a warmed SQLite list of 250 STI rows, run:
+
+```sh
+SMRT_BENCH_HYDRATION=1 pnpm --filter @happyvertical/smrt-core test issue-3047-hydration-registry-work.test.ts -t 'reports warmed STI list timings'
+```
+
+The suite prints the median of nine lists and checks the number of hydrated rows.
+The ordinary test run checks repeated registry work deterministically.
+
 ## Plain-object serialization
 
 `toPlainObject()` materializes the `toJSON()` / `transformJSON()` result directly,

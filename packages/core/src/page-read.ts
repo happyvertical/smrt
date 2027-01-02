@@ -82,3 +82,13 @@ export function createPageRead<T>() {
     return pending;
   };
 }
+
+const readTablePresence = createPageRead<boolean>();
+
+/** Probe optional storage once per table, principal and executor during a read-only render. */
+export function pageTableExists(
+  db: DatabaseInterface,
+  table: string,
+): Promise<boolean> {
+  return readTablePresence(db, [table], () => db.tableExists(table));
+}

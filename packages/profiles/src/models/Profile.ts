@@ -20,6 +20,7 @@ import {
   type SmrtObjectOptions,
   type SmrtSaveOptions,
   smrt,
+  withoutPageReadScope,
 } from '@happyvertical/smrt-core';
 import { loadProfileServerAuth } from '@happyvertical/smrt-profiles/server-auth';
 import { resolvePrompt } from '@happyvertical/smrt-prompts';
@@ -477,8 +478,9 @@ export class Profile extends SmrtObject {
     const relationshipTypeCollection =
       await ProfileRelationshipTypeCollection.create(this.options);
 
-    const relationshipType =
-      await relationshipTypeCollection.getBySlug(relationshipSlug);
+    const relationshipType = await withoutPageReadScope(() =>
+      relationshipTypeCollection.getBySlug(relationshipSlug),
+    );
     if (!relationshipType) {
       throw new Error(`Relationship type '${relationshipSlug}' not found`);
     }
@@ -637,8 +639,9 @@ export class Profile extends SmrtObject {
     const relationshipTypeCollection =
       await ProfileRelationshipTypeCollection.create(this.options);
 
-    const relationshipType =
-      await relationshipTypeCollection.getBySlug(relationshipSlug);
+    const relationshipType = await withoutPageReadScope(() =>
+      relationshipTypeCollection.getBySlug(relationshipSlug),
+    );
     if (!relationshipType) {
       throw new Error(`Relationship type '${relationshipSlug}' not found`);
     }

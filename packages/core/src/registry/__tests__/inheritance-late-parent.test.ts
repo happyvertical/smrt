@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ObjectRegistry } from '../../registry';
 import type { SmartObjectDefinition } from '../../scanner/types';
 import { snapshotObjectRegistryState } from '../../test-utils';
+import { getHydrationFieldNames } from '../../utils';
 
 const EVENTS = '@late-parent/events';
 const APP = '@late-parent/app';
@@ -241,6 +242,23 @@ describe('inheritance state after a parent registers late', () => {
     expect([
       ...(ObjectRegistry.getClass(CHILD)?.inheritedFields?.keys() ?? []),
     ]).toEqual(expect.arrayContaining(['title', 'privateNote', 'room']));
+  });
+
+  it('model initialization refreshes cached field names when the parent registers', async () => {
+    ObjectRegistry.registerFromManifest(CHILD, childDef(), APP);
+    const model = ObjectRegistry.getClass(CHILD)?.constructor;
+    if (!model) throw new Error('Fixture child was not registered');
+    const before = await getHydrationFieldNames(model);
+    expect(before).toContain('room');
+    expect(before).not.toContain('title');
+    expect(await getHydrationFieldNames(model)).toBe(before);
+
+    ObjectRegistry.registerFromManifest(PARENT, parentDef(), EVENTS);
+
+    const after = await getHydrationFieldNames(model);
+    expect(after).toContain('title');
+    expect(after).toContain('room');
+    expect(before).not.toContain('title');
   });
 
   it('a parent registered by the @smrt decorator also completes the chain', async () => {

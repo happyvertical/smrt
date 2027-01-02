@@ -16,6 +16,7 @@
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SmrtCollection } from '../collection.js';
+import { field } from '../decorators/index.js';
 import { SmrtObject, smrt } from '../index.js';
 import { getRegistryGeneration } from '../registry/generation.js';
 import { getClasses } from '../registry/shared-state.js';
@@ -47,6 +48,20 @@ class Issue3047Widget extends SmrtObject {
 
 class Issue3047WidgetCollection extends SmrtCollection<Issue3047Widget> {
   static readonly _itemClass = Issue3047Widget;
+}
+
+@smrt({ tableStrategy: 'sti', idType: 'text' })
+class Issue3047Lesson extends SmrtObject {
+  @field({ type: 'text' }) label = '';
+}
+
+@smrt()
+class Issue3047VideoLesson extends Issue3047Lesson {
+  @field({ type: 'json' }) payload: { tags: string[] } = { tags: [] };
+}
+
+class Issue3047LessonCollection extends SmrtCollection<Issue3047Lesson> {
+  static readonly _itemClass = Issue3047Lesson;
 }
 
 const ROWS = 1_000;
@@ -105,6 +120,87 @@ describe('smrt#3047: per-class registry work is not repeated per instance', () =
     await widgets.list({});
     expect(discovery.calls).toBeGreaterThan(steady);
   });
+});
+
+describe('STI hydration field names', () => {
+  const size = 250;
+  const type = '@happyvertical/smrt-core:Issue3047VideoLesson';
+  let db: DatabaseInterface;
+  let lessons: Issue3047LessonCollection;
+
+  beforeEach(async () => {
+    db = await getTestDatabase({
+      type: 'sqlite',
+      url: ':memory:',
+      classes: ['Issue3047Lesson', 'Issue3047VideoLesson'],
+    });
+    lessons = await Issue3047LessonCollection.create({ db });
+    for (let index = 0; index < size; index++) {
+      const key = `lesson-${index.toString().padStart(3, '0')}`;
+      await db.query(
+        `INSERT INTO ${lessons.tableName} (id, slug, context, label, _meta_type, payload) VALUES (?, ?, '', ?, ?, ?)`,
+        key,
+        key,
+        key,
+        type,
+        JSON.stringify({ tags: ['lesson'] }),
+      );
+    }
+  });
+
+  afterEach(async () => {
+    await db?.close?.();
+  });
+
+  it('resolves subtype fields once per warm list and returns distinct hydrated instances', async () => {
+    await lessons.list({ limit: 1 });
+    const getAllFields = vi.spyOn(ObjectRegistry, 'getAllFields');
+    try {
+      const rows = await lessons.list({ orderBy: 'id ASC' });
+      expect(rows).toHaveLength(size);
+      expect(rows.every((row) => row instanceof Issue3047VideoLesson)).toBe(
+        true,
+      );
+      const videoRows = rows as Issue3047VideoLesson[];
+      expect(videoRows[0]?.label).toBe('lesson-000');
+      expect(videoRows[size - 1]?.label).toBe('lesson-249');
+      expect(
+        getAllFields.mock.calls.filter(([name]) =>
+          name.endsWith('Issue3047VideoLesson'),
+        ).length,
+      ).toBeLessThanOrEqual(2);
+
+      videoRows[0]?.payload.tags.push('edited');
+      expect(videoRows[1]?.payload.tags).toEqual(['lesson']);
+      const freshRows = await lessons.list({ orderBy: 'id ASC', limit: 1 });
+      expect(freshRows[0]).not.toBe(videoRows[0]);
+      expect((freshRows[0] as Issue3047VideoLesson).payload.tags).toEqual([
+        'lesson',
+      ]);
+    } finally {
+      getAllFields.mockRestore();
+    }
+  });
+
+  it.runIf(process.env.SMRT_BENCH_HYDRATION === '1')(
+    'reports warmed STI list timings',
+    async () => {
+      const list = () => lessons.list({ orderBy: 'id ASC' });
+      for (let index = 0; index < 3; index++) await list();
+
+      const times: number[] = [];
+      for (let index = 0; index < 9; index++) {
+        const start = performance.now();
+        const rows = await list();
+        times.push(performance.now() - start);
+        expect(rows).toHaveLength(size);
+      }
+      times.sort((a, b) => a - b);
+      console.info(
+        `Hydrating ${size} STI rows took ${times[4]?.toFixed(2)} ms (median of 9 warmed lists)`,
+      );
+    },
+  );
 });
 
 describe('smrt#3047: simple-name lookups are indexed', () => {

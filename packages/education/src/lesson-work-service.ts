@@ -227,7 +227,7 @@ export class LessonWorkService extends SubmissionService {
     row: LessonActivity,
   ): Promise<LessonWorkFiling | null> {
     if (row.captureKind !== 'unfiled') return null;
-    if (!(await this.db.tableExists('lesson_work_filings'))) return null;
+    if (!(await this.hasReadTable('lesson_work_filings'))) return null;
     const rows = await (
       await LessonWorkFilingCollection.create({ db: this.db })
     ).list({
@@ -280,7 +280,7 @@ export class LessonWorkService extends SubmissionService {
     };
   }
   private async lessonPages(tenantId: string, lessonId: string) {
-    if (!(await this.db.tableExists('lesson_pages'))) return [];
+    if (!(await this.hasReadTable('lesson_pages'))) return [];
     const rows = await (
       await LessonPageCollection.create({ db: this.db })
     ).list({ where: { lessonId }, limit: 1000 });
@@ -650,7 +650,7 @@ export class LessonWorkService extends SubmissionService {
   }
   /** Pages with this key across the course, earliest first. */
   private async coursePages(courseId: string, pageKey: string) {
-    if (!(await this.db.tableExists('lesson_pages'))) return [];
+    if (!(await this.hasReadTable('lesson_pages'))) return [];
     return (
       await (
         await LessonPageCollection.create({ db: this.db })

@@ -569,7 +569,7 @@ export class SubmissionService extends LearnerService {
     selector: { intakeItemId?: string | null; submissionId?: string },
   ): Promise<{ guardianOrigin: boolean; released: boolean }> {
     const ordinary = { guardianOrigin: false, released: false };
-    if (!(await this.db.tableExists('workbook_photo_intakes'))) return ordinary;
+    if (!(await this.hasReadTable('workbook_photo_intakes'))) return ordinary;
     let submission = selector.submissionId
       ? await this.db.get('submissions', {
           id: selector.submissionId,
@@ -601,8 +601,8 @@ export class SubmissionService extends LearnerService {
     });
     if (
       !submission ||
-      !(await this.db.tableExists('workbook_attempts')) ||
-      !(await this.db.tableExists('workbook_feedback_releases'))
+      !(await this.hasReadTable('workbook_attempts')) ||
+      !(await this.hasReadTable('workbook_feedback_releases'))
     )
       return withheld;
     const attempt = await this.db.get('workbook_attempts', {
@@ -714,7 +714,7 @@ export class SubmissionService extends LearnerService {
       learner.user_id === actorUserId &&
       Boolean(activity && (await this.isReleaseGatedWork(activity)));
     const selfReported =
-      (await this.db.tableExists('lesson_self_attestations')) &&
+      (await this.hasReadTable('lesson_self_attestations')) &&
       Boolean(
         await this.db.get('lesson_self_attestations', {
           tenant_id: row.tenantId,
@@ -1709,7 +1709,7 @@ export class SubmissionService extends LearnerService {
           Number(a.sort_order) - Number(b.sort_order) ||
           String(a.id).localeCompare(String(b.id)),
       );
-    const videos = (await this.db.tableExists('lesson_external_videos'))
+    const videos = (await this.hasReadTable('lesson_external_videos'))
       ? (
           await this.db.list('lesson_external_videos', {
             lesson_id: request.lessonId,
@@ -1839,7 +1839,7 @@ export class SubmissionService extends LearnerService {
       request,
       'education.learner.read',
     );
-    if (!(await this.db.tableExists('course_assets'))) return [];
+    if (!(await this.hasReadTable('course_assets'))) return [];
     const course = await this.db.get('courses', { id: enrollment.courseId });
     if (!course) throw new LearnerAuthorizationError();
     const learnerOnly = learner.userId === request.actorUserId;

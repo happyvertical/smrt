@@ -1,6 +1,7 @@
 import { isReservedInstanceField } from '../reserved-field-names';
 import { getRowValues, isServiceOptionKey } from '../service-options';
 import { isDecoratorRuntimeFramePath } from '../utils/stack-frames';
+import { getRegistryGeneration } from './generation';
 import { getClassByConstructor } from './name-resolver';
 import {
   getClasses,
@@ -256,14 +257,10 @@ function findSubclassSetterDescriptor(
   return undefined;
 }
 
-function isDeclaredModelFieldSync(
+function* getAncestorRegistrations(
   registered: RegisteredClass | undefined,
   newTarget: Function,
-  key: string,
-): boolean {
-  if (registered?.fields?.has(key) || registered?.inheritedFields?.has(key)) {
-    return true;
-  }
+): IterableIterator<RegisteredClass> {
   // Walk prototype constructors first (covers runtime subclasses and anonymous
   // replacements before string-keyed `inheritedFields` is materialized).
   let proto = Object.getPrototypeOf(newTarget);
@@ -277,9 +274,7 @@ function isDeclaredModelFieldSync(
     const parentReg = getClassByConstructor(
       proto as unknown as SmrtObjectConstructor,
     );
-    if (parentReg?.fields?.has(key) || parentReg?.inheritedFields?.has(key)) {
-      return true;
-    }
+    if (parentReg) yield parentReg;
     proto = Object.getPrototypeOf(proto);
   }
   // Also walk manifest string ancestry when constructors are manifest stubs.
@@ -291,13 +286,35 @@ function isDeclaredModelFieldSync(
       visited.add(parentName);
       const parent = classes.get(parentName);
       if (!parent) break;
-      if (parent.fields?.has(key) || parent.inheritedFields?.has(key)) {
-        return true;
-      }
+      yield parent;
       parentName = parent.extends;
     }
   }
-  return false;
+}
+
+/** Resolve ancestors once per synchronous pass, only when an own field misses. */
+function getDeclaredFieldCheck(newTarget: Function): (key: string) => boolean {
+  let generation = -1;
+  let registered: RegisteredClass | undefined;
+  let ancestors: RegisteredClass[] | undefined;
+  return (key) => {
+    const current = getRegistryGeneration();
+    if (generation !== current) {
+      generation = current;
+      registered = getClassByConstructor(newTarget as SmrtObjectConstructor);
+      ancestors = undefined;
+    }
+    if (registered?.fields?.has(key) || registered?.inheritedFields?.has(key)) {
+      return true;
+    }
+    ancestors ??= [...getAncestorRegistrations(registered, newTarget)];
+    for (const parent of ancestors) {
+      if (parent.fields?.has(key) || parent.inheritedFields?.has(key)) {
+        return true;
+      }
+    }
+    return false;
+  };
 }
 
 /**
@@ -415,28 +432,8 @@ function collectAllDeclaredModelFieldsSync(
     for (const k of reg.inheritedFields?.keys() ?? []) keys.add(k);
   };
   addFrom(registered);
-  let proto = Object.getPrototypeOf(newTarget);
-  while (typeof proto === 'function' && proto !== Function.prototype) {
-    if (
-      Object.hasOwn(proto, FRAMEWORK_BASE_SYMBOL) ||
-      proto.name === 'SmrtObject'
-    ) {
-      break;
-    }
-    addFrom(getClassByConstructor(proto as unknown as SmrtObjectConstructor));
-    proto = Object.getPrototypeOf(proto);
-  }
-  if (registered) {
-    const classes = getClasses();
-    let parentName = registered.extends;
-    const visited = new Set<string>();
-    while (parentName && !visited.has(parentName)) {
-      visited.add(parentName);
-      const parent = classes.get(parentName);
-      if (!parent) break;
-      addFrom(parent);
-      parentName = parent.extends;
-    }
+  for (const ancestor of getAncestorRegistrations(registered, newTarget)) {
+    addFrom(ancestor);
   }
   return keys;
 }
@@ -717,9 +714,7 @@ function hydrateConstructorOptions(
   const probeResult = probeSmrtClassConstructor(rawTarget, newTarget);
   const defaults = probeResult?.defaults ?? null;
   const baselineWriteCounts = probeResult?.baselineWriteCounts;
-  const registered = getClassByConstructor(
-    newTarget as unknown as SmrtObjectConstructor,
-  );
+  const isDeclaredField = getDeclaredFieldCheck(newTarget);
   const rowValues = getRowValues(rawOptions);
   const basePrototype = baseCtor.prototype as object | undefined;
 
@@ -736,7 +731,7 @@ function hydrateConstructorOptions(
       continue;
     }
 
-    const inRegistry = isDeclaredModelFieldSync(registered, newTarget, key);
+    const inRegistry = isDeclaredField(key);
     const setterDescriptor = !inRegistry
       ? findSubclassSetterDescriptor(instance, key, basePrototype)
       : undefined;
@@ -914,9 +909,7 @@ export function wrapSmrtObjectConstructor<T extends Function>(ctor: T): T {
         // Ensure baseline probe is warm before pushing the per-call tracker
         // so probe construction does not collide with activeTrackerStack.
         probeSmrtClassConstructor(target, newTarget);
-        const registered = getClassByConstructor(
-          newTarget as unknown as SmrtObjectConstructor,
-        );
+        const isDeclaredField = getDeclaredFieldCheck(newTarget);
         const keysToTrack = new Set<string>();
         for (const key of Object.keys(rawOpts)) {
           if (
@@ -924,7 +917,7 @@ export function wrapSmrtObjectConstructor<T extends Function>(ctor: T): T {
             !BLOCKED_OPTION_KEYS.has(key) &&
             !isReservedInstanceField(key) &&
             !key.startsWith('_') &&
-            isDeclaredModelFieldSync(registered, newTarget, key)
+            isDeclaredField(key)
           ) {
             keysToTrack.add(key);
           }
