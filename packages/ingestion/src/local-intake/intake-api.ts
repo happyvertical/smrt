@@ -147,7 +147,11 @@ export function createIntakeApi(options: IntakeApiOptions) {
   async function upload(event: IntakeRequestEvent) {
     const session = await options.session(event, true);
     const file = await readPdfUpload(event.request);
-    const kept = await options.owner.upload(session, file);
+    const requestId = event.request.headers.get('idempotency-key');
+    const kept = await options.owner.upload(session, {
+      ...file,
+      ...(requestId === null ? {} : { requestId }),
+    });
     return intakeJson({ id: kept.id, duplicate: kept.duplicate }, 202);
   }
 
@@ -217,7 +221,10 @@ export function createIntakeApi(options: IntakeApiOptions) {
   /** The one entry point behind the `/api/intake/**` route. */
   async function handle(event: IntakeRequestEvent): Promise<Response> {
     const method = event.request.method;
-    const path = event.url.pathname.replace(/\/+$/, '');
+    const pathname = event.url.pathname;
+    let end = pathname.length;
+    while (end > 0 && pathname[end - 1] === '/') end--;
+    const path = pathname.slice(0, end);
     const base = options.base ?? '/api/intake';
     const match = path.startsWith(`${base}/`)
       ? /^items(?:\/([^/]+)(?:\/(resolve)|\/evidence\/([^/]+))?)?$/.exec(

@@ -18,6 +18,7 @@ const session = {} as OwnerSession;
 
 function api(base?: string) {
   const owner = {
+    upload: vi.fn(async () => ({ id: ITEM, duplicate: false })),
     list: vi.fn(async () => ({ items: [] })),
     load: vi.fn(async () => ({ view: {}, etag: '"1"' })),
     resolve: vi.fn(async () => {}),
@@ -47,6 +48,37 @@ describe('where the routes are mounted', () => {
     expect((await handle('/api/intake/items')).status).toBe(200);
     expect(owner.list).toHaveBeenCalledTimes(1);
     expect((await handle('/api/shell/documents/items')).status).toBe(404);
+  });
+
+  it('normalizes long slash runs without changing the mounted route', async () => {
+    const { handle, owner } = api();
+    const slashes = '/'.repeat(20000);
+    expect((await handle(`/api/intake/items${slashes}`)).status).toBe(200);
+    expect((await handle(`/api/intake/items${slashes}x`)).status).toBe(404);
+    expect(owner.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries the browser submission ID through to the receipt', async () => {
+    const { handle, owner } = api();
+    const client = createIntakeClient({
+      refusals: {
+        tooLarge: 'large',
+        unsupported: 'unsupported',
+        invalid: 'invalid',
+      },
+      fetch: (path, init) => handle(String(path), init),
+    });
+    const file = new File(['%PDF-1.4\n'], 'invoice.pdf', {
+      type: 'application/pdf',
+    });
+    await expect(client.upload([file], 'submit-1')).resolves.toEqual({
+      itemId: ITEM,
+    });
+    expect(owner.upload).toHaveBeenCalledWith(session, {
+      requestId: 'submit-1',
+      filename: file.name,
+      bytes: new TextEncoder().encode('%PDF-1.4\n'),
+    });
   });
 
   it('serves only under the base the host names', async () => {

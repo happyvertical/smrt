@@ -219,6 +219,12 @@ await intake.stop();
 intake.release();
 ```
 
+For a retry of the same PDF submission, send the original request ID in the
+`Idempotency-Key` header, or pass it as `requestId` to `owner.upload`. The browser
+client forwards its upload ID. The receipt service returns the existing item for
+a matching retry and rejects a reused ID with different content. A new submission
+uses a new ID. For compatibility, calls without an ID each create a new receipt.
+
 `session` is the host's own check that a request is the owner's browser
 session; the package never trusts a request by itself. `names` are the stored
 names (extraction configuration, job and review handler, policy versions): a

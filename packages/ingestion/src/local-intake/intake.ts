@@ -37,6 +37,7 @@ import { getTenantId, withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { IntakeLimits } from '../dto.js';
 import { ResolveSnapshotStaleError } from '../execution-internal.js';
+import { presentedFilename } from '../presented-filename.js';
 import type { InboxEntry, InboxState, ItemReviewView } from '../review-dto.js';
 import {
   type AnalysisLease,
@@ -376,21 +377,16 @@ export function itemEtag(item: {
 // ---------------------------------------------------------------------------
 // Upload checks.
 
+function validRequestId(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(value);
+}
+
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 
 /** A name for display only; never used to build a path. */
 export function displayFilename(name: unknown): string | undefined {
   if (typeof name !== 'string') return undefined;
-  const base = name.split(/[\\/]/).pop() ?? '';
-  const clean = Array.from(base)
-    .filter((char) => {
-      const code = char.codePointAt(0) ?? 0;
-      return code > 0x1f && code !== 0x7f;
-    })
-    .join('')
-    .trim()
-    .slice(0, 200);
-  return clean || undefined;
+  return presentedFilename(name.split(/[\\/]/).pop());
 }
 
 /** Throws unless this is one PDF: extension, size and `%PDF-` signature. */
@@ -619,18 +615,21 @@ export function createLocalIntake(options: LocalIntakeOptions) {
     /** Keep one uploaded PDF and queue its text extraction. */
     async upload(
       verified: OwnerSession,
-      input: { filename: unknown; bytes: Uint8Array },
+      input: { filename: unknown; bytes: Uint8Array; requestId?: string },
     ): Promise<{ id: string; duplicate: boolean }> {
       const principal = require(verified);
       try {
         assertPdfUpload(input.filename, input.bytes);
+        const requestId = input.requestId;
+        if (requestId !== undefined && !validRequestId(requestId))
+          throw new IntakeError('invalid', 'Bad request id.');
         const at = now();
         const expiresAt = new Date(at.getTime() + INTAKE_RETENTION_MS);
         const receipt = await (await ownerService(principal)).receive({
           sourceId: 'owner-upload',
           sourceVersion: '1',
-          // Opaque and unguessable: never derived from content, name or owner.
-          deliveryKey: crypto.randomUUID(),
+          // Older callers without an explicit retry identity submit a new item.
+          deliveryKey: requestId ?? crypto.randomUUID(),
           deliveredAt: at,
           parts: [
             {
@@ -855,10 +854,7 @@ export function createLocalIntake(options: LocalIntakeOptions) {
             'precondition_required',
             'Reload the document first.',
           );
-        if (
-          typeof input.requestId !== 'string' ||
-          !/^[A-Za-z0-9_.:-]{1,128}$/.test(input.requestId)
-        )
+        if (!validRequestId(input.requestId))
           throw new IntakeError('invalid', 'Bad request id.');
         if (
           input.reason !== undefined &&

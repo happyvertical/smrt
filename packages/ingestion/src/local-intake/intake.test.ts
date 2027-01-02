@@ -14,6 +14,7 @@ import { createDocumentTools } from './document-tools.js';
 import {
   createLocalIntake,
   DEFAULT_INTAKE_NAMES,
+  displayFilename,
   type LocalIntake,
   MAX_INTAKE_UPLOAD_BYTES,
 } from './intake.js';
@@ -86,6 +87,55 @@ describe('local intake', () => {
     intake?.release();
     await db?.close?.();
     await rm(root, { recursive: true, force: true });
+  });
+
+  it('uses the shared Unicode-safe label and never retains path components', async () => {
+    const filename = 'private\\folder/invoice\u200c\u2764\ufe0f.pdf';
+    expect(displayFilename(filename)).toBe('invoice\u2764.pdf');
+    expect(displayFilename('letter\ud800.pdf')).toBe('letter.pdf');
+    const session = await intake.session(owner);
+    await expect(
+      intake.owner.upload(session, { ...pdf, filename }),
+    ).resolves.toMatchObject({
+      duplicate: false,
+    });
+  });
+
+  it('replays the receipt once per submission and rejects a changed payload', async () => {
+    const session = await intake.session(owner);
+    const submission = { ...pdf, requestId: 'upload-1' };
+    const first = await intake.owner.upload(session, submission);
+    const retry = await intake.owner.upload(session, submission);
+    expect(first.duplicate).toBe(false);
+    expect(retry).toEqual({ id: first.id, duplicate: true });
+    const work = await db.query(
+      'SELECT id FROM intake_dispatches WHERE tenant_id=? AND item_id=?',
+      owner.tenantId,
+      first.id,
+    );
+    expect(work.rows).toHaveLength(1);
+    await expect(
+      intake.owner.upload(session, {
+        ...submission,
+        bytes: Buffer.from('%PDF-1.4\nchanged'),
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    await expect(
+      intake.owner.upload(session, {
+        ...submission,
+        requestId: 'invalid/id',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    const next = await intake.owner.upload(session, {
+      ...pdf,
+      requestId: 'upload-2',
+    });
+    expect(next.id).not.toBe(first.id);
+    expect((await intake.owner.list(session, {})).items).toHaveLength(2);
+    const foreign = await intake.session(other);
+    const separate = await intake.owner.upload(foreign, submission);
+    expect(separate.id).not.toBe(first.id);
+    expect(separate.duplicate).toBe(false);
   });
 
   it('binds the verified owner and rechecks scope on receipt, extraction and review', async () => {

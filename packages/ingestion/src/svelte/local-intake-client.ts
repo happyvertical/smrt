@@ -187,7 +187,7 @@ export function createIntakeClient(
       return loaded.view;
     },
 
-    async upload(files) {
+    async upload(files, requestId) {
       if (files.length !== 1) throw new UploadRefused(options.refusals.invalid);
       const [file] = files;
       if (file.size > INTAKE_MAX_UPLOAD_BYTES)
@@ -197,7 +197,11 @@ export function createIntakeClient(
       const body = new FormData();
       body.set('file', file);
       try {
-        const response = await request(BASE, { method: 'POST', body });
+        const response = await request(BASE, {
+          method: 'POST',
+          headers: { 'idempotency-key': requestId },
+          body,
+        });
         const kept = (await response.json()) as { id: string };
         return { itemId: kept.id };
       } catch (error) {
