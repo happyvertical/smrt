@@ -138,6 +138,7 @@ internal class AndroidSessionStore(
     private fun epoch(session: JSONObject): String = session.optString("epoch").ifEmpty {
         val record = read()
         AuthPolicy.nonce().also {
+            session.put("epoch", it)
             record.getJSONObject("session").put("epoch", it)
             save(record)
         }
@@ -175,7 +176,8 @@ internal class AndroidSessionStore(
         }
         val token = session.optString("token")
         if (!AuthPolicy.validBearerToken(token)) return ApiTokenResult.Unauthorized
-        val owner = sessionOwner(session)
+        val activeEpoch = epoch(session)
+        val owner = session.optString("identity").takeIf(String::isNotBlank) ?: activeEpoch
         if (expectedOwner != null) {
             val matches = expectedOwner.isNotBlank() && MessageDigest.isEqual(
                 owner.toByteArray(Charsets.UTF_8),
@@ -183,17 +185,19 @@ internal class AndroidSessionStore(
             )
             if (!matches) return ApiTokenResult.OwnerMismatch
         }
-        ApiTokenResult.Token(token, owner, epoch(session))
+        ApiTokenResult.Token(token, owner, activeEpoch)
     }
 
     fun matchesSession(owner: String, expectedEpoch: String): Boolean = synchronized(lock) {
         if (settings == null) return false
         val session = read().optJSONObject("session") ?: return false
+        val activeEpoch = epoch(session)
+        val activeOwner = session.optString("identity").takeIf(String::isNotBlank) ?: activeEpoch
         MessageDigest.isEqual(
-            sessionOwner(session).toByteArray(Charsets.UTF_8),
+            activeOwner.toByteArray(Charsets.UTF_8),
             owner.toByteArray(Charsets.UTF_8),
         ) && MessageDigest.isEqual(
-            epoch(session).toByteArray(Charsets.UTF_8),
+            activeEpoch.toByteArray(Charsets.UTF_8),
             expectedEpoch.toByteArray(Charsets.UTF_8),
         )
     }

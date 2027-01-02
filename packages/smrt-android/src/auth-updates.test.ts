@@ -283,6 +283,52 @@ describe('createNativeAuth', () => {
       Buffer.from(authCalls[0]?.bodyBase64 as string, 'base64').byteLength,
     ).toBe(2 * 1024 * 1024);
   });
+
+  it('rechecks AbortSignal after async body read and preserves Request body when init.body is null', async () => {
+    const abortAfterBody = new AbortController();
+    let resolveBlob!: (value: ArrayBuffer) => void;
+    const blob = new Blob([new Uint8Array([4, 5])], {
+      type: 'application/octet-stream',
+    });
+    vi.spyOn(blob, 'arrayBuffer').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveBlob = resolve;
+        }),
+    );
+    const dispatchSpy = vi.fn(async (_method: string, _params?: object) => ({
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      body: '',
+      bodyBase64: '',
+    }));
+    const pending = createNativeAuth(dispatchSpy).createFetch()('/api/mutate', {
+      method: 'POST',
+      body: blob,
+      signal: abortAfterBody.signal,
+    });
+    resolveBlob(new Uint8Array([4, 5]).buffer);
+    abortAfterBody.abort(new Error('aborted-after-read'));
+    await expect(pending).rejects.toThrow('aborted-after-read');
+    expect(dispatchSpy).not.toHaveBeenCalled();
+
+    const requestWithBody = new Request('https://api.example.com/keep', {
+      method: 'POST',
+      body: 'important payload',
+    });
+    await createNativeAuth(dispatchSpy).createFetch()(requestWithBody, {
+      body: null,
+    });
+    expect(dispatchSpy).toHaveBeenCalledTimes(1);
+    const lastParams = dispatchSpy.mock.calls[0]?.[1] as Record<
+      string,
+      unknown
+    >;
+    expect(
+      Buffer.from(lastParams.bodyBase64 as string, 'base64').toString('utf8'),
+    ).toBe('important payload');
+  });
 });
 
 describe('createNativeUpdates', () => {

@@ -478,7 +478,11 @@ export function createNativeAuth(request: NativeRequest = unavailableRequest) {
               'Unsupported request body type for native auth fetch',
             );
           }
-        } else if (initBody === undefined && isRequest && input.body !== null) {
+        } else if (
+          (initBody === undefined || initBody === null) &&
+          isRequest &&
+          input.body !== null
+        ) {
           if (method === 'GET' || method === 'HEAD') {
             throw new TypeError(
               'Request with GET/HEAD method cannot have body.',
@@ -495,6 +499,10 @@ export function createNativeAuth(request: NativeRequest = unavailableRequest) {
           }
           bodyBase64 = encodeBase64(bytes);
         }
+
+        // Recheck after async body reads so an abort queued during reading
+        // never dispatches the native mutation.
+        if (signal?.aborted) throw createAbortError(signal);
 
         const reply = await withAbort(
           auth.request({

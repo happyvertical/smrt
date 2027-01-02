@@ -71,6 +71,13 @@ android {
         // Keep frontend output such as SvelteKit's _app directory.
         if (client) ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
+
+    // JDK HttpURLConnection strips Origin unless restricted headers are enabled for JVM loopback tests.
+    testOptions {
+        unitTests.all {
+            it.systemProperty("sun.net.http.allowRestrictedHeaders", "true")
+        }
+    }
 }
 
 dependencies {

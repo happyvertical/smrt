@@ -308,4 +308,23 @@ class AndroidSessionStoreTest {
         assertEquals(expectedIdentity, store.fileOwner())
         assertFalse(records.value!!.contains("account-9:tenant-3"))
     }
+
+    @Test fun legacySessionWithoutIdentityOrEpochGeneratesOneConsistentEpochOnFirstApiLookup() {
+        val records = Records()
+        val store = AndroidSessionStore(settings, records)
+        val attempt = store.start(100)!!
+        store.accept(code(attempt.state), 101)
+        store.complete(attempt.state, token().apply { remove("upload_owner") }, 102)
+        val legacy = JSONObject(records.value!!)
+        legacy.getJSONObject("session").remove("epoch")
+        records.value = legacy.toString()
+
+        val result = AndroidSessionStore(settings, records).apiAccessToken(now = 103)
+        assertTrue(result is AndroidSessionStore.ApiTokenResult.Token)
+        result as AndroidSessionStore.ApiTokenResult.Token
+        assertEquals(result.epoch, result.owner)
+        assertTrue(AndroidSessionStore(settings, records).matchesSession(result.owner, result.epoch))
+        assertEquals(result.owner, AndroidSessionStore(settings, records).status(103).getString("owner"))
+        assertEquals(result.owner, AndroidSessionStore(settings, records).fileOwner())
+    }
 }

@@ -1106,6 +1106,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-android#./auth",
+    "issue": 6783,
+    "nearest": [
+      "@happyvertical/smrt-android",
+      "@happyvertical/smrt-mobile"
+    ],
+    "reason": "The browser transport and device handle come from the Android media entry point. This entry supplies the typed client for the Android shell's native auth lifecycle and same-origin bearer-authenticated auth.request bridge.",
+    "summary": "Typed Android native auth client and bearer-authenticated fetch wrapper."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-android#./media",
     "issue": 6725,
     "nearest": [
@@ -1114,6 +1125,17 @@
     ],
     "reason": "The shared mobile implementation stays internal. The Android platform package ships the app-facing client for its origin-checked native dispatcher.",
     "summary": "Typed Android media capture, durable file, streaming and location client."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-android#./updates",
+    "issue": 6783,
+    "nearest": [
+      "@happyvertical/smrt-android",
+      "@happyvertical/smrt-mobile"
+    ],
+    "reason": "The browser transport and device handle come from the Android media entry point. This entry supplies the typed client for the Android shell's opt-in updates.check and updates.install bridge.",
+    "summary": "Typed Android verified APK update check and install client."
   },
   {
     "kind": "entry-point",
