@@ -6,6 +6,7 @@ const baseConfig = createPackageConfig('app-runtime', {
     'sveltekit',
     'sveltekit-runtime',
     'windows-storage',
+    'recipe-transactions',
     'vault-recovery',
     'vault-device-key',
     'vault-key-generation',

@@ -3,6 +3,7 @@ import type {
   CookbookPolicyRow,
   CookbookTheme,
 } from '@happyvertical/smrt-types';
+import { recipeRelationshipsIssue } from '../../recipe-relationship-validation.js';
 import { cookbookModelCatalog } from '../models.js';
 import {
   COOKBOOK_SCHEMA_URL,
@@ -17,7 +18,6 @@ import {
   DEFAULT_THEME_PRESETS,
 } from './defaults.js';
 import { buildNav, findModel } from './nav.js';
-import { recipeRelationshipsIssue } from './relationship-validation.js';
 import type {
   Diagnostic,
   EngineCatalog,

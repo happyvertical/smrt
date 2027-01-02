@@ -740,6 +740,107 @@ export class A extends SmrtRecipe {
       expect(dup).toMatch(/lists `Order` more than once/);
     });
 
+    it('emits the lists a recipe keeps and rejects a duplicate or one it cannot resolve', async () => {
+      // A stock recipe keeps the order list another recipe of the package
+      // brought: it need not be one of its own models.
+      write(
+        'src/recipes.ts',
+        `${header}
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+}
+export class B extends SmrtRecipe {
+  static id = 'shop.b'; static label = 'B'; static summary = 'b';
+  static models = [Customer];
+  static keeps = [Order];
+  static requires = ['shop.a'];
+}`,
+      );
+      const { results } = await scan();
+      expect(results.errors).toEqual([]);
+      const byId = new Map(results.recipes.map((r) => [r.id, r]));
+      expect(byId.get('shop.b')?.keeps).toEqual(['Order']);
+      expect(byId.get('shop.a')).not.toHaveProperty('keeps');
+
+      const dup = await errorsFor(`
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [Customer, Customer];
+}`);
+      expect(dup).toMatch(/keeps lists `Customer` more than once/);
+      const unknown = await errorsFor(`
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [Nothing];
+}`);
+      expect(unknown).toMatch(/static keeps entry/);
+      const foreign = await errorsFor(`
+import { Order as ForeignOrder } from '@acme/other';
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [ForeignOrder];
+}`);
+      expect(foreign).toMatch(/static keeps entry .*another package/);
+      // A collection resolves as a class but is no list a host can match.
+      write(
+        'src/models/Orders.ts',
+        `import { SmrtCollection } from '${CORE}';
+import { Order } from './Order.js';
+export class OrderCollection extends SmrtCollection<Order> {
+  static readonly _itemClass = Order;
+}
+// A collection whose base is another package's: the chain stops there.
+import { SmrtReportCollection } from '@acme/reports';
+export class OrderReportCollection extends SmrtReportCollection<Order> {}`,
+      );
+      write(
+        'src/recipes.ts',
+        `${header}import { OrderCollection } from './models/Orders.js';
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [OrderCollection];
+}`,
+      );
+      const collection = messages((await scan()).results).join('\n');
+      expect(collection).toMatch(
+        /keeps entry `OrderCollection` is a collection; name its model/,
+      );
+      write(
+        'src/recipes.ts',
+        `${header}import { OrderReportCollection } from './models/Orders.js';
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [OrderReportCollection];
+}`,
+      );
+      expect(messages((await scan()).results).join('\n')).toMatch(
+        /keeps entry `OrderReportCollection` is a collection/,
+      );
+    });
+
+    it.each([
+      [
+        'static get keeps() { return [Order]; }',
+        'initialized with a literal declaration',
+      ],
+      ['static keeps = [Order]; static keeps = [];', 'declared only once'],
+      ['static keeps = [Order].slice();', 'an array literal'],
+    ])('rejects unsafe kept-model declarations (%s)', async (declaration, problem) => {
+      const errors = await errorsFor(`
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  ${declaration}
+}`);
+      expect(errors).toContain(`static keeps must be ${problem}`);
+    });
+
     it('rejects bad requires: format, self, duplicate, cycle', async () => {
       const text = await errorsFor(`
 export class A extends SmrtRecipe {
@@ -1062,6 +1163,7 @@ export class SalesRecipe extends SmrtRecipe {
   static summary = 'Take customer orders.';
   static synonyms = ['orders'];
   static models = [Order];
+  static keeps = [Order];
   static nav = [{ label: 'Sales Orders', model: Order }];
   static requires = ['shop.customers'];
   static options = { Order: { fields: { status: { locked: true } } } };
@@ -1082,6 +1184,7 @@ export class SalesRecipe extends SmrtRecipe {
           summary: 'Take customer orders.',
           synonyms: ['orders'],
           models: ['@shop/pkg:Order'],
+          keeps: ['@shop/pkg:Order'],
           nav: [{ label: 'Sales Orders', model: '@shop/pkg:Order' }],
           requires: ['shop.customers'],
           options: {
@@ -1352,6 +1455,88 @@ ${statics}
       ]) {
         expect(key in bare).toBe(false);
       }
+    });
+
+    describe('an operationSurface of the package itself', () => {
+      const withFactory = (source: string) => {
+        write('package.json', JSON.stringify({ name: '@acme/shop' }));
+        write('src/server.ts', source);
+        write(
+          'src/recipes.ts',
+          RECIPE(`
+  static operationSurface = '@acme/shop/server#shopOperations';
+`),
+        );
+      };
+
+      it.each([
+        [
+          'a function of the host',
+          'export const shopOperations = (host: unknown) => ({ host });',
+        ],
+        ['a function of nothing', 'export function shopOperations() {}'],
+        [
+          'a value typed as the factory',
+          `import type { RecipeSurfaceFactory } from '${CORE}/operation-surface';
+const build = (id: string): RecipeSurfaceFactory => () => ({ id }) as never;
+export const shopOperations: RecipeSurfaceFactory = build('shop');`,
+        ],
+      ])('accepts %s', async (_name, source) => {
+        withFactory(source);
+        const { results } = await scan();
+        expect(results.errors).toEqual([]);
+        expect(results.recipes[0].operationSurface).toBe(
+          '@acme/shop/server#shopOperations',
+        );
+      });
+
+      it.each([
+        [
+          'a second parameter',
+          'export const shopOperations = (host: unknown, loadSettings: unknown) => ({ host, loadSettings });',
+          'shopOperations takes 2 parameters',
+        ],
+        [
+          'a function declaration with a second parameter',
+          'export function shopOperations(recipeId: string, host: unknown) { return { recipeId, host }; }',
+          'shopOperations takes 2 parameters',
+        ],
+        [
+          'a rest parameter',
+          'export const shopOperations = (...parts: unknown[]) => parts;',
+          'shopOperations takes a rest parameter',
+        ],
+        [
+          'a built value with no declared type',
+          `const build = (id: string) => (host: unknown, other: unknown) => ({ id, host, other });
+export const shopOperations = build('shop');`,
+          'is not written as a function, so declare its type',
+        ],
+        [
+          'an export nobody declares',
+          'export const somethingElse = () => ({});',
+          'no source file of @acme/shop declares',
+        ],
+      ])('refuses %s', async (_name, source, expected) => {
+        withFactory(source);
+        const { results } = await scan();
+        expect(messages(results).join('\n')).toContain(expected);
+        expect(messages(results).join('\n')).toContain(
+          'static.operationSurface `@acme/shop/server#shopOperations`',
+        );
+      });
+
+      it("leaves another package's export to that package's build", async () => {
+        write('package.json', JSON.stringify({ name: '@acme/other' }));
+        write(
+          'src/recipes.ts',
+          RECIPE(`
+  static operationSurface = '@acme/shop/server#shopOperations';
+`),
+        );
+        const { results } = await scan();
+        expect(results.errors).toEqual([]);
+      });
     });
 
     it('emits them into manifest.json', async () => {

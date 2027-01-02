@@ -24,6 +24,10 @@ import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   createRecipeTransactionHost,
+  type RecipeSurfaceProvider,
+} from '../recipe-transactions.js';
+import {
+  activeCompositionFor,
   type RecipeSurfaceCompositionFor,
 } from './recipe-transactions.js';
 import type { SmrtSvelteKitRuntime } from './runtime.js';
@@ -51,18 +55,7 @@ export interface RecipeSurfaceRequestEvent {
   locals: object;
 }
 
-/** A package implementation statically admitted by the host. */
-export interface RecipeSurfaceProvider {
-  packageName: string;
-  packageVersion: string;
-  offerId: string;
-  contractId: string;
-  contractVersion: number;
-  operations: readonly string[];
-  surface: RecipeSurfaceDefinition;
-  /** Exact operation surface supplied to the installed relationship registry. */
-  registration?: OperationSurface<string>;
-}
+export type { RecipeSurfaceProvider };
 
 /** An operation ceiling from the tenant's current owner-approved definition. */
 export interface ApprovedRecipeSurface {
@@ -378,7 +371,7 @@ export function createRecipeSurfaceMount(
             tenantId: principal.tenantId,
             source: provider,
             providers,
-            compositionFor,
+            compositionFor: activeCompositionFor(compositionFor),
             permitsSource: (operation, transaction) =>
               permits(definition, principal, operation, undefined, transaction),
             async invokeParticipant(target, db, operation, check, input) {

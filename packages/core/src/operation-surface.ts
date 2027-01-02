@@ -7,10 +7,13 @@
  * named in `secretFields` is write-only: it never reaches the `around` hook,
  * a confirmation prompt, a command line or an error message.
  *
- * Pure and browser-safe: no imports.
+ * Pure and browser-safe.
  */
 
+export * from './recipe-relationships.js';
+
 /** The JSON Schema subset operation inputs use. */
+
 export interface OperationSchema {
   type: string | string[];
   description?: string;
@@ -444,7 +447,7 @@ export interface RecipeSurfaceTransaction {
 export interface RecipeSurfaceHost {
   /**
    * The application's database handle (a `DatabaseInterface`), read per call.
-   * Typed `unknown` because this module imports nothing.
+   * Typed `unknown` to keep database drivers outside this module.
    */
   database: () => Promise<unknown>;
   /** Effective permissions bound by the host to the authenticated principal. */
@@ -483,6 +486,106 @@ export interface RecipeSurfaceDefinition {
   ): Promise<OperationSurface<string>>;
   /** Server start, for packages that register something process-wide. */
   init?: (host: RecipeSurfaceHost) => Promise<void>;
+  /**
+   * Questions this recipe answers for other packages, by the question's
+   * name (`'<package>:<question>'`, named by the package that asks or the
+   * one that owns the subject). A host runs them through
+   * {@link RecipeSurfaceFactoryHost.check}; see {@link RecipeSurfaceCheck}.
+   */
+  checks?: Readonly<Record<string, RecipeSurfaceCheck>>;
+  /**
+   * The settings an owner approves for this recipe's bindings, by binding
+   * id: how to read saved settings and whether they still name real things.
+   * A host stores what `normalize` accepts and hands it back through
+   * {@link RecipeSurfaceFactoryHost.bindingSettings}.
+   */
+  bindings?: Readonly<Record<string, RecipeSurfaceBindingSettings>>;
+  /**
+   * How a person fills in an operation: a title, what it does, and a label
+   * and widget per input field. Presentation only: the operation's
+   * `inputSchema` stays the authority for what is valid, and a host shows a
+   * form only for an operation the definition has.
+   */
+  forms?: readonly OperationFormSpec[];
+}
+
+/** One input field of an {@link OperationFormSpec}, by its property name. */
+export interface OperationFormField {
+  label: string;
+  widget?: 'date' | 'reference';
+  /** For a reference: the qualified name of the model picked from. */
+  model?: string;
+  maxLength?: number;
+  optionLabels?: Readonly<Record<string, string>>;
+  /** Offer only records whose field holds one of these values. */
+  among?: { field: string; values: readonly string[] };
+  /** Start from this field of the record being changed. */
+  from?: string;
+}
+
+/** The form a package wrote for one of its operations. */
+export interface OperationFormSpec {
+  recipeId: string;
+  /** The operation's `name`. */
+  operation: string;
+  title: string;
+  /** What running it does, in a sentence a person reads before confirming. */
+  consequence: string;
+  /** What to say when it worked. */
+  success: string;
+  /** The field that names the record this task changes, when it changes one. */
+  record?: string;
+  /** The list a person fills in row by row. Any other list has one row. */
+  list?: string;
+  fields: Readonly<Record<string, OperationFormField>>;
+}
+
+/** What a check is asked about, on the asking operation's database handle. */
+export interface RecipeSurfaceCheckInput {
+  /** The asking call's database handle (its transaction when it has one). */
+  database: unknown;
+  tenantId: string;
+  /** What the question is about, in the shape the question's owner documents. */
+  subject: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * One package's answer to another's question about its own records: a reason
+ * against, safe to show the person, or nothing when it has no objection. It
+ * reads and never writes. A change one package makes to another's records is
+ * not a check: that is an operation, called through
+ * {@link RecipeSurfaceTransaction.invoke}.
+ */
+export type RecipeSurfaceCheck = (
+  input: RecipeSurfaceCheckInput,
+) => string | undefined | Promise<string | undefined>;
+
+/** What a host learns from asking the recipes that are on. */
+export interface RecipeSurfaceCheckAnswer {
+  /** False when no recipe that is on answers this question. */
+  answered: boolean;
+  /** The first reason against, when any recipe gave one. */
+  reason?: string;
+}
+
+/** How a recipe reads and re-checks the approved settings of one binding. */
+export interface RecipeSurfaceBindingSettings {
+  /** The settings in the package's own shape, or null when they are not valid. */
+  normalize(settings: unknown): unknown | null;
+  /**
+   * Do the settings name things that exist for this tenant now? `check` asks
+   * the other recipes that are on (the host's
+   * {@link RecipeSurfaceFactoryHost.check}, bound to this call).
+   */
+  validate(input: {
+    database: unknown;
+    tenantId: string;
+    settings: unknown;
+    check(
+      name: string,
+      subject: Readonly<Record<string, unknown>>,
+    ): Promise<RecipeSurfaceCheckAnswer>;
+  }): boolean | Promise<boolean>;
 }
 
 /**
@@ -515,6 +618,34 @@ export interface RecipeSurfaceFactoryHost {
    * package refuses a handle that is not one instead of writing outside it.
    */
   requireTransaction?: boolean;
+  /**
+   * The settings the owner approved for one binding of a recipe (which
+   * location, which unit per product), read on the call's own database
+   * handle, or null when nothing is approved. The package checks their shape
+   * itself; the host only keeps them. A host that keeps none leaves this out,
+   * and a recipe that needs approved settings then answers unavailable.
+   */
+  bindingSettings?(input: {
+    recipeId: string;
+    bindingId: string;
+    context: OperationContext;
+    database: unknown;
+  }): unknown | Promise<unknown>;
+  /**
+   * Ask the other recipes that are on a question about their own records
+   * (is this location in use, may this code change): every
+   * {@link RecipeSurfaceDefinition.checks} entry of that name is run on the
+   * call's database handle. A package asks here instead of importing a
+   * sibling it does not depend on, so a host wires no package to another.
+   * Left out, a recipe that must have an answer refuses and one that only
+   * welcomes an objection goes ahead.
+   */
+  check?(input: {
+    name: string;
+    subject: Readonly<Record<string, unknown>>;
+    context: OperationContext;
+    database: unknown;
+  }): Promise<RecipeSurfaceCheckAnswer>;
 }
 
 /**
@@ -526,6 +657,31 @@ export interface RecipeSurfaceFactoryHost {
 export type RecipeSurfaceFactory = (
   host: RecipeSurfaceFactoryHost,
 ) => RecipeSurfaceDefinition;
+
+/**
+ * Run the named check of every definition in `definitions`: how a host
+ * implements {@link RecipeSurfaceFactoryHost.check} over the recipes it has
+ * mounted. The asking recipe's own entry is skipped by the caller if it must
+ * not answer itself.
+ */
+export async function runRecipeSurfaceChecks(
+  definitions: Iterable<RecipeSurfaceDefinition>,
+  name: string,
+  input: RecipeSurfaceCheckInput,
+): Promise<RecipeSurfaceCheckAnswer> {
+  let answered = false;
+  for (const definition of definitions) {
+    const check =
+      definition.checks && Object.hasOwn(definition.checks, name)
+        ? definition.checks[name]
+        : undefined;
+    if (typeof check !== 'function') continue;
+    answered = true;
+    const reason = await check(input);
+    if (typeof reason === 'string' && reason) return { answered, reason };
+  }
+  return { answered };
+}
 
 const flagName = (property: string) =>
   property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);

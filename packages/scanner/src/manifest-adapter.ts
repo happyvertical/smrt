@@ -612,6 +612,7 @@ export class ManifestAdapter {
     return recipes.map((recipe) => ({
       ...recipe,
       models: recipe.models.map(qualify),
+      ...(recipe.keeps ? { keeps: recipe.keeps.map(qualify) } : {}),
       nav: recipe.nav.map((entry) => ({
         ...entry,
         model: qualify(entry.model),

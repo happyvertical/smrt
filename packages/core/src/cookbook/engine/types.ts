@@ -6,7 +6,8 @@
  * runs in a browser planner, a CLI, an MCP server or a website. Adapters own
  * navigation/focus, persistence and transport; the engine owns the document.
  */
-import type { Cookbook, RecipeDefinition } from '@happyvertical/smrt-types';
+import type { Cookbook } from '@happyvertical/smrt-types';
+import type { RecipeRelationshipRecipe } from '../../recipe-relationships.js';
 
 /**
  * The command set version. A change an older client could not send or read
@@ -14,24 +15,7 @@ import type { Cookbook, RecipeDefinition } from '@happyvertical/smrt-types';
  */
 export const COOKBOOK_COMMANDS_VERSION = 1;
 
-/** The part of a manifest recipe the engine reads (a `RecipeDefinition` fits). */
-export type EngineRecipe = Pick<
-  RecipeDefinition,
-  'id' | 'label' | 'models' | 'nav' | 'requires'
-> &
-  Partial<
-    Pick<
-      RecipeDefinition,
-      | 'requiresAny'
-      | 'relationships'
-      | 'relationshipPackage'
-      | 'group'
-      | 'section'
-      | 'options'
-      | 'labelKey'
-      | 'summaryKey'
-    >
-  >;
+export type EngineRecipe = RecipeRelationshipRecipe;
 
 /** One field of a catalog model, for `set_policy` and settings defaults. */
 export interface EngineField {

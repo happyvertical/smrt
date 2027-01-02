@@ -374,6 +374,23 @@ it('binds one real database and preserves root and child authority', async () =>
   ).rejects.toMatchObject({ code: 'unavailable' });
 });
 
+it('rejects a legacy catalog missing a selected recipe before writing', async () => {
+  const f = await fixture();
+  f.setComposition((state) => {
+    const { relationships } = state;
+    assert('catalog' in relationships);
+    return {
+      ...state,
+      relationships: {
+        ...relationships,
+        cookbook: { recipes: [sourceId, targetId, 'missing.recipe'] },
+      },
+    };
+  });
+  await expect(f.publish()).rejects.toMatchObject({ code: 'unavailable' });
+  expect(await f.writes()).toEqual([]);
+});
+
 it('rolls back both writes even when the package catches a sibling failure', async () => {
   const f = await fixture();
   f.state.failChild = f.state.catchChild = true;

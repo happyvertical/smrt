@@ -1,6 +1,9 @@
 import type { RecipeRelationshipTrigger } from '@happyvertical/smrt-types';
 import { describe, expect, it, vi } from 'vitest';
-import { createOperationSurface } from '../../../operation-surface.js';
+import {
+  createOperationSurface,
+  resolveActiveRecipeRelationships,
+} from '../../../operation-surface.js';
 import { emptyCookbook } from '../document.js';
 import {
   type EngineRecipe,
@@ -135,6 +138,79 @@ function codes(
   const result = resolveRecipeRelationships(input);
   return result.ok ? [] : result.diagnostics.map(({ code }) => code);
 }
+
+describe('active recipe relationships', () => {
+  it('resolves the same approved bindings without a cookbook document', () => {
+    const { catalog, cookbook, scope, installed } = fixture();
+    const planned = resolveRecipeRelationships({
+      catalog,
+      cookbook,
+      scope,
+      installed,
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) return;
+    expect(
+      resolveActiveRecipeRelationships({
+        activeRecipes: catalog.recipes,
+        scope,
+        installed,
+        selections: planned.plan.selections,
+      }),
+    ).toEqual(planned);
+  });
+
+  it('rejects an executable recipe that omits an installed kept model', () => {
+    const { catalog, scope, installed, provider } = fixture();
+    const result = resolveActiveRecipeRelationships({
+      activeRecipes: catalog.recipes,
+      scope,
+      installed: installed.map((pkg) =>
+        pkg.packageName === provider.relationshipPackage
+          ? { ...pkg, recipes: [{ ...provider, keeps: provider.models }] }
+          : pkg,
+      ),
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [{ code: 'unverified_recipe' }],
+    });
+  });
+
+  it('rejects missing prerequisites, duplicate ids and stale selections', () => {
+    const { catalog, scope, installed, consumer, provider } = fixture();
+    const activeRecipes = catalog.recipes;
+    const resolve = (
+      input: Parameters<typeof resolveActiveRecipeRelationships>[0],
+    ) => {
+      const result = resolveActiveRecipeRelationships(input);
+      return result.ok ? [] : result.diagnostics.map(({ code }) => code);
+    };
+    expect(
+      resolve({ activeRecipes: [consumer, provider], scope, installed }),
+    ).toContain('missing_requirement');
+    expect(
+      resolve({
+        activeRecipes: [...activeRecipes, consumer],
+        scope,
+        installed,
+      }),
+    ).toContain('duplicate_recipe_relationships');
+    expect(
+      resolve({ activeRecipes, scope, installed, selections: [] }),
+    ).toContain('missing_relationship_selection');
+    expect(
+      resolve({
+        activeRecipes,
+        scope,
+        installed,
+        selections: [
+          { recipeId: consumer.id, bindingId: 'unknown', provider: null },
+        ],
+      }),
+    ).toContain('unknown_relationship_selection');
+  });
+});
 
 describe('cookbook executable recipe relationships', () => {
   it('preserves data-only and prerequisite behavior', () => {
