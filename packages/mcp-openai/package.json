@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-mcp-openai",
-  "version": "0.83.5",
+  "version": "0.84.0",
   "description": "Optional OpenAI navigation and settings for authorized smrt MCP Apps",
   "type": "module",
   "main": "./dist/index.js",

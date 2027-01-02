@@ -136,16 +136,18 @@ Platform-specific device features may still differ.
 
 ### Removal order
 
-1. Consolidate native hosting into the canonical platform packages. Android
-   absorbs `smrt-android-host` and iOS absorbs `smrt-ios-cloud-session`.
-   Keep the Capacitor packages intact until the native replacements have
-   device verification for the capabilities they replace (#6725).
-2. Repurpose `smrt-mobile`. Extract useful native capabilities before removing
-   the Kotlin Multiplatform application framework. Audit `smrt-mobile-contract`
-   independently because it also supplies protocol types to `smrt-users`.
-3. Move desktop integration to the three desktop targets. Keep shared Rust
-   and TypeScript implementation in `smrt-desktop`. Move non-platform services
-   to their owners and retire direct application use of the shared library.
+1. Move reusable capabilities into the platform packages and shared libraries.
+   Keep the mobile wire contract and its Kotlin and Swift generators independent
+   of the native hosts. Move desktop integration to the three desktop targets
+   and keep shared Rust and TypeScript in `smrt-desktop`.
+2. Remove the old host once the retained capabilities have automated coverage,
+   supported packages build independently and in-repository consumers have
+   moved. For the [mobile migration](../../agents/mobile-retirement.md), this
+   retires both Capacitor packages and the Kotlin Multiplatform app framework.
+3. Qualify hardware-dependent behavior on physical devices before claiming
+   production support. Track those results separately in
+   [#6725](https://github.com/happyvertical/smrt/issues/6725). This work can
+   proceed in parallel with package removal.
 
 Remove superseded packages, exports, instructions and checks together.
 Update in-repository consumers and test the supported paths. Publish migration

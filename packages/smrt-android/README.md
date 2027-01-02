@@ -14,6 +14,9 @@ Package one smrt application for Android. Choose how it runs in
 
 Add `"computer": true` to a server build for desktop pairing.
 Hosted and paired pages always have separate browser storage and no device bridge.
+To keep the installed UI and authenticate each person on the desktop, add
+[`pairedApi.routes`](PAIRED-API.md) to a packaged client. The desktop checks
+the paired device separately from the application session.
 
 ## Build a packaged client
 
@@ -104,7 +107,9 @@ builds, request `{ preset: 'offline-capable', hostedUI: false }`.
 The `cloud` flag reports cloud service support via a local server, a
 configured site, `clientOrigin`, or a native authorization or update
 operation. It grants no WebView access. A `computer` build enables
-`paired` independently of the `hostedUI` cloud browser.
+`paired` independently of the `hostedUI` cloud browser. That flag describes a
+desktop page. Use `createPairedApi(request).available()` to check for the
+separate API transport in a packaged client.
 
 The builder rejects a static client with no execution target. Supply
 `--bundle` for a fully local app, `cloud` or `clientOrigin` for HTTPS access,
@@ -263,7 +268,7 @@ require a matching auth grant and at least one native media or file input.
 For apps with native Android UI, list the adapters you use in
 `smrt-android.json`, for example `"adapters": ["barcode", "speech", "nano"]`.
 The default list is empty. Hosted-only builds reject the option. The adapters
-have no WebView methods and require no KMP runtime. Only pairing and
+have no WebView methods. Only pairing and
 `barcode` pull in CameraX and ML Kit barcode scanning.
 
 Use the Kotlin classes in `com.happyvertical.smrt.android` from your own
@@ -301,5 +306,7 @@ Android command, then pass the staged bundle with `--bundle`. An existing
 desktop bundle supplies that same resource layout. The Android command does
 not build a desktop project.
 
-The earlier Compose library and sample live in `library/` and `sample/`
-during the KMP migration. The Android app build uses `project/`.
+Applications that used the former Compose sample should own their screens
+and navigation. Use the Android build command to stage one application
+and enable only the [native adapters](#optional-kotlin-adapters) it needs.
+The hosted template uses the same Gradle wrapper as the local application.

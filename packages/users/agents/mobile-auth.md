@@ -3,7 +3,7 @@
 Read for `src/services/MobileAuthService.ts` and `/sveltekit` mobile handlers.
 
 `createMobileAuthHandlers(options)` (from `/sveltekit`) returns the mountable
-server side of the KMP mobile contract: `authStart` (`POST auth/start`,
+server side of the mobile contract with `authStart` (`POST auth/start`,
 server-brokered PKCE via `OidcLoginService`), `authComplete`
 (`POST auth/complete`, code + echoed `state`/`codeVerifier` → bearer
 session), `session.GET`/`session.DELETE` (bootstrap/logout), and
@@ -42,9 +42,9 @@ the package root).
   field, `Idempotency-Key` header fallback); domain ingestion stays
   app-side. Framework-model writes ride `sync/apply`, not this path.
 - **Bundled-app CORS** (#6569): `allowedOrigins` defaults to
-  `DEFAULT_MOBILE_ALLOWED_ORIGINS` (`https://localhost`,
-  `capacitor://localhost`), never `*` or `null`, and never emits
-  `Access-Control-Allow-Credentials`. `mobile.OPTIONS` and
+  `DEFAULT_MOBILE_ALLOWED_ORIGINS` (`https://localhost` only). Configure exact
+  HTTPS or loopback HTTP origins. Custom schemes, `*` and `null` are rejected.
+  Responses omit `Access-Control-Allow-Credentials`. `mobile.OPTIONS` and
   `createMobileCorsHandle` handle preflight and cross-origin write/multipart
   bearer checks strictly under the mobile route prefix.
 - Configure `redirectUris` in production — RFC 8252 scheme rules always

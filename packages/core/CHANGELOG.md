@@ -1,5 +1,27 @@
 # @happyvertical/smrt-core
 
+## 0.84.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - retire Capacitor and the Kotlin Multiplatform app framework (#6786) (mobile)
+  
+  ### Features
+  
+  - support independent app sessions on paired desktops (#6788) (android)
+  
+  ### Other Changes
+  
+  - perf: batch education reads and separate session revalidation from activity (#6716) (#6718)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.84.0
+  - @happyvertical/smrt-scanner@0.84.0
+  - @happyvertical/smrt-types@0.84.0
+
 ## 0.83.5
 
 ### Patch Changes

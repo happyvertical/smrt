@@ -34,9 +34,8 @@ updates:
 
   - package-ecosystem: "gradle"
     directories:
-      - "/packages/smrt-android"
-      - "/packages/smrt-capacitor-session/android"
-      - "/packages/smrt-mobile"
+      - "/packages/smrt-android/project"
+      - "/packages/smrt-android/cloud"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 0

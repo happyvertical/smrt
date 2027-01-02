@@ -332,11 +332,7 @@ struct MobileDeviceCapabilities {
 }
 `;
 
-/**
- * Swift mirror of the framework contract for SwiftUI apps (reporter
- * precedent). Not checked into smrt-mobile — iOS wiring lands with
- * smrt-ios (Phase 6); apps can emit it via this API meanwhile.
- */
+/** Generate the Swift wire contract for an application's own source tree. */
 export function frameworkSwiftFiles(): Map<string, string> {
   return new Map([['MobileContract.swift', MOBILE_CONTRACT_SWIFT]]);
 }

@@ -1,12 +1,9 @@
 /**
  * TypeScript wire types for the `/api/mobile` auth + session contract.
  *
- * These are the SAME shapes the framework Kotlin contract ships to mobile
- * clients (`MOBILE_AUTH_CONTRACT_KT` in `emit-framework.ts`, checked into
- * `@happyvertical/smrt-mobile` as `MobileAuthContract.kt`). Server-side
- * implementations -- the reusable SvelteKit handlers in
- * `@happyvertical/smrt-users` (issue #1748) -- import them from here so the
- * wire contract has one owning package on both sides.
+ * These mirror `MOBILE_AUTH_CONTRACT_KT` in `emit-framework.ts`. The
+ * SvelteKit handlers in `@happyvertical/smrt-users` import them from here
+ * so the wire contract has one owning package on both sides.
  *
  * Two sync guarantees keep the three representations locked together:
  *

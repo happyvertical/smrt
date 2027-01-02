@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-mobile",
   "version": "0.51.13",
-  "description": "Internal mobile desktop pairing, media and upload contracts with legacy Kotlin Multiplatform foundations.",
+  "description": "Internal shared mobile pairing, media, uploads and platform conformance fixtures.",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
@@ -13,11 +13,7 @@
   "scripts": {
     "build": "node scripts/validate-shell.mjs",
     "validate:shell": "node scripts/validate-shell.mjs",
-    "build:gradle": "./gradlew build",
-    "test:gradle": "./gradlew allTests",
-    "clean": "rm -rf build .gradle .kotlin",
-    "generate:framework": "pnpm --filter @happyvertical/smrt-mobile-contract build && node scripts/generate-framework.mjs --write",
-    "test": "node scripts/generate-framework.mjs --verify && node --test src/media/media.test.ts"
+    "test": "node --test src/media/media.test.ts test/offline/offline-pack.test.mjs"
   },
   "repository": {
     "type": "git",
@@ -27,7 +23,6 @@
   "devDependencies": {
     "@happyvertical/smrt-access-relay": "workspace:*",
     "@happyvertical/smrt-connection-ticket": "workspace:*",
-    "@happyvertical/smrt-mobile-contract": "workspace:*",
     "esbuild": "0.28.2"
   }
 }

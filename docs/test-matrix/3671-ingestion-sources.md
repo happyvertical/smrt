@@ -33,11 +33,10 @@ RFC Message-ID alone is insufficient. Tests inject the public client transport,
 not attachment metadata pretending to be bytes. No live mailbox/provider quality
 or extraction accuracy claim is made.
 
-Mobile convention provenance: `smrt-mobile/.../network/MobileApiClient.kt`
-`uploadMultipart`/`execute` retain MIME-bearing file parts and `Idempotency-Key`;
-`evidence/EvidenceCapture.kt` defines `camera`/`native_picker` and explicit
-SHA-256 metadata. The ingestion reference route maps the durable upload UUID to
-`captureId`; host-side payload assembly remains application-owned. Stub captures
+The original [mobile client](https://github.com/happyvertical/smrt/tree/v0.83.4/packages/smrt-mobile/src/commonMain)
+supplied MIME-bearing file parts, `Idempotency-Key`, `camera` or `native_picker`
+and explicit SHA-256 metadata. The ingestion reference route maps the durable
+upload UUID to `captureId`. The app assembles the payload. Stub captures
 and client local paths are not accepted as preserved bytes.
 
 ## Released email provider correction

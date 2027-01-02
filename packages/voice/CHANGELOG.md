@@ -1,5 +1,16 @@
 # @happyvertical/smrt-voice
 
+## 0.84.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.84.0
+  - @happyvertical/smrt-assets@0.84.0
+  - @happyvertical/smrt-content@0.84.0
+  - @happyvertical/smrt-tenancy@0.84.0
+  - @happyvertical/smrt-config@0.84.0
+
 ## 0.83.5
 
 ### Patch Changes

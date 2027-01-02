@@ -6,6 +6,9 @@ import java.net.URI
 internal object ClientPolicy {
     const val ORIGIN = "https://appassets.androidplatform.net"
     const val HOME = "$ORIGIN/"
+    fun allowsPairedApi(packaged: Boolean, origin: String?, routes: String) =
+        packaged && origin == ORIGIN && routes.isNotEmpty()
+
     private val segment = Regex("[a-zA-Z0-9_@.+~-]+")
     /** Every segment is a literal APK asset name. Never decode path separators or serve other assets. */
     fun asset(url: String, method: String): String? {

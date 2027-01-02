@@ -83,7 +83,6 @@ const NO_STORE_HEADERS: Record<string, string> = {
  */
 export const DEFAULT_MOBILE_ALLOWED_ORIGINS: readonly string[] = Object.freeze([
   'https://localhost',
-  'capacitor://localhost',
 ]);
 
 const DEFAULT_MOBILE_CORS_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
@@ -136,11 +135,7 @@ function isLoopbackHost(hostname: string): boolean {
   );
 }
 
-/**
- * Parse and normalize a single origin string (`https://`, `capacitor://`, or
- * loopback `http://`) without relying on `URL.origin`, which returns `'null'`
- * for non-special schemes such as `capacitor:`.
- */
+/** Parse an exact HTTPS or loopback HTTP origin for the mobile API. */
 function parseMobileOrigin(raw: string | null | undefined): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -158,7 +153,7 @@ function parseMobileOrigin(raw: string | null | undefined): string | null {
     return null;
   }
   const scheme = parsed.protocol.toLowerCase();
-  if (scheme !== 'https:' && scheme !== 'capacitor:' && scheme !== 'http:') {
+  if (scheme !== 'https:' && scheme !== 'http:') {
     return null;
   }
   if (scheme === 'http:' && !isLoopbackHost(parsed.hostname)) {
@@ -597,8 +592,7 @@ function withNoStoreDefault(response: Response): Response {
 /**
  * Map a thrown error to the mobile wire error shape `{ error, code?, … }`.
  * Unexpected errors are logged and returned as a generic 500 so internal
- * details never reach the client (and the mobile write queue treats them as
- * retryable server faults, not permanent 4xx).
+ * details never reach the client.
  */
 function errorResponse(error: unknown): Response {
   if (error instanceof MobileAuthError) {

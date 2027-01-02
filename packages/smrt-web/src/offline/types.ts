@@ -95,9 +95,7 @@ export const MAX_SYNC_APPLY_BATCH_SIZE = 1000;
 export const SYNC_APPLY_ROUTE_SEGMENTS = ['sync', 'apply'] as const;
 
 /**
- * The app-observable sync state of a queued mutation — the SAME four-state
- * machine the KMP mobile foundation exposes (ADR 0001), so web and mobile
- * outbox indicators render identically:
+ * The four sync states available to outbox indicators for a queued mutation.
  *
  * - `pending` — enqueued, awaiting (re)send.
  * - `uploading` — currently in a sync-apply POST.

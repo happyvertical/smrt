@@ -93,6 +93,8 @@ open class HostActivity : Activity() {
     private val authEnabled get() = enabled("auth")
     private val updatesEnabled get() = enabled("updates")
     private val uploadsEnabled get() = enabled("uploads")
+    private var pairedApi: NativePaired? = null
+    private val pairedEnabled get() = ClientPolicy.allowsPairedApi(packagedClient, origin, BuildConfig.SMRT_PAIRED_ROUTES)
     private val nativeAuth by lazy { NativeAuth(this) }
     private val nativeUpdates by lazy { NativeUpdates(this) }
     private val fileStore by lazy { DeviceFileStore(this) }
@@ -315,6 +317,8 @@ open class HostActivity : Activity() {
         resumePath = currentPath()
         nativeBridge?.close()
         nativeBridge = null
+        pairedApi?.close()
+        pairedApi = null
         sharing?.dispose()
         nativeLocation?.dispose()
         fileCallback?.onReceiveValue(null)
@@ -344,7 +348,7 @@ open class HostActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || shareEnabled || locationEnabled || authEnabled || updatesEnabled || uploadsEnabled }?.let { home ->
+        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || shareEnabled || locationEnabled || authEnabled || updatesEnabled || uploadsEnabled || pairedEnabled }?.let { home ->
             DeviceBridge(this, home) { web === this }.also { device ->
                 device.start { method, params, reply -> dispatchNative(method, params, reply, device) }
             }
@@ -365,6 +369,12 @@ open class HostActivity : Activity() {
                 return
             }
             when {
+                method == "paired.available" -> reply.success(JSONObject().put("available", pairedEnabled))
+                method.startsWith("paired.") && pairedEnabled -> {
+                    val api = pairedApi ?: NativePaired(applicationContext, BuildConfig.SMRT_PAIRED_ROUTES.split(',').toSet())
+                        .also { pairedApi = it }
+                    api.call(method, params, reply)
+                }
                 method.startsWith("auth.") && authEnabled -> nativeAuth.call(method, params, reply)
                 method.startsWith("updates.") && updatesEnabled -> nativeUpdates.call(method, params, reply)
                 method.startsWith("uploads.") && uploadsEnabled ->
@@ -427,6 +437,7 @@ open class HostActivity : Activity() {
         override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
             if (view !== web) return
             bridge?.navigate()
+            pairedApi?.cancelAll()
             sharing?.dispose()
             nativeLocation?.dispose()
             if (!packagedClient && !url.startsWith("http")) return

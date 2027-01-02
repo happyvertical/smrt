@@ -245,11 +245,17 @@ function build(applicationId, capabilities, patch = 3, server = !capabilities.cl
     assert.deepEqual(JSON.parse(installed), report);
     const script = execFileSync('unzip', ['-p', apk, 'assets/smrt-client/_app/app.js'], { encoding: 'utf8' });
     assert.equal(script, entry, 'The APK contains a stale client');
-    if (capabilities.clientOrigin) {
+    if (capabilities.clientOrigin || !server) {
       const dex = entries.filter((file) => /^classes\d*\.dex$/.test(file));
       const bytes = execFileSync('unzip', ['-p', apk, ...dex], { maxBuffer: 96_000_000 });
-      assert.ok(bytes.includes(capabilities.clientOrigin + '/\0'), 'missing client HTTPS origin');
-      assert.ok(!bytes.includes('Lcom/happyvertical/smrt/androidcloud/CloudActivity;'));
+      assert.equal(bytes.includes('Lcom/happyvertical/smrt/androidhost/PairedHttpKt;'), Boolean(capabilities.pairedApi));
+      if (capabilities.pairedApi) {
+        assert.ok(bytes.includes(capabilities.pairedApi.routes.join(',') + '\0'));
+      }
+      if (capabilities.clientOrigin) {
+        assert.ok(bytes.includes(capabilities.clientOrigin + '/\0'), 'missing client HTTPS origin');
+        assert.ok(!bytes.includes('Lcom/happyvertical/smrt/androidcloud/CloudActivity;'));
+      }
     }
   }
   if (!server) return;
@@ -303,7 +309,10 @@ try {
   build('com.example.combined', {
     ...composed, computer: true, adapters: ['barcode', 'speech', 'nano'],
   }, 3, true);
-  build('com.example.api', { client: '../client', clientOrigin: 'https://api.example.test:8443' }, 3, false);
+  build('com.example.api', {
+    client: '../client', clientOrigin: 'https://api.example.test:8443',
+    pairedApi: { routes: ['/api/mobile/login', '/api/mobile/record'] },
+  }, 3, false);
   build('com.example.offline', composed, 3, true);
   build('com.example.offline', composed, 4, false);
   build('com.example.packed', full);
@@ -313,7 +322,7 @@ try {
   assert.notEqual(upgraded, initial, 'The upgraded APK reuses the previous server identity');
   build('com.example.hosted', { cloud });
   if (process.argv.includes('--with-web')) verifyPackedResolver();
-  process.stdout.write('Verified unsigned Android release APKs with composed, offline, all, minimal and hosted capabilities.\n');
+  process.stdout.write('Verified unsigned Android release APKs with composed, paired API, offline, all, minimal and hosted capabilities.\n');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
