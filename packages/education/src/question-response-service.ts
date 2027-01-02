@@ -359,12 +359,7 @@ export class QuestionResponseService extends LearnerService {
       enrollment,
       request.lessonId,
     );
-    const revisions = new Map<string, QuestionRevisionView>();
-    for (const ref of lesson.refs)
-      revisions.set(
-        ref.questionRevisionId,
-        revisionView(await this.revisionRow(request, ref), !own),
-      );
+    const revisions = await this.worksheetRevisions(request, lesson.refs, !own);
     const input = {
       lessonRevisionId: lesson.lessonRevisionId,
       refs: lesson.refs,
@@ -544,12 +539,11 @@ export class QuestionResponseService extends LearnerService {
       enrollment,
       request.lessonId,
     );
-    const revisions = new Map<string, QuestionRevisionView>();
-    for (const ref of lesson.refs)
-      revisions.set(
-        ref.questionRevisionId,
-        revisionView(await this.revisionRow(request, ref), false),
-      );
+    const revisions = await this.worksheetRevisions(
+      request,
+      lesson.refs,
+      false,
+    );
     const row = lesson.row;
     const withheld = String(row.license_kind) === 'personal-use-copy';
     return {
@@ -653,6 +647,31 @@ export class QuestionResponseService extends LearnerService {
         String(lesson.layout_params_json || '{}'),
       ) as LessonLayoutParams,
     };
+  }
+
+  /** Only refs from the authorized immutable lesson enter this read. */
+  private async worksheetRevisions(
+    request: { tenantId: string },
+    refs: readonly LessonQuestionRefInput[],
+    includeKeys: boolean,
+  ) {
+    const ids = [...new Set(refs.map((ref) => ref.questionRevisionId))];
+    const revisions = new Map<string, QuestionRevisionView>();
+    const batchSize = 200;
+    for (let start = 0; start < ids.length; start += batchSize) {
+      const batch = ids.slice(start, start + batchSize);
+      const { rows } = await this.db.query(
+        `SELECT * FROM question_revisions WHERE tenant_id = ? AND id IN (${batch.map(() => '?').join(', ')})`,
+        [request.tenantId, ...batch],
+      );
+      const byId = new Map(rows.map((row) => [String(row.id), row]));
+      for (const id of batch) {
+        const row = byId.get(id);
+        if (!row) throw new QuestionResponseScopeError();
+        revisions.set(id, revisionView(row, includeKeys));
+      }
+    }
+    return revisions;
   }
 
   protected async revisionRow(

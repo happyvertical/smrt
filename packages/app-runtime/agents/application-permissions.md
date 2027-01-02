@@ -22,9 +22,10 @@ ordinary tenant roles do not become application authority automatically.
 
 ## Behavior-to-test matrix (#5817)
 
-All rows use public collection/service executors on the runtime database; reads
-restore session activity but do not mutate settings. Rollback/atomic settings
-writes are N/A: this API only answers authorization. External provider calls are
+All rows use public collection/service executors on the runtime database. These
+checks revalidate sessions without updating activity, expiry or settings.
+Rollback/atomic settings writes are N/A: this API only answers authorization.
+External provider calls are
 N/A: the hosted authorizer is trusted injected server policy. SQLite executes the
 shared authorization composition for local and hosted profile tests; SQL dialect
 behavior is delegated unchanged to the users public APIs.

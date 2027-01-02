@@ -1529,7 +1529,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
     // ownership: both permissions are read in the main tenant.
     return withSystemContext(async () => {
       const service = await SessionService.create({ db: this.db });
-      const session = await service.loadSessionContextById(sessionId);
+      const session = await service.revalidateSessionContextById(sessionId);
       const userId = session?.user.id;
       if (!session || !userId) return false;
       const ceiling = session.permissionCeiling;

@@ -11,7 +11,7 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import { TenantCollection } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   CatalogAuthorizationError,
   CatalogService,
@@ -21,6 +21,7 @@ import {
   CourseSectionCollection,
   LessonAssetCollection,
   LessonCollection,
+  WorksheetCollection,
 } from '../collections.js';
 
 import {
@@ -39,7 +40,7 @@ const courses = {
 };
 const sections = { db: catalogExecutor, list: async () => [] };
 const lessons = { db: catalogExecutor, list: async () => [] };
-const assets = { db: catalogExecutor, byLeft: async () => [] };
+const assets = { db: catalogExecutor, list: async () => [] };
 
 beforeAll(() => enableTenancy());
 afterAll(() => disableTenancy());
@@ -301,8 +302,78 @@ describe('CatalogService projections', () => {
   it('redacts worksheet answer URLs and answer-key assets for a learner', async () => {
     const lesson = {
       id: 'lesson-1',
+      sectionId: 'section-1',
       title: 'Worksheet',
       answerUrl: 'https://private.example/answer.pdf',
+    };
+    const listAssets = vi.fn(async () => [
+      { lessonId: 'lesson-1', relationship: 'answer-key' },
+      { lessonId: 'lesson-1', relationship: 'assessment-guidance' },
+      { lessonId: 'lesson-1', relationship: 'teacher-guide' },
+      {
+        lessonId: 'lesson-1',
+        relationship: 'slides',
+        audience: 'guardian',
+      },
+      {
+        lessonId: 'lesson-1',
+        relationship: 'printable',
+        retiredAt: new Date(),
+      },
+      {
+        lessonId: 'lesson-1',
+        relationship: 'printable',
+        assetId: 'worksheet-asset',
+      },
+    ]);
+    const service = new CatalogService(
+      {
+        db: catalogExecutor,
+        list: async () => [{ id: 'course-1', licenseKind: 'open-license' }],
+      } as never,
+      {
+        db: catalogExecutor,
+        list: async () => [{ id: 'section-1', courseId: 'course-1' }],
+      } as never,
+      { db: catalogExecutor, list: async () => [lesson] } as never,
+      { db: catalogExecutor, list: listAssets } as never,
+      { withTenantCatalogReadScope: async (_request, callback) => callback() },
+      ({ action }) => action === 'education.catalog.read',
+    );
+    const projection = await service.projectCourse({
+      tenantId: 'family-a',
+      actorUserId: 'learner-a',
+      courseId: 'course-1',
+    });
+    expect(projection?.sections[0]?.lessons[0]?.lesson).toMatchObject({
+      answerUrl: '',
+    });
+    expect(projection?.sections[0]?.lessons[0]?.assets).toEqual([
+      {
+        lessonId: 'lesson-1',
+        relationship: 'printable',
+        assetId: 'worksheet-asset',
+      },
+    ]);
+    listAssets.mockClear();
+    const structure = await service.projectCourse({
+      tenantId: 'family-a',
+      actorUserId: 'learner-a',
+      courseId: 'course-1',
+      includeAssets: false,
+    });
+    expect(structure?.sections[0]?.lessons[0]).toEqual({
+      lesson: expect.objectContaining({ answerUrl: '' }),
+      assets: [],
+    });
+    expect(listAssets).not.toHaveBeenCalled();
+  });
+
+  it('returns worksheet answers only to a separately authorized guardian', async () => {
+    const lesson = {
+      id: 'lesson-1',
+      sectionId: 'section-1',
+      answerUrl: 'private-answer',
     };
     const service = new CatalogService(
       {
@@ -316,42 +387,9 @@ describe('CatalogService projections', () => {
       { db: catalogExecutor, list: async () => [lesson] } as never,
       {
         db: catalogExecutor,
-        byLeft: async () => [
-          { relationship: 'answer-key', assetId: 'answer-asset' },
-          { relationship: 'printable', assetId: 'worksheet-asset' },
+        list: async () => [
+          { lessonId: 'lesson-1', relationship: 'answer-key' },
         ],
-      } as never,
-      { withTenantCatalogReadScope: async (_request, callback) => callback() },
-      ({ action }) => action === 'education.catalog.read',
-    );
-    const projection = await service.projectCourse({
-      tenantId: 'family-a',
-      actorUserId: 'learner-a',
-      courseId: 'course-1',
-    });
-    expect(projection?.sections[0]?.lessons[0]?.lesson).toMatchObject({
-      answerUrl: '',
-    });
-    expect(projection?.sections[0]?.lessons[0]?.assets).toEqual([
-      { relationship: 'printable', assetId: 'worksheet-asset' },
-    ]);
-  });
-
-  it('returns worksheet answers only to a separately authorized guardian', async () => {
-    const lesson = { id: 'lesson-1', answerUrl: 'private-answer' };
-    const service = new CatalogService(
-      {
-        db: catalogExecutor,
-        list: async () => [{ id: 'course-1', licenseKind: 'open-license' }],
-      } as never,
-      {
-        db: catalogExecutor,
-        list: async () => [{ id: 'section-1', courseId: 'course-1' }],
-      } as never,
-      { db: catalogExecutor, list: async () => [lesson] } as never,
-      {
-        db: catalogExecutor,
-        byLeft: async () => [{ relationship: 'answer-key' }],
       } as never,
       { withTenantCatalogReadScope: async (_request, callback) => callback() },
       () => true,
@@ -366,8 +404,33 @@ describe('CatalogService projections', () => {
       answerUrl: 'private-answer',
     });
     expect(projection?.sections[0]?.lessons[0]?.assets).toEqual([
-      { relationship: 'answer-key' },
+      { lessonId: 'lesson-1', relationship: 'answer-key' },
     ]);
+  });
+
+  it('rejects an answer-key request before reading any child rows', async () => {
+    const listChildren = vi.fn(async () => []);
+    const children = { db: catalogExecutor, list: listChildren } as never;
+    const service = new CatalogService(
+      {
+        db: catalogExecutor,
+        list: async () => [{ id: 'course-1', licenseKind: 'open-license' }],
+      } as never,
+      children,
+      children,
+      children,
+      { withTenantCatalogReadScope: async (_request, callback) => callback() },
+      ({ action }) => action === 'education.catalog.read',
+    );
+    await expect(
+      service.projectCourse({
+        tenantId: 'family-a',
+        actorUserId: 'learner-a',
+        courseId: 'course-1',
+        includeAnswerKeys: true,
+      }),
+    ).rejects.toBeInstanceOf(CatalogAuthorizationError);
+    expect(listChildren).not.toHaveBeenCalled();
   });
 
   it('uses deterministic sort and identifier ordering for catalog structure', async () => {
@@ -379,15 +442,24 @@ describe('CatalogService projections', () => {
       } as never,
       {
         db: catalogExecutor,
-        list: async (options: unknown) => (
-          calls.push(options), [{ id: 'section-1' }]
-        ),
+        list: async (options: unknown) => {
+          calls.push(options);
+          return [{ id: 'section-1' }];
+        },
       } as never,
       {
         db: catalogExecutor,
-        list: async (options: unknown) => (calls.push(options), []),
+        list: async (options: unknown) => {
+          calls.push(options);
+          return [];
+        },
       } as never,
-      { db: catalogExecutor, byLeft: async () => [] } as never,
+      {
+        db: catalogExecutor,
+        list: async () => {
+          throw new Error('No assets should be read for empty sections');
+        },
+      } as never,
       { withTenantCatalogReadScope: async (_request, callback) => callback() },
       () => true,
     );
@@ -399,10 +471,71 @@ describe('CatalogService projections', () => {
     expect(calls).toEqual([
       { where: { courseId: 'course-1' }, orderBy: ['sortOrder ASC', 'id ASC'] },
       {
-        where: { sectionId: 'section-1' },
+        where: { 'sectionId in': ['section-1'] },
         orderBy: ['sortOrder ASC', 'id ASC'],
       },
     ]);
+  });
+
+  it.each([
+    0, 1, 150, 205,
+  ])('uses bounded reads and retains every matched child for %i sections', async (sectionCount) => {
+    const sections = Array.from({ length: sectionCount }, (_, index) => ({
+      id: `section-${index}`,
+      courseId: 'course-1',
+    }));
+    const lessons = sections.map(({ id }) => ({
+      id: `lesson-${id}`,
+      sectionId: id,
+    }));
+    const assets = lessons.map(({ id }) => ({
+      lessonId: id,
+      relationship: 'printable',
+      assetId: `asset-${id}`,
+    }));
+    const listLessons = vi.fn(
+      async ({ where }: { where: Record<string, string[]> }) =>
+        lessons.filter(({ sectionId }) =>
+          where['sectionId in'].includes(sectionId),
+        ),
+    );
+    const listAssets = vi.fn(
+      async ({ where }: { where: Record<string, string[]> }) =>
+        assets.filter(({ lessonId }) =>
+          where['lessonId in'].includes(lessonId),
+        ),
+    );
+    const service = new CatalogService(
+      {
+        db: catalogExecutor,
+        list: async () => [{ id: 'course-1', licenseKind: 'open-license' }],
+      } as never,
+      { db: catalogExecutor, list: async () => sections } as never,
+      { db: catalogExecutor, list: listLessons } as never,
+      { db: catalogExecutor, list: listAssets } as never,
+      { withTenantCatalogReadScope: async (_request, callback) => callback() },
+      () => true,
+    );
+    const projection = await service.projectCourse({
+      tenantId: 'family-a',
+      actorUserId: 'learner-a',
+      courseId: 'course-1',
+    });
+    expect(projection?.sections).toEqual(
+      sections.map((section, index) => ({
+        section,
+        lessons: [{ lesson: lessons[index], assets: [assets[index]] }],
+      })),
+    );
+    const expectedBatches = Math.ceil(sectionCount / 200);
+    expect(listLessons).toHaveBeenCalledTimes(expectedBatches);
+    expect(listAssets).toHaveBeenCalledTimes(expectedBatches);
+    for (const [{ where }] of listLessons.mock.calls) {
+      expect(where['sectionId in'].length).toBeLessThanOrEqual(200);
+    }
+    for (const [{ where }] of listAssets.mock.calls) {
+      expect(where['lessonId in'].length).toBeLessThanOrEqual(200);
+    }
   });
 });
 
@@ -420,18 +553,58 @@ describe('CatalogService tenant integration', () => {
         name: 'Sibling',
       });
       const courses = await CourseCollection.create({ db });
-      await courses.create({ title: 'Global', licenseKind: 'open-license' });
-      await courses.create({ title: 'Group', tenantId: String(group.id) });
+      const globalCourse = await courses.create({
+        title: 'Global',
+        licenseKind: 'open-license',
+      });
+      const ancestorCourse = await courses.create({
+        title: 'Group',
+        tenantId: String(group.id),
+      });
       await courses.create({ title: 'Family', tenantId: String(family.id) });
-      await courses.create({ title: 'Sibling', tenantId: String(sibling.id) });
+      const siblingCourse = await courses.create({
+        title: 'Sibling',
+        tenantId: String(sibling.id),
+      });
+      const sections = await CourseSectionCollection.create({ db });
+      const lessons = await LessonCollection.create({ db });
+      const assets = await LessonAssetCollection.create({ db });
       const service = new CatalogService(
         courses,
-        await CourseSectionCollection.create({ db }),
-        await LessonCollection.create({ db }),
-        { db, byLeft: async () => [] } as never,
+        sections,
+        lessons,
+        assets,
         tenants,
         () => true,
       );
+      const sharedCourses = [globalCourse, ancestorCourse];
+      const sharedLessons = [];
+      for (const course of sharedCourses) {
+        const section = await sections.create({
+          title: `Section for ${course.title}`,
+          courseId: String(course.id),
+          tenantId: course.tenantId,
+        });
+        sharedLessons.push(
+          await lessons.create({
+            title: `Lesson for ${course.title}`,
+            sectionId: String(section.id),
+            tenantId: course.tenantId,
+          }),
+        );
+      }
+      const firstSection = await sections.create({
+        title: 'First group section',
+        courseId: String(ancestorCourse.id),
+        tenantId: ancestorCourse.tenantId,
+        sortOrder: -1,
+      });
+      const firstGroupLesson = await lessons.create({
+        title: 'First group lesson',
+        sectionId: sharedLessons[1].sectionId,
+        tenantId: ancestorCourse.tenantId,
+        sortOrder: -1,
+      });
       await withTenant(
         { tenantId: String(family.id), userId: 'guardian' },
         async () => {
@@ -444,6 +617,56 @@ describe('CatalogService tenant integration', () => {
             'Global',
             'Group',
           ]);
+          const request = {
+            tenantId: String(family.id),
+            actorUserId: 'guardian',
+          };
+          for (const [i, course] of sharedCourses.entries()) {
+            const result = await service.findLessonInCourse({
+              ...request,
+              courseId: String(course.id),
+              lessonId: String(sharedLessons[i].id),
+            });
+            expect(result?.lesson?.id).toBe(sharedLessons[i].id);
+          }
+          const query = vi.spyOn(db, 'query');
+          const projection = await service.projectCourse({
+            ...request,
+            courseId: String(ancestorCourse.id),
+          });
+          expect(projection?.sections.map(({ section }) => section.id)).toEqual(
+            [firstSection.id, sharedLessons[1].sectionId],
+          );
+          expect(
+            projection?.sections[1]?.lessons.map(({ lesson }) => lesson.id),
+          ).toEqual([firstGroupLesson.id, sharedLessons[1].id]);
+          for (const table of [
+            'courses',
+            'course_sections',
+            'lessons',
+            'lesson_assets',
+          ]) {
+            expect(
+              query.mock.calls.filter(([sql]) =>
+                new RegExp(`\\bFROM\\s+["\x60]?${table}\\b`, 'i').test(sql),
+              ),
+            ).toHaveLength(1);
+          }
+          query.mockRestore();
+          expect(
+            await service.findLessonInCourse({
+              ...request,
+              courseId: String(siblingCourse.id),
+              lessonId: String(sharedLessons[0].id),
+            }),
+          ).toBeNull();
+          expect(
+            await service.findVisibleCourse({
+              ...request,
+              courseId: String(ancestorCourse.id),
+              options: { limit: 1, orderBy: 'title ASC' },
+            }),
+          ).toBeNull();
         },
       );
     } finally {
@@ -550,13 +773,19 @@ describe('CatalogService tenant integration', () => {
         title: 'Owned projection',
         tenantId: owner,
       });
+      const otherCourse = await courses.create({
+        title: 'Other course of the same family',
+        tenantId: owner,
+      });
       const section = await sections.create({
         title: 'Owned section',
         courseId: String(course.id),
         tenantId: owner,
       });
-      const lesson = await lessons.create({
+      const worksheets = await WorksheetCollection.create({ db });
+      const lesson = await worksheets.create({
         title: 'Owned lesson',
+        answerUrl: 'https://private.example/answer.pdf',
         sectionId: String(section.id),
         tenantId: owner,
       });
@@ -570,6 +799,7 @@ describe('CatalogService tenant integration', () => {
         assetId: String(file.id),
         tenantId: owner,
       });
+      const hostileLessons = [];
       for (const hostileOwner of [String(group.id), null]) {
         const suffix = hostileOwner ?? 'global';
         const hostileSection = await sections.create({
@@ -582,6 +812,7 @@ describe('CatalogService tenant integration', () => {
           sectionId: String(section.id),
           tenantId: owner,
         });
+        hostileLessons.push(hostileLesson);
         const hostileFile = await files.create({
           name: `Hostile file ${suffix}`,
           sourceUri: `file://${suffix}`,
@@ -640,6 +871,197 @@ describe('CatalogService tenant integration', () => {
               ?.assets.map((entry) => entry.id),
           )
           .toEqual([asset.id]);
+        const request = {
+          tenantId: owner,
+          actorUserId: 'guardian',
+          courseId: String(course.id),
+        };
+        expect(
+          (
+            await service.findLessonInCourse({
+              ...request,
+              lessonId: String(lesson.id),
+            })
+          )?.lesson,
+        ).toMatchObject({ id: lesson.id, answerUrl: '' });
+        for (const hostileLesson of hostileLessons) {
+          expect(
+            (
+              await service.findLessonInCourse({
+                ...request,
+                lessonId: String(hostileLesson.id),
+              })
+            )?.lesson,
+          ).toBeNull();
+        }
+        expect(
+          (
+            await service.findLessonInCourse({
+              ...request,
+              lessonId: 'invalid-uuid',
+            })
+          )?.lesson,
+        ).toBeNull();
+        expect(
+          (
+            await service.findLessonInCourse({
+              ...request,
+              courseId: String(otherCourse.id),
+              lessonId: String(lesson.id),
+            })
+          )?.lesson,
+        ).toBeNull();
+      });
+    } finally {
+      await db.close?.();
+    }
+  });
+
+  it('preserves opt-in collection limits per original catalog query', async () => {
+    const db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
+    try {
+      const tenants = await TenantCollection.create({ db });
+      const family = await tenants.create({ name: 'Bounded catalog' });
+      const tenantId = String(family.id);
+      const actorUserId = 'guardian';
+      const request = { tenantId, actorUserId, includePrivate: true };
+      const courses = await CourseCollection.create({ db });
+      const course = await courses.create({ title: 'Course', tenantId });
+      const other = await courses.create({ title: 'Other', tenantId });
+      const courseId = String(course.id);
+      const sections = await CourseSectionCollection.create({ db });
+      const lessons = await LessonCollection.create({
+        db,
+        defaultListLimit: 1,
+      });
+      const assets = await LessonAssetCollection.create({
+        db,
+        defaultListLimit: 1,
+      });
+      const files = await AssetCollection.create({ db });
+      const file = await files.create({
+        name: 'Original',
+        sourceUri: 'file://original',
+        tenantId,
+      });
+      const laterFile = await files.create({
+        name: 'Later',
+        sourceUri: 'file://later',
+        tenantId,
+      });
+      const keptLessons = [];
+      const keptAssets = [];
+      const excludedLessons = [];
+      for (const sortOrder of [0, 1]) {
+        const section = await sections.create({
+          title: `Section ${sortOrder}`,
+          courseId,
+          tenantId,
+          sortOrder,
+        });
+        const sectionId = String(section.id);
+        const head = await lessons.create({
+          title: 'First',
+          sectionId,
+          tenantId,
+        });
+        const tail = await lessons.create({
+          title: 'Later',
+          sectionId,
+          tenantId,
+          sortOrder: 1,
+        });
+        const link = await assets.create({
+          lessonId: String(head.id),
+          assetId: String(file.id),
+          tenantId,
+        });
+        await assets.create({
+          lessonId: String(head.id),
+          assetId: String(laterFile.id),
+          tenantId,
+          sortOrder: 1,
+        });
+        keptLessons.push(head);
+        keptAssets.push(link);
+        excludedLessons.push(tail);
+      }
+      const authorize = () => true;
+      const service = new CatalogService(
+        courses,
+        sections,
+        lessons,
+        assets,
+        tenants,
+        authorize,
+      );
+      const boundedCourses = await CourseCollection.create({
+        db,
+        defaultListLimit: 1,
+      });
+      const boundedSections = await CourseSectionCollection.create({
+        db,
+        defaultListLimit: 1,
+      });
+      const coursePage = new CatalogService(
+        boundedCourses,
+        sections,
+        lessons,
+        assets,
+        tenants,
+        authorize,
+      );
+      const sectionPage = new CatalogService(
+        courses,
+        boundedSections,
+        lessons,
+        assets,
+        tenants,
+        authorize,
+      );
+      await withTenant({ tenantId, userId: actorUserId }, async () => {
+        const projection = await service.projectCourse({
+          ...request,
+          courseId,
+        });
+        expect(
+          projection?.sections.map(({ lessons }) =>
+            lessons.map(({ lesson, assets }) => [
+              lesson.id,
+              ...assets.map(({ id }) => id),
+            ]),
+          ),
+        ).toEqual(
+          keptLessons.map((lesson, index) => [
+            [lesson.id, keptAssets[index].id],
+          ]),
+        );
+        expect(
+          (
+            await service.findLessonInCourse({
+              ...request,
+              courseId,
+              lessonId: String(excludedLessons[0].id),
+            })
+          )?.lesson,
+        ).toBeNull();
+        expect(
+          (
+            await sectionPage.findLessonInCourse({
+              ...request,
+              courseId,
+              lessonId: String(keptLessons[1].id),
+            })
+          )?.lesson,
+        ).toBeNull();
+        const [listed] = await coursePage.findVisible(request);
+        const unlisted = listed.id === course.id ? other : course;
+        expect(
+          await coursePage.projectCourse({
+            ...request,
+            courseId: String(unlisted.id),
+          }),
+        ).toBeNull();
       });
     } finally {
       await db.close?.();

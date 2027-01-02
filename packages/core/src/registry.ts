@@ -359,6 +359,12 @@ let manifestAliasInventory:
  */
 const manifestEnsuredAtGeneration = new WeakMap<RegisteredClass, number>();
 
+/** Registered descendant names keyed by canonical class name. */
+let descendantsIndex = {
+  generation: -1,
+  byClass: new Map<string, readonly string[]>(),
+};
+
 /**
  * The parent a manifest entry would set on `registered`, or `undefined` when
  * the registration already records it (#4176). The import-qualified
@@ -5122,32 +5128,28 @@ export class ObjectRegistry {
    * ```
    */
   static getDescendants(className: string): string[] {
-    const descendants: string[] = [];
-    // main: dedup by RegisteredClass identity so a class registered under
-    // multiple map keys (simple + qualified) is only emitted once.
-    const seenRegistrations = new Set<RegisteredClass>();
-
-    // R5-canon: inheritance chains are emitted with qualified names when
-    // available, so the comparison against `className` must accept either
-    // a qualified or simple input from the caller. Resolve once up-front
-    // to whichever form actually appears in the chain.
+    // Resolve simple names, aliases and replaced identities before indexing.
     const target = ObjectRegistry.findClass(className);
     const targetKey = target?.qualifiedName ?? target?.name ?? className;
+    const generation = getRegistryGeneration();
+    if (descendantsIndex.generation !== generation) {
+      descendantsIndex = { generation, byClass: new Map() };
+    }
+    if (target) {
+      const cached = descendantsIndex.byClass.get(targetKey);
+      if (cached) return [...cached];
+    }
 
-    // Find all classes that extend the given class
-    for (const [_key, childClass] of ObjectRegistry.classes) {
-      // main: skip classes already visited under another map key so the same
-      // descendant isn't pushed twice (simple + qualified registrations point
-      // at the same RegisteredClass object).
+    const descendants: string[] = [];
+    const seenRegistrations = new Set<RegisteredClass>();
+    for (const [key, childClass] of ObjectRegistry.classes) {
+      // A registration can appear under multiple map keys.
       if (seenRegistrations.has(childClass)) {
         continue;
       }
       seenRegistrations.add(childClass);
 
-      // R5-canon: compare and emit qualified-when-available names so the
-      // chain membership test (the chain holds qualified names) and the
-      // returned descendants stay unambiguous across packages.
-      const childKey = childClass.qualifiedName ?? childClass.name ?? _key;
+      const childKey = childClass.qualifiedName ?? childClass.name ?? key;
       if (childKey === targetKey) continue;
 
       const chain = ObjectRegistry.getInheritanceChain(childKey);
@@ -5159,6 +5161,11 @@ export class ObjectRegistry {
       }
     }
 
+    // Keep only registered targets so arbitrary misses cannot grow the index.
+    // The caller receives a separate array, including on the first lookup.
+    if (target && getRegistryGeneration() === generation) {
+      descendantsIndex.byClass.set(targetKey, [...descendants]);
+    }
     return descendants;
   }
 

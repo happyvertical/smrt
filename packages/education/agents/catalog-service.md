@@ -24,11 +24,27 @@ rows to migrate. If a host imports invalid published personal copies, correct
 them to `draft` or `archived` under the original owner before normal saves; never
 relabel or promote them. Read ownership checks remain enforced for invalid rows.
 
-The host resolves sections, lessons, and LessonAsset rows only after selecting
-an authorized visible course, preserving the course tenant and excluding
-`answer-key` relationships from learner projections. Guardian authoring and
-asset linking use host handlers that make the same permission decision; no
-generated REST, CLI, MCP, or AI operation may bypass those handlers.
+`projectCourse` resolves sections, lessons, and lesson asset joins within the
+authorized course. Child reads use scoped batches of up to 200 parent IDs.
+Collections configured with a default list limit keep one read per parent to
+preserve their per-parent limit. Sections, lessons, and batched assets are ordered
+by sort order and ID. Retired assets
+are excluded. A learner receives only learner-audience assets and redacted
+worksheet answer URLs. Guardian projections require the separate
+`education.catalog.answer-key.read` grant. Set `includeAssets: false` for a view
+that only needs course structure. Its lesson entries carry empty asset arrays.
+
+`findVisibleCourse` resolves a single course under the usual visibility policy.
+The common request with a canonical UUID and no list options looks up the course
+by ID in SQL. Explicit list options and collection-default pages retain their
+page and selection behavior.
+`findLessonInCourse` checks the lesson and its exact parent section inside that
+course's scope and returns learner-safe fields. A null result means the course
+is invisible. A null lesson in a visible course means the lesson is absent from
+that course. This lookup reads no asset rows.
+
+Guardian authoring and asset linking use host handlers that make the same
+permission decision. Generated REST, CLI, MCP, and AI surfaces are closed.
 
 Ownership checks use SQL tenant identity predicates so native UUID driver values
 cannot reject an unchanged owner. Course-only persistence is exercised on DuckDB;

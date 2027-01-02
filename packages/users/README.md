@@ -597,6 +597,15 @@ cookie or bearer. Resolve client input with `loadSessionContextByToken(token)`
 and server-held references with `loadSessionContextById(sessionId)`; likewise
 `destroySessionByToken(token)` and `destroySession(sessionId)`.
 
+Authenticate once at the request boundary with `createSessionHandler()` or
+`loadSessionContextByToken()`. When a subsequent authorization check needs a
+fresh decision for a trusted session row ID, call
+`SessionService.revalidateSessionContextById(sessionId)`. It returns the same
+context shape and checks the live user, membership, parent session and permission
+ceiling without touching activity, renewing expiry or writing expired status.
+Create the service with the current database executor when checking authority
+in a transaction. Treat `null` as a refusal.
+
 The handler only handles its own session/context initialization failures:
 without `postgresRls` the request continues once with empty locals; with
 `postgresRls` it returns 500. Errors thrown downstream of `resolve()` —
@@ -2208,7 +2217,7 @@ operation separately.
 | `PermissionCatalogService`, `syncPermissionCatalog()` | Discovers manifest/config/runtime permissions and upserts them into `Permission` rows. |
 | `registerPermissionDefinitions()` | Register app or integration permissions at runtime and receive an unregister cleanup function. |
 | `generatePostgresPermissionSql()`, `applyPostgresPermissionPolicies()` | Preview or apply Postgres RLS helper functions and table policies. |
-| `SessionService` | High-level session management. `createSession()`, `loadSessionContextByToken()`, `loadSessionContextById()`, `destroySessionByToken()`, `destroySession()`; tenant contexts include direct or inherited membership provenance, `authMethod`, and `parent` for layered sessions. |
+| `SessionService` | High-level session management. `createSession()`, `loadSessionContextByToken()`, `loadSessionContextById()`, `revalidateSessionContextById()`, `destroySessionByToken()`, `destroySession()`; tenant contexts include direct or inherited membership provenance, `authMethod`, and `parent` for layered sessions. |
 | `LoginAttemptLimiter` | Shared sign-in budget with exponential lockout and audit (#3273): `reserve()` → lease `.fail()`/`.succeed()`/`.release()`. `LoginRateLimitError`, `InvalidCredentialsError`, `LoginAuditSink`, `DurableLoginAuditSink`. |
 | `DeviceCredentialService` | Per-person sign-in layered on an enrolled device session (#3276): `signInWithPin()`, `signIn(verifier, input)`, `signOut()`, `setPin()`, `resetPin()`, `clearPin()`. Person authority with optional `deviceCeiling`, `singleOccupant` hand-over, `personIdleSeconds` / `personMaxSeconds`. `PinVerifier`, `DeviceCredentialVerifier`. |
 | `PasswordCredentialService` | Email + password sign-in for existing active users (#3274): `signIn()`, `setPassword()`, `changePassword()`, `resetPassword()`, `clearPassword()`, `hasPassword()`, `validatePassword()`. `PasswordCredentialError`, `PasswordCredentialForbiddenError`, `PasswordPolicyError`. |

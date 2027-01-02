@@ -322,8 +322,13 @@ export class SessionService {
   async loadSessionContextByToken(
     token: string,
   ): Promise<SessionContext | null> {
-    const id = await this.sessionCollection.findIdByToken(token);
+    const id = await this.resolveSessionIdByToken(token);
     return id === null ? null : this.loadSessionContextById(id);
+  }
+
+  /** Resolve the stored row id; callers must still validate the session. */
+  protected resolveSessionIdByToken(token: string): Promise<string | null> {
+    return this.sessionCollection.findIdByToken(token);
   }
 
   /**
@@ -347,14 +352,40 @@ export class SessionService {
   async loadSessionContextById(
     sessionId: string,
   ): Promise<SessionContext | null> {
+    return this.resolveSessionContext(sessionId, true);
+  }
+
+  /**
+   * Revalidate an already authenticated, trusted session row id (such as
+   * `locals.sessionId`) on this service's database executor. Checks the live
+   * session, user, parent, membership and permissions without writing activity,
+   * renewing the session, or marking it expired. Treat null as a refusal.
+   * Use {@link loadSessionContextByToken} for request authentication and renewal.
+   */
+  async revalidateSessionContextById(
+    sessionId: string,
+  ): Promise<SessionContext | null> {
+    return this.resolveSessionContext(sessionId, false);
+  }
+
+  private async resolveSessionContext(
+    sessionId: string,
+    recordActivity: boolean,
+  ): Promise<SessionContext | null> {
+    const findSession = (id: string) =>
+      this.sessionCollection.findValidSession(id, {
+        markExpired: recordActivity,
+      });
+    let activityRecorded = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      const session = await this.sessionCollection.findValidSession(sessionId);
+      const session = await findSession(sessionId);
       if (!session) return null;
+      const { userId, tenantId, parentSessionId } = session;
 
       // Reject a principal that is already inactive before persisting activity.
       // Otherwise a suspended user's probe can keep extending an otherwise
       // valid session indefinitely even though no context is returned.
-      const initialUser = await this.userCollection.get(session.userId);
+      const initialUser = await this.userCollection.get(userId);
       if (!initialUser?.isActive() || !initialUser.canHoldSession())
         return null;
 
@@ -365,9 +396,7 @@ export class SessionService {
       // alive by probing it, mirroring the inactive-user rule above.
       let parent: SessionParentContext | null = null;
       if (session.isLayered()) {
-        const parentSession = await this.sessionCollection.findValidSession(
-          session.parentSessionId as string,
-        );
+        const parentSession = await findSession(parentSessionId as string);
         if (!parentSession) return null;
         // Layers do not nest: this check sees only the direct parent's row,
         // so a parent that is itself layered could be dead through ITS
@@ -393,20 +422,30 @@ export class SessionService {
         };
       }
 
-      // Decided before activity is persisted, so a session that cannot load
-      // for its tenant is never kept alive by use (#6044).
-      if (!(await this.holdsTenant(session))) return null;
+      let user = initialUser;
+      if (recordActivity && !activityRecorded) {
+        // Decide membership before persisting activity so use cannot keep a
+        // session alive in a tenant it cannot access (#6044).
+        if (!(await this.holdsTenant(session))) return null;
 
-      // Activity persistence can conflict-reload the instance. Establish the
-      // authorization snapshot only after that reload has converged.
-      if (!(await session.recordActivity(this.autoExtend, this.defaultTTL))) {
-        return null;
+        if (!(await session.recordActivity(this.autoExtend, this.defaultTTL))) {
+          return null;
+        }
+        activityRecorded = true;
+        // A conflicting write can reload the session during activity. Start a
+        // new snapshot if it changed identity or scope, without a second touch.
+        if (
+          session.userId !== userId ||
+          session.tenantId !== tenantId ||
+          session.parentSessionId !== parentSessionId
+        )
+          continue;
+
+        const currentUser = await this.userCollection.get(userId);
+        if (!currentUser?.isActive() || !currentUser.canHoldSession())
+          return null;
+        user = currentUser;
       }
-      const userId = session.userId;
-      const tenantId = session.tenantId;
-
-      const user = await this.userCollection.get(userId);
-      if (!user?.isActive() || !user.canHoldSession()) return null;
 
       let permissions: string[] = [];
       let membership: Membership | null = null;
@@ -435,20 +474,34 @@ export class SessionService {
         };
       }
 
-      // A ceiling snapshotted into the session at mint (#3276) caps whatever
-      // the person's own membership resolves to; it can only remove slugs.
-      const permissionCeiling = session.getPermissionCeiling();
+      // Bind identity, tenant and permissions to one authoritative session
+      // state. Routine activity may advance the revision without invalidating
+      // this snapshot; security-bearing field changes require reconstruction.
+      const current = await findSession(sessionId);
+      if (!current) return null;
+      if (
+        current.userId !== userId ||
+        current.tenantId !== tenantId ||
+        current.parentSessionId !== parentSessionId
+      )
+        continue;
+      if (parent) {
+        const currentParent = await findSession(parent.sessionId);
+        if (!currentParent || currentParent.isLayered()) return null;
+        if (
+          currentParent.userId !== parent.userId ||
+          currentParent.tenantId !== parent.tenantId ||
+          currentParent.authMethod !== parent.authMethod
+        )
+          continue;
+      }
+
+      // The latest ceiling caps whatever the person's membership resolved to.
+      const permissionCeiling = current.getPermissionCeiling();
       if (permissionCeiling) {
         const allowed = new Set(permissionCeiling);
         permissions = permissions.filter((slug) => allowed.has(slug));
       }
-
-      // Bind identity, tenant and permissions to one authoritative session
-      // state. Routine activity may advance the revision without invalidating
-      // this snapshot; security-bearing field changes require reconstruction.
-      const current = await this.sessionCollection.findValidSession(sessionId);
-      if (!current) return null;
-      if (current.userId !== userId || current.tenantId !== tenantId) continue;
 
       return {
         user,
@@ -456,8 +509,8 @@ export class SessionService {
         permissions,
         tenantAuthorization,
         tenantId,
-        sessionId: session.id as string,
-        authMethod: session.authMethod,
+        sessionId: current.id as string,
+        authMethod: current.authMethod,
         parent,
         permissionCeiling,
         reauthenticatedAt: current.getReauthenticatedAt(),
@@ -494,7 +547,9 @@ export class SessionService {
   }
 
   private async unexpiredSession(sessionId: string): Promise<Session | null> {
-    const live = await this.sessionCollection.findValidSession(sessionId);
+    const live = await this.sessionCollection.findValidSession(sessionId, {
+      markExpired: false,
+    });
     if (live) return live;
     const stored = await this.sessionCollection.get(sessionId);
     return stored?.isRevoked() && !stored.isExpired() ? stored : null;
