@@ -182,9 +182,33 @@ ownership, permissions, ACLs, or path components fail closed. The local
 same driver, custody, and root configuration when application collections open
 another connection; an explicit per-class database override still wins.
 
+On Android and iOS the native host supplies `SMRT_APP_PRIVATE_ROOT`. The
+runtime verifies the canonical private directory, walks from there and
+requires the beside-data lease. Both SQLite opens pass `appPrivateRoot` to
+the protected driver. On iOS, embedded Node must report `ios`, and the host
+must create a dedicated mode-0700 directory under Application Support and
+supply its canonical path. Set `SMRT_DATA_DIR` to a dedicated subdirectory
+such as `<root>/data/<appId>` and `XDG_STATE_HOME` to `<root>/state`. Data
+and state must be strictly inside the boundary. Pass the bundled server
+directory as `sourceRoot` when the embedded process starts in `/`. The
+default source root is the working directory, so a working directory of
+`/` overlaps every possible data root. The installed SQL SDK must support
+iOS custody ([sdk#1696](https://github.com/happyvertical/sdk/issues/1696)).
+A refused protected open stops initialization.
+
+iOS may relocate the entire app sandbox during an upgrade. The runtime keys
+its state directory by the application ID and the data path relative to the
+verified private root. The default session cookie name uses the relative
+state path so an existing valid session can survive the same move. Keep the
+same relative data and state paths across upgrades. The relocated installation
+must still have matching data and state records and the original seed. A
+data-only copy or an unrelated record does not establish custody. Experimental
+builds that used absolute path hashes have no automatic migration.
+
 The application secret is published by atomically linking a fully written,
-synced mode-0600 temporary file into place. Concurrent installers validate and
-reuse the one winning value; an incomplete or malformed existing secret is
+synced mode-0600 temporary file into place. Android uses a rename under the
+initialization lock. Concurrent installers validate and reuse the one winning
+value. An incomplete or malformed existing secret is
 rejected rather than overwritten, and stale interrupted temporary files are
 removed after a complete value is durably available.
 
@@ -617,10 +641,10 @@ both the data root and the state root (a VM or home-directory image), a copy
 made before the records existed, and two operators who each assert `restore`
 from one backup are not detectable offline; the later primary-writer relay
 compares `epoch` and `activationId` to catch them (equal epochs with different
-activations are a conflict). The state root is keyed by the data-root path as
-spelled, so a differently cased alias of one macOS path is a different
-location. Declarations run `smrt-app-runtime` code under the writer lease; keep
-at most one SQLite writer on a data root (#3379).
+activations are a conflict). On macOS the state root is keyed by the data-root
+path as spelled, so a differently cased alias is a different location.
+Declarations run `smrt-app-runtime` code under the writer lease; keep at most
+one SQLite writer on a data root (#3379).
 
 ### Vault primary writer and restore-latest
 

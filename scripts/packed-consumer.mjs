@@ -28,7 +28,7 @@ function hasCleanAncestors(directory) {
   }
 }
 /** Preserve project-reference resolution without adding unselected runtime packages. */
-export function copyPackedProducerSupportFiles(root, producer, selectedPackages = []) {
+export function copyPackedProducerSupportFiles(root, producer) {
   for (const entry of readdirSync(resolve(root, 'packages'), { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const source = resolve(root, 'packages', entry.name);
@@ -45,11 +45,11 @@ export function copyPackedProducerSupportFiles(root, producer, selectedPackages 
     mkdirSync(dirname(resolve(producer, verifier)), { recursive: true });
     copyFileSync(resolve(root, verifier), resolve(producer, verifier));
   }
-  // mobile-contract prepack verifies these checked-in sibling outputs. They
-  // are build evidence, not an additional runtime package in the consumer.
-  if (selectedPackages.includes('@happyvertical/smrt-mobile-contract')) {
-    const contract = 'packages/smrt-mobile/src/commonMain/kotlin/com/happyvertical/smrt/mobile/contract';
-    cpSync(resolve(root, contract), resolve(producer, contract), { recursive: true });
+  // The shared Vite config imports this build helper even for standalone web clients.
+  const helper = 'packages/core/src/utils/import-workspace-module.ts';
+  if (existsSync(resolve(root, helper))) {
+    mkdirSync(dirname(resolve(producer, helper)), { recursive: true });
+    copyFileSync(resolve(root, helper), resolve(producer, helper));
   }
 }
 
@@ -156,7 +156,7 @@ export function createPackedConsumer({ root, packageNames, evidence, consumerDep
       if (entry.isFile() && (entry.name === 'package.json' || entry.name === 'pnpm-workspace.yaml' || entry.name === 'pnpm-lock.yaml' || entry.name === 'AGENTS.md' || /^(tsconfig.*\.json|vite\.config\..+)$/.test(entry.name)))
         copyFileSync(resolve(root, entry.name), resolve(producer, entry.name));
     }
-    copyPackedProducerSupportFiles(root, producer, [...selected.keys()]);
+    copyPackedProducerSupportFiles(root, producer);
     cpSync(resolve(root, 'scripts'), resolve(producer, 'scripts'), { recursive: true });
     // prepack re-ships the committed OKF pages (#4689) from docs/knowledge.
     cpSync(resolve(root, 'docs/knowledge'), resolve(producer, 'docs/knowledge'), { recursive: true });

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-budgets",
-  "version": "0.81.7",
+  "version": "0.83.5",
   "description": "Planned-money budgets for the smrt framework: approval-bound revisions, a deny-by-default spend check, and committed/spent/remaining positions",
   "type": "module",
   "main": "./dist/index.js",

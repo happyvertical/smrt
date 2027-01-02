@@ -41,7 +41,7 @@ export interface ApplierOptions {
 export interface AppliedBody {
   ok: true;
   dir: string;
-  mode: 'new' | 'update';
+  mode: 'new';
   installed: boolean;
   added: string[];
   /** Template-repository files left out of the new project. */

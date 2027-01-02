@@ -48,8 +48,9 @@ Within an explicit core `withPageReadScope()`, catalog scope entry and
 permission resolution can reuse identical tenant, membership, tenant override, role
 grant, and permission slug SQL reads on the same executor. Collection
 interceptors, catalog authorizers and the final
-permission calculation still run per call. Session admission and
-transaction-bound reads query live.
+permission calculation still run per call. Session admission, session revalidation and
+transaction-bound reads query live. Revalidation ignores the page's earlier
+membership and grant rows without recording activity or extending the session.
 
 ## Permission precedence
 

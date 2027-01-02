@@ -30,10 +30,14 @@ Read the package's `AGENTS.md` and [framework map](CONTEXT-MAP.md).
 
 ## Architecture orientation
 
-Use [architecture discovery](agents/architecture-discovery.md) for design and
-package fit, and the [app starter guide](agents/start-app.md) for app creation
-and UI rebuilds. Choose Kitchen for explicit recipe or Cookbook composition and
-scaffolding. Start routine app changes in the local guidance and code.
+Apply [ADR 0007](docs/adr/0007-framework-and-application-boundaries.md).
+Apps own composition and policy. Justify why the app or its SDK cannot
+own proposed SMRT work. One app per shell. Cookbooks end at generation.
+
+Use [architecture discovery](agents/architecture-discovery.md) for package
+fit and the [app starter guide](agents/start-app.md) for new apps and UI
+rebuilds. Use Kitchen for recipe planning and scaffolding. Start routine
+edits with local guidance and code.
 
 ## Validation
 
@@ -73,5 +77,4 @@ linked `agents/<module>.md`. No nested AGENTS (ancestry is additive).
 [WORKFLOW.md](WORKFLOW.md) routes to the lifecycle skills (`implement`, `claim-issue`,
 `review-cycle`, `ship`, `resolve`); Work/buzz variants need an explicit Work tracker.
 
-Capabilities belong in the owning package or SDK, never a downstream helper. Knowledge commands, artifacts, and freshness:
-[agents/knowledge-artifacts.md](agents/knowledge-artifacts.md).
+See [knowledge commands and freshness](agents/knowledge-artifacts.md).

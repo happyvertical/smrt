@@ -20,6 +20,14 @@ Components consume a Material-3 vocabulary. To keep one vocabulary that always r
 
 Single source of truth: `src/themes/shared.ts` (alias maps) → emitted by `src/themes/css-generator.ts` (JS `ThemeProvider`), mirrored into the static preset CSS (`src/themes/styles/*.css`) and the simple provider (`src/theme/tokens.ts`). `scripts/check-svelte-tokens.mjs` (CI + `pnpm check:svelte-tokens`) fails on any consumed-but-unemitted `--smrt-*` token; `src/themes/__tests__/token-aliases.test.ts` pins the emitted set. Don't introduce new `--smrt-*` names in components without emitting them from a delivery path.
 
+### Theme geometry (#6634)
+
+`Theme.geometry` (`navItemSize`, `tableCellPaddingBlock`, `cardPaddingScale`)
+sets regular-density sizes; compact and touch override it on both delivery
+paths. `AppShell inlineVariables` is passed to its `ThemeProvider` for a
+registered theme that ships its own stylesheet. See the
+[custom theme guide](../../smrt-ui/src/themes/CUSTOM_THEME_GUIDE.md).
+
 ### Palettes (#6137)
 
 `AppShell` takes a `palette` prop (the app's default colour palette id) and passes it to its

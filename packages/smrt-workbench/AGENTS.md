@@ -13,7 +13,9 @@ Shared developer workbench for SMRT packages and consumer projects.
 
 ## Boundaries
 
-- `smrt-playground` continues to own preview discovery/rendering contracts.
+- `smrt-playground` owns preview discovery and rendering. The workbench imports
+  previews for SMRT packages and the inspected app, with the active package
+  scope applied when one is selected.
 - `smrt-dev-mcp` continues to own knowledge freshness, review/architecture
   bundles, and package specialist context generation.
 - Package route modules remain package-owned. Workbench mounts them inline in a

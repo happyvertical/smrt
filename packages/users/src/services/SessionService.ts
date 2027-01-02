@@ -368,7 +368,9 @@ export class SessionService {
   async revalidateSessionContextById(
     sessionId: string,
   ): Promise<SessionContext | null> {
-    return this.resolveSessionContext(sessionId, false);
+    return withoutPageReadScope(() =>
+      this.resolveSessionContext(sessionId, false),
+    );
   }
 
   private async resolveSessionContext(

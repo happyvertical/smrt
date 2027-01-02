@@ -11,11 +11,6 @@ import {
   appLocalDataDir,
   appLogDir,
   assertDesktopPage,
-  assertWorkerMode,
-  probeShellWorker,
-  reportsWorkerMode,
-  SHELL_PROBE_SOURCE,
-  verifyWorkerMode,
   CARGO_LOCK,
   containsLaunchSecretShape,
   desktopPageEvidence,
@@ -270,8 +265,8 @@ test('the wrapper identifier is the configured one unless a valid override is gi
   const configured = 'placeholder.invalid.smrt-desktop-wrapper';
   assert.equal(wrapperIdentifier(configured, undefined), configured);
   assert.equal(
-    wrapperIdentifier(configured, 'com.happyvertical.tricia.debug'),
-    'com.happyvertical.tricia.debug',
+    wrapperIdentifier(configured, 'com.example.notes.debug'),
+    'com.example.notes.debug',
   );
   for (const bad of ['', 'nodots', '../x', 'a/b.c', 'a b.c', '.a.b']) {
     assert.throws(() => wrapperIdentifier(configured, bad), /reverse-domain/, bad);
@@ -807,192 +802,6 @@ test('launch smoke follows only a complete profile choice with a runtime databas
   }
 });
 
-test('fails the smoke when a worker-bundle product falls back to the source worker (smrt#6349)', () => {
-  const auto = { env: { SMRT_APP_SHELL_WORKER: 'auto' } };
-  const body = (workerMode) => JSON.stringify({ ok: true, workerMode });
-  assert.equal(
-    assertWorkerMode(auto, body({ mode: 'bundle', reason: 'verified' })),
-    'worker mode=bundle reason=verified',
-  );
-  assert.throws(
-    () => assertWorkerMode(auto, body({ mode: 'source', reason: 'digest-mismatch' })),
-    /mode=source reason=digest-mismatch/,
-  );
-  assert.throws(() => assertWorkerMode(auto, body(undefined)), /mode=missing/);
-  assert.throws(() => assertWorkerMode(auto, 'not json'), /mode=missing/);
-  // Only members of the closed sets are echoed, never what the body carried,
-  // even a short lowercase word.
-  assert.throws(
-    () => assertWorkerMode(auto, body({ mode: '/Users/x/secret', reason: 'x'.repeat(80) })),
-    /mode=unrecognized reason=unrecognized/,
-  );
-  assert.throws(
-    () => assertWorkerMode(auto, body({ mode: 'hunter', reason: 'secret' })),
-    /mode=unrecognized reason=unrecognized/,
-  );
-  assert.equal(
-    assertWorkerMode(auto, body({ mode: 'bundle', reason: 'secret' })),
-    'worker mode=bundle reason=unrecognized',
-  );
-  for (const reason of ['verified', 'requested', 'missing', 'manifest-invalid', 'version-mismatch', 'digest-mismatch']) {
-    assert.match(
-      assertWorkerMode(auto, body({ mode: 'bundle', reason })),
-      new RegExp(`reason=${reason}$`),
-    );
-  }
-  // A bundle that did not opt in is not checked.
-  assert.equal(assertWorkerMode({ env: {} }, body({ mode: 'source' })), undefined);
-  assert.equal(assertWorkerMode({}, ''), undefined);
-});
-
-test('worker mode: a host that reports is judged on its own body; one that does not is probed (smrt#6349)', async () => {
-  const auto = { env: { SMRT_APP_SHELL_WORKER: 'auto' } };
-  const body = (workerMode) => JSON.stringify({ ok: true, ...(workerMode ? { workerMode } : {}) });
-  const bundle = body({ mode: 'bundle', reason: 'verified' });
-  const source = body({ mode: 'source', reason: 'digest-mismatch' });
-  const never = () => { throw new Error('the probe must not run'); };
-
-  assert.equal(reportsWorkerMode(bundle), true);
-  assert.equal(reportsWorkerMode(body(undefined)), false);
-  assert.equal(reportsWorkerMode('not json'), false);
-  assert.equal(reportsWorkerMode(JSON.stringify({ workerMode: null })), false);
-
-  // Not opted in: nothing to verify, nothing probed.
-  assert.equal(await verifyWorkerMode({ manifest: {}, healthBody: body(undefined), probeShell: never }), undefined);
-
-  // The app shell reports: judged on the report, no probe.
-  assert.deepEqual(
-    await verifyWorkerMode({ manifest: auto, healthBody: bundle, probeShell: never }),
-    ['worker mode=bundle reason=verified'],
-  );
-  // A reported fallback fails closed and is never rescued by a probe.
-  await assert.rejects(
-    verifyWorkerMode({ manifest: auto, healthBody: source, probeShell: async () => bundle }),
-    /mode=source reason=digest-mismatch/,
-  );
-  // A malformed report fails closed too (it is a report, not an absence).
-  await assert.rejects(
-    verifyWorkerMode({ manifest: auto, healthBody: body({ mode: 'hunter' }), probeShell: async () => bundle }),
-    /mode=unrecognized/,
-  );
-
-  // The cookbook host never reports: the packaged shell is probed instead.
-  assert.deepEqual(
-    await verifyWorkerMode({ manifest: auto, healthBody: body(undefined), probeShell: async () => bundle }),
-    ['worker mode=bundle reason=verified (packaged app shell probe)'],
-  );
-  await assert.rejects(
-    verifyWorkerMode({ manifest: auto, healthBody: body(undefined), probeShell: async () => source }),
-    /mode=source reason=digest-mismatch/,
-  );
-  await assert.rejects(
-    verifyWorkerMode({ manifest: auto, healthBody: 'cookbook html', probeShell: async () => body(undefined) }),
-    /mode=missing/,
-  );
-  // A bundle that cannot be shown to boot is not evidence.
-  await assert.rejects(
-    verifyWorkerMode({ manifest: auto, healthBody: body(undefined), probeShell: async () => { throw new Error('the probed app shell exited before health'); } }),
-    /could not be probed \(the host does not report its worker mode\): the probed app shell exited before health/,
-  );
-
-  // --probe-shell probes a host that also reports, and both must be bundle.
-  assert.deepEqual(
-    await verifyWorkerMode({ manifest: auto, healthBody: bundle, probeShell: async () => bundle, forceProbe: true }),
-    ['worker mode=bundle reason=verified', 'worker mode=bundle reason=verified (packaged app shell probe)'],
-  );
-  await assert.rejects(
-    verifyWorkerMode({ manifest: auto, healthBody: bundle, probeShell: async () => source, forceProbe: true }),
-    /mode=source/,
-  );
-});
-
-test('the shell probe is valid ESM that serves the packaged shell handler on PORT', () => {
-  assert.match(SHELL_PROBE_SOURCE, /import\('@happyvertical\/smrt-app-shell\/embed'\)/);
-  assert.match(SHELL_PROBE_SOURCE, /listen\(Number\(process\.env\.PORT\), '127\.0\.0\.1'\)/);
-  const file = join(mkdtempSync(join(tmpdir(), 'probe-syntax-')), 'probe.mjs');
-  writeFileSync(file, SHELL_PROBE_SOURCE);
-  const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
-  assert.equal(check.status, 0, check.stderr);
-});
-
-test('the shell probe starts the packaged shell, returns its health body and leaves nothing behind (smrt#6349)', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'probe-app-'));
-  const app = join(root, 'app');
-  const shell = join(app, 'node_modules', '@happyvertical', 'smrt-app-shell');
-  mkdirSync(shell, { recursive: true });
-  writeFileSync(join(shell, 'package.json'), JSON.stringify({
-    name: '@happyvertical/smrt-app-shell', version: '0.0.0', type: 'module',
-    exports: { './embed': { import: './embed.js' } },
-  }));
-  // A stand-in shell that echoes what the probe handed it, so the test sees
-  // the environment the real shell would boot with.
-  writeFileSync(join(shell, 'embed.js'), `export const handler = (req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
-    if (url.pathname === '/api/_runtime/owner-link') {
-      const known = url.searchParams.get('launch') === process.env.SMRT_DESKTOP_OWNER_LINK_SECRET;
-      if (known) res.setHeader('set-cookie', 'session=owner; Path=/; HttpOnly');
-      return res.writeHead(known ? 302 : 403, known ? { location: '/' } : {}).end();
-    }
-    if (url.pathname === '/setup') {
-      const owner = req.headers.cookie === 'session=owner' && process.env.SMOKE_FAULT !== 'session';
-      return res.writeHead(owner ? 303 : 200, owner ? { location: '/' } : {}).end('<title>Set up</title>');
-    }
-    if (url.pathname === '/') return res.writeHead(303, { location: '/welcome' }).end();
-    if (url.pathname === '/welcome') {
-      if (req.headers.cookie !== 'session=owner') return res.writeHead(403).end();
-      if (process.env.SMOKE_FAULT === 'page') return res.writeHead(409).end('<title>URL_INVALID</title>');
-      if (process.env.SMOKE_FAULT === 'cut') { res.writeHead(200, { 'content-length': '99' }); res.write('<title>'); return setTimeout(() => res.destroy(), 50); }
-      return res.end('<title>Welcome</title>');
-    }
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ ok: true, workerMode: { mode: process.env.SMRT_APP_SHELL_WORKER === 'auto' ? 'bundle' : 'source', reason: 'verified' },
-      data: process.env.SMRT_DATA_DIR, home: process.env.HOME, keychain: process.env.SMRT_DESKTOP_KEYCHAIN ?? null }));
-  };`);
-  try {
-    const manifest = { args: ['app/build/index.js'], healthRoute: '/api/_runtime/health', ownerClaimRoute: '/custom/owner', env: { SMRT_APP_SHELL_WORKER: 'auto' } };
-    const body = await probeShellWorker({ manifest, command: process.execPath, workingDirectory: root, timeoutMs: 30000 });
-    const seen = JSON.parse(body);
-    assert.equal(seen.workerMode.mode, 'bundle');
-    assert.equal(seen.keychain, null);
-    assert.notEqual(seen.home, process.env.HOME);
-    assert.ok(seen.data.startsWith(seen.home), 'the data directory is inside the owned scratch home');
-    assert.ok(!existsSync(seen.home), 'the scratch tree is removed');
-    assert.ok(!existsSync(join(app, '.smrt-shell-probe.mjs')), 'the probe file is removed');
-    assert.equal(
-      await verifyWorkerMode({ manifest: { env: manifest.env }, healthBody: '<html>', probeShell: () => probeShellWorker({ manifest, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }) }).then((lines) => lines.length),
-      1,
-    );
-    // Healthy, but unusable after sign-in (smrt#6484): the page fails, the
-    // session is not accepted, or the page is cut off.
-    for (const [fault, message] of [
-      ['page', /^Error: the signed-in page \/welcome answered 409: URL_INVALID$/],
-      ['session', /^Error: the owner session was not accepted \(\/setup answered 200: Set up\)$/],
-      ['cut', /aborted|cut off/],
-    ]) {
-      await assert.rejects(
-        probeShellWorker({ manifest: { ...manifest, env: { ...manifest.env, SMOKE_FAULT: fault } }, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }),
-        message,
-      );
-    }
-    // A shell that cannot start fails the verification, with its reason.
-    rmSync(join(shell, 'embed.js'));
-    await assert.rejects(
-      verifyWorkerMode({ manifest: { env: manifest.env }, healthBody: '<html>', probeShell: () => probeShellWorker({ manifest, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }) }),
-      /could not be probed \(the host does not report its worker mode\): the probed app shell exited before health/,
-    );
-    // A bundle without the shell fails closed, not green.
-    rmSync(join(app, 'node_modules'), { recursive: true });
-    await assert.rejects(
-      probeShellWorker({ manifest, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }),
-      /carries no packaged app shell/,
-    );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-// Node's server drops an idle keep-alive connection after 5 s, and a busy app
-// runs that timer before it reads the request already waiting on the socket.
 test('each smoke request opens its own connection', async () => {
   const sockets = new Set();
   const server = http.createServer((request, response) => {

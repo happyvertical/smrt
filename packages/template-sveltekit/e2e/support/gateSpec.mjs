@@ -34,27 +34,10 @@ export const OWNING_PACKAGE_FILES = Object.freeze({
   'app-runtime': 'src/sveltekit.test.ts',
 });
 
-/**
- * The heavy template files, named so that no shard is held by one file and each
- * shard carries about a third of the suite. `template-3` runs everything else,
- * computed by exclusion, so a new test file can never be left out of every
- * shard; {@link evaluateGate} also asserts that the shards' files are exactly
- * the files the include glob selects, each once.
- *
- * `cookbookHost` and `cookbookApply` are split into several files with the
- * same describe and test titles as the files they replace (#5694).
- */
+/** Named integration tests run separately from the remaining template suite. */
 export const TEMPLATE_SHARD_FILES = Object.freeze({
-  'template-1': [
-    '__tests__/cookbookHost.part1.test.ts',
-    '__tests__/cookbookHost.part2.test.ts',
-    '__tests__/cookbookApply.bakery.integration.test.ts',
-  ],
-  'template-2': [
-    '__tests__/cookbookHost.part3.test.ts',
-    '__tests__/cookbookHost.part4.test.ts',
-    '__tests__/cookbookApply.mechanic.integration.test.ts',
-  ],
+  'template-1': ['__tests__/cookbook-generation.integration.test.ts'],
+  'template-2': ['__tests__/languages-session-ssr.integration.test.ts'],
 });
 
 /**
@@ -72,22 +55,8 @@ export const PARTS = Object.freeze([
 /** The three CI job groups the aggregator reads a result from. */
 export const NEEDS_GROUPS = Object.freeze(['template', 'postgres', 'browser']);
 
-/**
- * Passing-test floors for the files split out of `cookbookHost` and
- * `cookbookApply`. No `REQUIRED_VITEST_CASES` entry guards them, so without a
- * per-file floor a split file that silently ran fewer tests (or none) would
- * pass. The floors sum to the 58 + 4 tests the two files held before the
- * split; adding tests never trips them, removing one has to edit this table.
- */
 export const SPLIT_FILE_MINIMUMS = Object.freeze({
-  '__tests__/cookbookHost.part1.test.ts': 14,
-  '__tests__/cookbookHost.part2.test.ts': 11,
-  '__tests__/cookbookHost.part3.test.ts': 14,
-  '__tests__/cookbookHost.part4.test.ts': 19,
-  '__tests__/cookbookApply.bakery.integration.test.ts': 1,
-  '__tests__/cookbookApply.mechanic.integration.test.ts': 1,
-  '__tests__/cookbookApply.welder.integration.test.ts': 1,
-  '__tests__/cookbookApply.yoga-studio.integration.test.ts': 1,
+  '__tests__/cookbook-generation.integration.test.ts': 1,
 });
 
 /**

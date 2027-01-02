@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-runtime",
-  "version": "0.81.7",
+  "version": "0.83.5",
   "description": "Validated local, self-hosted, and cloud runtime composition for smrt applications",
   "type": "module",
   "main": "./dist/index.js",

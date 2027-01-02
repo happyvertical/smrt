@@ -71,6 +71,7 @@ import {
 } from '@happyvertical/smrt-users/sveltekit';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { applicationPathIdentity } from '../app-private-root.js';
 import {
   resolveApplicationId,
   runtimeConfigurationFingerprint,
@@ -1362,11 +1363,13 @@ export function composeSmrtSvelteKitRuntime(
       .update(
         JSON.stringify([
           applicationId(),
-          resolveApplicationStateRoot({
-            appId: applicationId(),
-            dataDirectory,
-            sourceRoot,
-          }),
+          applicationPathIdentity(
+            resolveApplicationStateRoot({
+              appId: applicationId(),
+              dataDirectory,
+              sourceRoot,
+            }),
+          ),
         ]),
       )
       .digest('hex')

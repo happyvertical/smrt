@@ -20,12 +20,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Files that may declare a runtime-managed database, each with its reason. */
-export const ALLOWED_CALLERS = {
-  'packages/app-shell/src/engine/app-runtime.ts':
-    "The app-shell engine opens each app's app.db here (live, drafts, publish rehearsal, the read-only report worker) and builds its schema from the app definition; core's migrate never runs against it.",
-  'packages/app-shell/src/engine/db/postgres.ts':
-    "The engine's broker-backed PostgreSQL handle builds the app schema from the app definition with its own versioned steps (_app_meta.version), as app-runtime.ts does for SQLite; core's migrate never runs against it.",
-};
+export const ALLOWED_CALLERS = {};
 
 /** Core's definition and its re-exports (the `/migrations` subpath and the `/app-engine` leaf); these name the API without using it. */
 export const DEFINITION_FILES = new Set([

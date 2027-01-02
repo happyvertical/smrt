@@ -47,6 +47,9 @@ describe('agent skill registry', () => {
     );
     expect(skill.skillMarkdown).toContain('build-context');
     expect(skill.skillMarkdown).toContain('TEMPORARY');
+    expect(skill.skillMarkdown).toContain('why the app or its SDK cannot own');
+    expect(skill.skillMarkdown).toContain('One platform shell hosts one app');
+    expect(skill.skillMarkdown).toContain('Cookbooks end at');
   });
 
   it('reports the package version', () => {

@@ -121,6 +121,15 @@ function resolveDiffRange() {
   );
 }
 
+// Published Node tools also ship executable modules outside src/.
+export function isCoverageSource(path) {
+  return (
+    (path.startsWith('src/') || /^(?:bin|lib)\/.+\.[cm]?[jt]s$/.test(path)) &&
+    !/\.(test|spec)\.[cm]?[jt]sx?$/.test(path) &&
+    !/(^|\/)__tests__\//.test(path)
+  );
+}
+
 function touchedSourceByPackage() {
   const range = resolveDiffRange();
   // `--name-status` so we can tell a pure modification (which can't change the
@@ -137,9 +146,7 @@ function touchedSourceByPackage() {
       const m = p.match(/^packages\/([^/]+)\/(.+)$/);
       if (!m) continue;
       const [, pkg, rest] = m;
-      if (!rest.startsWith('src/')) continue;
-      if (/\.(test|spec)\.[cm]?[jt]sx?$/.test(rest)) continue;
-      if (/(^|\/)__tests__\//.test(rest)) continue;
+      if (!isCoverageSource(rest)) continue;
       if (!byPkg.has(pkg)) {
         byPkg.set(pkg, { files: new Set(), onlyModified: true });
       }

@@ -18,6 +18,7 @@ import {
   copyFile,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -96,19 +97,18 @@ async function installGeneratedServerRuntimeStubs(
       join(smrtPackage, 'package.json'),
       JSON.stringify({
         type: 'module',
-        exports: { '.': './index.js', './cookbook/tools': './index.js' },
+        exports: { '.': './index.js' },
       }),
     ),
     writeFile(
       join(smrtPackage, 'index.js'),
-      `export { COOKBOOK_TOOL_NAMES, getCookbookToolService } from ${JSON.stringify(fileURLToPath(new URL('../../dist/cookbook/tools.js', import.meta.url)))};
-export { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure } from ${JSON.stringify(fileURLToPath(new URL('../../dist/runtime-exposure.js', import.meta.url)))}; export const ObjectRegistry = { loadAllManifests() {} }; export function normalizeCustomActionFailure() {} export const SMRT_CUSTOM_ACTION_ERROR_METADATA_KEY = 'smrt';\n${REQUEST_HELPER_EXPORTS}\n`,
+      `export { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure } from ${JSON.stringify(fileURLToPath(new URL('../../dist/runtime-exposure.js', import.meta.url)))}; export const ObjectRegistry = { loadAllManifests() {} }; export function normalizeCustomActionFailure() {} export const SMRT_CUSTOM_ACTION_ERROR_METADATA_KEY = 'smrt';\n${REQUEST_HELPER_EXPORTS}\n`,
     ),
     writeFile(
       join(configPackage, 'package.json'),
       JSON.stringify({
         type: 'module',
-        exports: { '.': './index.js', './cookbook/tools': './index.js' },
+        exports: { '.': './index.js' },
       }),
     ),
     writeFile(
@@ -390,141 +390,22 @@ describe('MCPGenerator - generated output is runnable (#2279)', () => {
   it.each([
     false,
     true,
-  ])('delegates edited model lists/calls to the shared live generator (modular=%s)', async (modular) => {
-    const outputDir = join(tmpDir, modular ? 'app-modular' : 'app-single');
-    await generator.generateServer({
-      outputPath: join(outputDir, 'index.mjs'),
-      modular,
-    });
-    await installGeneratedServerRuntimeStubs(outputDir);
-    const toolsPath = fileURLToPath(
-      new URL('../../dist/cookbook/tools.js', import.meta.url),
-    );
-    const probe = join(outputDir, 'app-probe.mjs');
-    await writeFile(
-      probe,
-      `
-      import {createServer} from './index.mjs';
-      import {setCookbookToolService} from ${JSON.stringify(toolsPath)};
-      const contexts = [];
-      setCookbookToolService({
-        async list() {return [];},
-        async modelTools(context) {
-          contexts.push(context);
-          return {
-            async generateTools() {return [{name:'projects_create',inputSchema:{type:'object',properties:{projectTitle:{type:'string'}}}}];},
-            async handleToolCall(request) {return {content:[{type:'text',text:'Created Garden.'}],structuredContent:{name:request.params.name,title:request.params.arguments.projectTitle}};},
-          };
-        },
-      });
-      const server = await createServer();
-      const listed = await server.handlers.get('tools/list')({});
-      const result = await server.handlers.get('tools/call')({params:{name:'projects_create',arguments:{projectTitle:'Garden'}}});
-      console.log(JSON.stringify({listed,result,contexts}));
-    `,
-    );
-    const { stdout } = await execFileAsync(process.execPath, [probe], {
-      cwd: outputDir,
-      env: {
-        ...process.env,
-        SMRT_MCP_TENANT_ID: 'tenant',
-        SMRT_MCP_USER_ID: 'owner',
-      },
-    });
-    const result = JSON.parse(stdout.trim());
-    expect(result.listed.tools).toEqual([
-      {
-        name: 'projects_create',
-        inputSchema: {
-          type: 'object',
-          properties: { projectTitle: { type: 'string' } },
-        },
-      },
-    ]);
-    expect(result.result.structuredContent).toEqual({
-      name: 'projects_create',
-      title: 'Garden',
-    });
-    expect(result.contexts).toEqual([
-      { surface: 'mcp', tenantId: 'tenant', userId: 'owner' },
-      { surface: 'mcp', tenantId: 'tenant', userId: 'owner' },
-    ]);
-  });
-
-  it.each([
-    false,
-    true,
-  ])('serves installed cookbook tools from the shared service (modular=%s)', async (modular) => {
+  ])('does not import Cookbook hosting adapters (modular=%s)', async (modular) => {
     const outputDir = join(
       tmpDir,
-      modular ? 'cookbook-modular' : 'cookbook-single',
+      modular ? 'no-host-modular' : 'no-host-single',
     );
     await generator.generateServer({
       outputPath: join(outputDir, 'index.mjs'),
       modular,
     });
-    await installGeneratedServerRuntimeStubs(outputDir);
-    const toolsPath = fileURLToPath(
-      new URL('../../dist/cookbook/tools.js', import.meta.url),
-    );
-    const gatePath = fileURLToPath(
-      new URL('../../dist/runtime-exposure.js', import.meta.url),
-    );
-    const probe = join(outputDir, 'cookbook-probe.mjs');
-    await writeFile(
-      probe,
-      `
-      import { createServer } from './index.mjs';
-      import { setCookbookToolService } from ${JSON.stringify(toolsPath)};
-      import { notifyRuntimeExposureChanged } from ${JSON.stringify(gatePath)};
-      let on = true;
-      const contexts = [];
-      const definition = {name:'recipes.search',description:'Installed recipes',inputSchema:{type:'object'},outputSchema:{type:'object'}};
-      setCookbookToolService({
-        async list(context) { contexts.push(context); return on ? [definition] : []; },
-        async invoke(name, args, context) {
-          contexts.push(context);
-          if (!on) throw new Error('forbidden');
-          return {status:'ok',summary:'Found Billing.',recipes:[{id:'billing'}]};
-        },
-      });
-      const server = await createServer();
-      const list = () => server.handlers.get('tools/list')({});
-      const call = () => server.handlers.get('tools/call')({params:{name:'recipes.search',arguments:{query:'send invoices'}}});
-      const offered = (await list()).tools.find(tool => tool.name === 'recipes.search');
-      const result = await call();
-      on = false; notifyRuntimeExposureChanged();
-      const removed = !(await list()).tools.some(tool => tool.name === 'recipes.search');
-      const refused = (await call()).isError;
-      console.log(JSON.stringify({offered,result,removed,refused,contexts,notifications:server.notifications}));
-    `,
-    );
-    const { stdout } = await execFileAsync(process.execPath, [probe], {
-      cwd: outputDir,
-      env: {
-        ...process.env,
-        SMRT_MCP_TENANT_ID: 'tenant',
-        SMRT_MCP_USER_ID: 'owner',
-      },
-    });
-    const result = JSON.parse(stdout.trim());
-    expect(result.offered).toMatchObject({ name: 'recipes.search' });
-    expect(result.result.structuredContent).toMatchObject({
-      summary: 'Found Billing.',
-      recipes: [{ id: 'billing' }],
-    });
-    expect(result.removed).toBe(true);
-    expect(result.refused).toBe(true);
-    expect(result.contexts.length).toBeGreaterThan(0);
-    expect(
-      result.contexts.every(
-        (context: any) =>
-          context.tenantId === 'tenant' &&
-          context.userId === 'owner' &&
-          context.surface === 'mcp',
-      ),
-    ).toBe(true);
-    expect(result.notifications).toContain('notifications/tools/list_changed');
+    for (const file of await readdir(outputDir)) {
+      if (!file.endsWith('.mjs')) continue;
+      const source = await readFile(join(outputDir, file), 'utf8');
+      expect(source).not.toMatch(
+        /cookbook\/tools|getCookbookToolService|__smrtCookbookToolService/,
+      );
+    }
   });
 
   it.each([

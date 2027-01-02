@@ -1,5 +1,101 @@
 # @happyvertical/smrt-product-kit
 
+## 0.83.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.5
+  - @happyvertical/smrt-analytics@0.83.5
+  - @happyvertical/smrt-support-contract@0.83.5
+  - @happyvertical/smrt-users@0.83.5
+  - @happyvertical/smrt-attention@0.83.5
+  - @happyvertical/smrt-ui@0.83.5
+
+## 0.83.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.4
+  - @happyvertical/smrt-analytics@0.83.4
+  - @happyvertical/smrt-support-contract@0.83.4
+  - @happyvertical/smrt-users@0.83.4
+  - @happyvertical/smrt-attention@0.83.4
+  - @happyvertical/smrt-ui@0.83.4
+
+## 0.83.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.3
+  - @happyvertical/smrt-analytics@0.83.3
+  - @happyvertical/smrt-support-contract@0.83.3
+  - @happyvertical/smrt-users@0.83.3
+  - @happyvertical/smrt-attention@0.83.3
+  - @happyvertical/smrt-ui@0.83.3
+
+## 0.83.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.2
+  - @happyvertical/smrt-analytics@0.83.2
+  - @happyvertical/smrt-support-contract@0.83.2
+  - @happyvertical/smrt-users@0.83.2
+  - @happyvertical/smrt-attention@0.83.2
+  - @happyvertical/smrt-ui@0.83.2
+
+## 0.83.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.1
+  - @happyvertical/smrt-analytics@0.83.1
+  - @happyvertical/smrt-support-contract@0.83.1
+  - @happyvertical/smrt-users@0.83.1
+  - @happyvertical/smrt-attention@0.83.1
+  - @happyvertical/smrt-ui@0.83.1
+
+## 0.83.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.0
+  - @happyvertical/smrt-analytics@0.83.0
+  - @happyvertical/smrt-support-contract@0.83.0
+  - @happyvertical/smrt-users@0.83.0
+  - @happyvertical/smrt-attention@0.83.0
+  - @happyvertical/smrt-ui@0.83.0
+
+## 0.82.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.82.0
+  - @happyvertical/smrt-analytics@0.82.0
+  - @happyvertical/smrt-support-contract@0.82.0
+  - @happyvertical/smrt-users@0.82.0
+  - @happyvertical/smrt-attention@0.82.0
+  - @happyvertical/smrt-ui@0.82.0
+
+## 0.81.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.8
+  - @happyvertical/smrt-analytics@0.81.8
+  - @happyvertical/smrt-support-contract@0.81.8
+  - @happyvertical/smrt-users@0.81.8
+  - @happyvertical/smrt-attention@0.81.8
+  - @happyvertical/smrt-ui@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

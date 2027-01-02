@@ -165,3 +165,92 @@ Invariants:
   incremented). The server operation must dedupe on that key.
 - Rows written before #3021 lack `transport` and keep their sync-apply
   meaning, so no IndexedDB schema bump.
+
+## Trusted shell drafts
+
+Use `createShellOutbox()` inside a trusted packaged client for user-created
+work that must survive sign-out and cache clearing. It uses the existing
+IndexedDB outbox engine, retries and leader election in a private submission
+database. The browser or WebView must provide a stable origin, persistent
+private storage and `crypto.randomUUID()`. Keep remote pages in a different
+browser data store without a native bridge. An IndexedDB key isolates
+application contexts only within trusted code. It cannot protect against
+other scripts in the same origin. Clearing app storage or uninstalling can
+still destroy local data.
+
+Mount one outbox per active scope. In this example the host independently
+checks the trusted document and verifies the active principal, tenant and
+destination. Keep credentials and file bytes in the host.
+
+```ts
+import { createShellOutbox } from '@happyvertical/smrt-web';
+
+const owner = sessions.owner;
+const connection = sessions.state.connection;
+if (!owner || !connection) throw new Error('No active connection');
+const scope = {
+  ...connection,
+  app: owner.scope.app,
+  contract: owner.scope.contract,
+  learner: owner.scope.learner,
+  destination: host.destination,
+};
+const outbox = createShellOutbox({
+  scope,
+  async authorize(requested, action, signal) {
+    if (sessions.owner !== owner || !sessions.matches(requested)) return;
+    const verified = await host.verifyCurrentScope(action, signal);
+    if (sessions.owner === owner && sessions.matches(requested)) return verified;
+  },
+  transport: (command, bound, signal) =>
+    host.submitWithReceipt(command, bound, signal),
+});
+owner.onDispose(() => outbox.dispose());
+
+const itemId = await outbox.save({
+  payload: { notes },
+  attachments: [fileId],
+});
+// Publish only when the user chooses to submit.
+await outbox.publish(itemId);
+```
+
+- Choose stable opaque handles for app, connection ID, execution target,
+  installation, principal, tenant, optional learner, destination and contract.
+  Never use a transient token, URL port or build number as identity. A change
+  to any handle opens a different queue. Preserve the original handles across
+  an upgrade. For an incompatible contract, retain a reader for the original
+  version under the original authority. Review old drafts before explicitly
+  creating any replacement. Never silently migrate pending submissions.
+- The host may allow `local` access while offline. It should return the
+  independently verified full scope or `undefined`. A hosted login or an
+  upload token alone cannot enable replay. Replay requires both trusted
+  local access and a fresh `send` authorization. Use a transport bound to
+  that scope throughout the request and honor cancellation. Recheck authority
+  on the server. The [connection controller](application-data.md#shell-connections)
+  handles owner replacement and teardown.
+- `save()` commits JSON data and opaque file handles before returning an ID.
+  Use letters, digits, underscores and hyphens for handles, up to 512
+  characters. Keep native files until acknowledged or explicitly discarded.
+  A failed save must be surfaced to the user. A draft stays private until
+  `publish()` atomically marks it pending. Unsent drafts and rejected or
+  conflicting submissions remain reviewable through `snapshot()` and may be
+  explicitly removed with `discard()`. Pending submissions cannot be discarded
+  because they might already have reached the server.
+- The transport receives `{ payload, attachments, idempotencyKey, attempt }`.
+  Use that same key across retries, including native upload coordination.
+  The destination must commit the submission and deduplication record
+  together, returning `{ status: 'applied', idempotencyKey }` for a successful
+  first or duplicate request. Lost or mismatched receipts retry with backoff.
+  Return `{ status: 'rejected', reason: 'auth_required' }` on expiry. Reconnect
+  triggers replay unless paused for authorization. Call `resume()` after
+  reauthorization or `retry(itemId)` to wake a pending submission.
+- For multiple tabs, use a host supporting Web Locks and BroadcastChannel.
+  A publish, retry or resume in a second tab wakes the lock holder to read
+  the durable queue. It must pass its own current local and send checks.
+  The channel carries only wake and change hints. Hosts without these APIs
+  should mount the outbox in one tab.
+- `subscribe(listener)` signals immediately and on changes. Read
+  `summary()` for counts without materializing draft contents. Pending
+  includes uploading. Dispose on sign-out, tenant change or departure from
+  trusted UI. Await disposal before remounting the same scope.

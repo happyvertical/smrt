@@ -43,8 +43,7 @@ type SlotHost = { [REPORTER_SLOT]?: ErrorReporter };
 
 /**
  * The reporter a previous `initServerErrorReporting` call created in this
- * process, if any. Lets a host (such as `smrt-app-shell`) and the product
- * share one initialisation instead of initialising the SDK twice.
+ * process, if any. It lets a host and the product share one initialisation.
  */
 export function getServerErrorReporter(): ErrorReporter | undefined {
   return (globalThis as SlotHost)[REPORTER_SLOT];
@@ -67,9 +66,8 @@ const NOOP_REPORTER: ErrorReporter = {
  * carry only the redacted exception: no request data, user identity,
  * breadcrumbs or traces. Product privacy terms must match this.
  *
- * Initialises at most once per process: a later call (the product's own after
- * `smrt-app-shell` already did it, or the reverse) returns the first reporter
- * and leaves the SDK alone, so its options are the first caller's.
+ * Initialises at most once per process. Later calls return the first reporter
+ * with the first caller's options.
  */
 export function initServerErrorReporting(
   options: ServerErrorReportingOptions,

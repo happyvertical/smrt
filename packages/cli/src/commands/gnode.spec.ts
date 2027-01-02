@@ -13,16 +13,19 @@ const mockGenerate = vi.fn();
 const mockCleanupGitTemplate = vi.fn();
 const mockDiscoverInstalledTemplates = vi.fn();
 const mockScaffoldMcpAppsPackage = vi.fn();
-const mockConfigureMcpAppsConsumerRegistry = vi.fn();
+const mockConfigureSmrtConsumerRegistry = vi.fn();
 const mockAddMcpAppsRuntime = vi.fn();
 
 vi.mock('./mcp-apps-packaging.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./mcp-apps-packaging.js')>()),
   addMcpAppsRuntime: (...args: any[]) => mockAddMcpAppsRuntime(...args),
-  configureMcpAppsConsumerRegistry: (...args: any[]) =>
-    mockConfigureMcpAppsConsumerRegistry(...args),
   scaffoldMcpAppsPackage: (...args: any[]) =>
     mockScaffoldMcpAppsPackage(...args),
+}));
+
+vi.mock('../utils/consumer-registry.js', () => ({
+  configureSmrtConsumerRegistry: (...args: any[]) =>
+    mockConfigureSmrtConsumerRegistry(...args),
 }));
 
 vi.mock('../loaders/index.js', () => ({
@@ -267,7 +270,7 @@ describe('Gnode Commands', () => {
         outputDir: '/tmp/my-app',
         mcpApps: true,
       });
-      expect(mockConfigureMcpAppsConsumerRegistry).toHaveBeenCalledWith(
+      expect(mockConfigureSmrtConsumerRegistry).toHaveBeenCalledWith(
         '/tmp/my-app',
       );
       expect(mockAddMcpAppsRuntime).toHaveBeenCalledWith(

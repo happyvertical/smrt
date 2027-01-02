@@ -131,7 +131,7 @@ test('affecting core selects BOTH of its halves, matched on the owning package (
 test('the union of units is every test:postgres package, split ones as their tasks, from package.json (#5649, #5664)', async () => {
   const manifests = await readPostgresManifests(root);
   const withScript = manifests.filter((m) => typeof m.scripts?.['test:postgres'] === 'string').map((m) => m.name).sort();
-  assert.ok(withScript.includes(CORE) && withScript.includes('@happyvertical/smrt-app-shell'));
+  assert.ok(withScript.includes(CORE));
   const shards = ['ingestion', 'remaining:1/3', 'remaining:2/3', 'remaining:3/3'];
   const units = shards.flatMap((shard) => selectPostgresShard(manifests, shard).selected).sort();
   const expected = withScript
@@ -154,21 +154,4 @@ test('a test:postgres package in no unit fails; a split package missing a half f
     delete broken.scripts[missing];
     assert.throws(() => selectPostgresShard([suite(INGESTION), broken, suite('a')], 'remaining'), new RegExp(`Missing ${missing}`));
   }
-});
-
-test('affecting app-shell selects every one of its units; a missing unit script fails (#5664)', () => {
-  const APP_SHELL = '@happyvertical/smrt-app-shell';
-  const tasks = SPLIT_POSTGRES_UNITS[APP_SHELL];
-  assert.ok(tasks.length >= 2);
-  const shell = () => ({ name: APP_SHELL, scripts: { 'test:postgres': 'aggregate', ...Object.fromEntries(tasks.map((task) => [task, 'unit'])) } });
-  const manifests = [suite(INGESTION), shell(), coreSuite(), ...['a', 'b', 'c', 'd', 'e'].map(suite)];
-  const selected = [1, 2, 3].flatMap((i) => selectPostgresShard(manifests, `remaining:${i}/3`, [APP_SHELL]).selected);
-  assert.deepEqual(selected.sort(), tasks.map((task) => `${APP_SHELL}#${task}`).sort());
-  for (const missing of tasks) {
-    const broken = shell();
-    delete broken.scripts[missing];
-    assert.throws(() => selectPostgresShard([suite(INGESTION), broken, suite('a')], 'remaining'), new RegExp(`Missing ${missing}`));
-  }
-  // A unit dropped from the table leaves the aggregate uncovered only if no unit remains.
-  assert.deepEqual(uncoveredPostgresPackages([APP_SHELL], []), [APP_SHELL]);
 });

@@ -1,7 +1,6 @@
 import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { mount, tick, unmount } from 'svelte';
 import { expect, it, vi } from 'vitest';
-import { messageCatalog as shell } from '../../../app-shell/src/i18n/catalog.js';
 import { messageCatalog as workbench } from '../../../smrt-workbench/src/i18n/catalog.js';
 import type { SmrtWorkbenchProject } from '../../../smrt-workbench/src/types.js';
 import Harness from './NeutralHarness.svelte';
@@ -16,23 +15,16 @@ const project: SmrtWorkbenchProject = {
   api:{objectNames:['HostRecord'],objects:[{name:'HostRecord',typedocPath:'/host/docs/HostRecord.html',fields:[]}],restEndpoints:[],cliCommands:[],mcpTools:[],endpointCount:0,routeFiles:[]},
  }],
 };
-const messages=(locale:string)=>Object.fromEntries([...shell.messages,...workbench.messages].filter(m=>m.locale===locale).map(m=>[m.key,m.template]));
-it('localizes captions while preserving example URLs, draft inputs, brand names, API IDs and TypeDoc paths',async()=>{
+const messages=(locale:string)=>Object.fromEntries(workbench.messages.filter(m=>m.locale===locale).map(m=>[m.key,m.template]));
+it('localizes captions while preserving brand names, API IDs and TypeDoc paths',async()=>{
  vi.stubGlobal('matchMedia',()=>({matches:false,addEventListener(){},removeEventListener(){}}));
  const target=document.createElement('div');document.body.append(target);
  const store=createI18nContext({locale:'en',messages:messages('en')});
  const instance=mount(Harness,{target,props:{store,project}});
  try{
   await tick();
-  const input=target.querySelector<HTMLInputElement>('[data-test="access"] input[type="text"]')!;
-  expect(input.placeholder).toBe('https://example.com');
-  input.value='https://my-customer.example';input.dispatchEvent(new Event('input',{bubbles:true}));
   expect(target.textContent).toContain('TypeDoc: docs/HostRecord.html');
   store.snapshot={locale:'es',messages:{...messages('es'),'workbench.api.typedoc_path':'Referencia TypeDoc: {path}'}};await tick();
-  expect(input.placeholder).toBe('https://example.com');
-  expect(input.value).toBe('https://my-customer.example');
-  expect(target.querySelector('[data-test="access"] code')?.textContent).toBe('https://example.com');
-  expect(target.textContent).toContain('https://host.example');
   expect(target.textContent).toContain('Referencia TypeDoc: docs/HostRecord.html');
   expect(target.querySelector('[aria-label="smrt"]')).not.toBeNull();
   expect(target.textContent).toContain('smrt');

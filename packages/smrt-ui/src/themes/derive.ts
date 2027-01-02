@@ -22,6 +22,7 @@ import type {
   SurfaceLadder,
   Theme,
   ThemeDensity,
+  ThemeGeometry,
 } from './types.js';
 
 export const defaultStateLayers: StateLayers = {
@@ -155,6 +156,47 @@ export function baselineTokens(
     schemeDuration: defaultSchemeDuration,
     fontFeatureSettings: defaultFontFeatureSettings,
   };
+}
+
+/** The token each {@link ThemeGeometry} field sets, with its default. */
+function geometryTokens(
+  prefix: string,
+): Record<keyof ThemeGeometry, [name: string, fallback: string]> {
+  return {
+    cardPaddingScale: [`${prefix}-card-padding-scale`, '1'],
+    navItemSize: [`${prefix}-nav-item-size`, '2.25rem'],
+    tableCellPaddingBlock: [
+      `${prefix}-table-cell-padding-block`,
+      `var(${prefix}-spacing-3)`,
+    ],
+  };
+}
+
+function geometryVariables(
+  geometry: ThemeGeometry | undefined,
+  prefix: string,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(geometryTokens(prefix)).map(([key, [name, fallback]]) => [
+      name,
+      geometry?.[key as keyof ThemeGeometry] ?? fallback,
+    ]),
+  );
+}
+
+/**
+ * The default values of the tokens `geometry` overrides: touch density has no
+ * scale of its own, so it restores these.
+ */
+export function generateGeometryResetVariables(
+  geometry: ThemeGeometry | undefined,
+  prefix = '--smrt',
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(geometryTokens(prefix))
+      .filter(([key]) => geometry?.[key as keyof ThemeGeometry] !== undefined)
+      .map(([, token]) => token),
+  );
 }
 
 /** Flat `--prefix-*` map for the premium-baseline families. */
@@ -296,9 +338,7 @@ export function generateBaselineVariables(
     [`${prefix}-compact-control-target-min`]: '0px',
     // Neutral table and shell geometry; components may consume these defaults
     // without knowing which density/preset selected them.
-    [`${prefix}-card-padding-scale`]: '1',
-    [`${prefix}-nav-item-size`]: '2.25rem',
-    [`${prefix}-table-cell-padding-block`]: `var(${prefix}-spacing-3)`,
+    ...geometryVariables(theme.geometry, prefix),
     [`${prefix}-table-row-min-height`]: '0px',
     [`${prefix}-shell-header-size`]: '3.5rem',
     [`${prefix}-shell-rail-size`]: '4.25rem',

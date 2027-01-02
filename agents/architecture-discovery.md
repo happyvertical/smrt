@@ -1,5 +1,9 @@
 # SMRT architecture discovery
 
+Start with [framework and application ownership](../docs/adr/0007-framework-and-application-boundaries.md).
+For new or extended framework features, record the independent contract and
+why the application or its SDK cannot own it. Reuse alone is insufficient.
+
 Read the [context map](../CONTEXT-MAP.md), the generated
 [component map](../docs/knowledge/components/index.md), and the
 [intent map](../docs/knowledge/intents/index.md) before designing a system or

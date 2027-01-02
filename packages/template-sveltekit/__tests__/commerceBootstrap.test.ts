@@ -25,40 +25,20 @@ describe('optional commerce tenant bootstrap', () => {
   it('does nothing when the app has not installed commerce', async () => {
     const root = mkdtempSync(join(tmpdir(), 'template-commerce-'));
     roots.push(root);
-    const loadCookbook = vi.fn();
     await expect(
-      bootstrapCommerceTenant(db, 'tenant-1', { root, loadCookbook }),
+      bootstrapCommerceTenant(db, 'tenant-1', { root }),
     ).resolves.toBeNull();
-    expect(loadCookbook).not.toHaveBeenCalled();
   });
 
-  it('passes the app cookbook to ensureCommerceTenant for the new tenant', async () => {
-    const policies = [{ objectRef: 'x', fieldName: 'y' }];
-    const ensureCommerceTenant = vi.fn(async (_db, tenantId: string) => ({
-      tenantId,
-    }));
-    await expect(
-      bootstrapCommerceTenant(db, 'tenant-1', {
-        root: '/app',
-        loadCommerce: async () => ({ ensureCommerceTenant }),
-        loadCookbook: async () => ({ policies }),
-      }),
-    ).resolves.toEqual({ tenantId: 'tenant-1' });
-    expect(ensureCommerceTenant).toHaveBeenCalledWith(db, 'tenant-1', {
-      cookbook: { policies },
-    });
-  });
-
-  it('bootstraps without a cookbook when the app has none', async () => {
+  it('bootstraps the tenant after resolving the installed provider', async () => {
     const ensureCommerceTenant = vi.fn(async (_db, tenantId: string) => ({
       tenantId,
     }));
     await bootstrapCommerceTenant(db, 'tenant-1', {
       root: '/app',
       loadCommerce: async () => ({ ensureCommerceTenant }),
-      loadCookbook: async () => undefined,
     });
-    expect(ensureCommerceTenant).toHaveBeenCalledWith(db, 'tenant-1', {});
+    expect(ensureCommerceTenant).toHaveBeenCalledWith(db, 'tenant-1');
   });
 
   it('propagates a bootstrap failure to the caller', async () => {
@@ -70,7 +50,6 @@ describe('optional commerce tenant bootstrap', () => {
             throw new Error('schema missing');
           },
         }),
-        loadCookbook: async () => undefined,
       }),
     ).rejects.toThrow('schema missing');
   });

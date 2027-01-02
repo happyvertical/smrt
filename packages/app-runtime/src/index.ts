@@ -50,6 +50,7 @@ import {
   UserStatus,
 } from '@happyvertical/smrt-users';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
+import { assertIosStorageRoot } from './app-private-root.js';
 import {
   type CloudLinkChallenge,
   CloudLinkError,
@@ -771,6 +772,7 @@ export function resolveLocalRuntimePaths(
   if (options.dataDirectory === undefined)
     assertAllowedStateBase(defaultRoot, runtimePlatform);
   const root = resolve(options.dataDirectory ?? resolve(defaultRoot, appId));
+  assertIosStorageRoot(root);
   const sourceRoot = resolveSourceRoot(options);
 
   if (

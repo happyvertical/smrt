@@ -33,7 +33,11 @@ import type {
   DatabaseInterface,
   SecureSqliteWindowsCustody,
 } from '@happyvertical/sql';
-import { appPrivateRoot, custodyPathComponents } from './app-private-root.js';
+import {
+  appPrivateRoot,
+  assertIosStorageRoot,
+  custodyPathComponents,
+} from './app-private-root.js';
 import { custodyContext } from './custody-context.js';
 import type {
   LocalRuntimePaths,
@@ -191,6 +195,7 @@ async function preflightLocalApplicationRootOnce(
     preflightWindowsRoot(root, sourceRoot, appId);
     return;
   }
+  assertIosStorageRoot(root);
   requireNoFollowSupport();
   const canonicalSourceRoot = await realpath(sourceRoot);
   const currentUid = process.getuid?.();
@@ -208,7 +213,7 @@ async function preflightLocalApplicationRootOnce(
     );
   }
 
-  // Inside an Android app's private directory everything belongs to the app;
+  // Inside a mobile app's private directory everything belongs to the app;
   // elsewhere the walk crosses directories the system owns.
   const trustSystemOwner = appPrivateRoot() === undefined;
   let rootExists = true;
@@ -648,13 +653,14 @@ export async function acquireInitializationLock(
     .digest('hex')
     .slice(0, 32);
 
+  assertIosStorageRoot(root);
   const besideData = await prepareDataParentLeaseRoot(
     root,
     lockKey,
     currentUid,
   );
   if (appPrivateRoot() !== undefined) {
-    // Android: an app has no shared `/tmp`, and no older release that locks
+    // Mobile: an app has no shared `/tmp`, and no older release that locks
     // one ever ran here. The beside-data lease is the only one, so it must
     // be available.
     if (besideData === null) {
@@ -1066,7 +1072,7 @@ async function acquireInitializationDatabaseLease(
       custodyRoot,
       lockOnly,
       timeout: INITIALIZATION_LOCK_TIMEOUT_MS,
-      // Android only; the Windows lease has its own path and its verifier is
+      // Mobile only; the Windows lease has its own path and its verifier is
       // a function, which cannot cross into the worker.
       secureFile: boundary === undefined ? {} : { appPrivateRoot: boundary },
       sqlModuleUrl: import.meta.resolve('@happyvertical/sql'),
@@ -1346,8 +1352,14 @@ export async function ensureApplicationSecret(
       await beforePublish(deriveLocalInstallationIdentity(secret));
 
     try {
-      if (appPrivateRoot() === undefined) await link(temporaryPath, path);
-      else await renameIfAbsent(temporaryPath, path);
+      if (
+        appPrivateRoot() !== undefined &&
+        custodyContext().platform === 'android'
+      ) {
+        await renameIfAbsent(temporaryPath, path);
+      } else {
+        await link(temporaryPath, path);
+      }
       created = true;
     } catch (error) {
       if (!isFileAlreadyExists(error)) throw error;
@@ -1740,7 +1752,7 @@ function isWindowsCustody(): boolean {
  * What this platform adds to `@happyvertical/sql`'s `secureFile` for this
  * runtime. On Windows, the `windowsCustody` verifier that applies the runtime's
  * own custody rule (W3/W4/W6 on the database's directory chain and file, see
- * {@link createWindowsDatabaseVerifier}); on Android, the app's private
+ * {@link createWindowsDatabaseVerifier}); on Android and iOS, the app's private
  * directory; nothing elsewhere, so the option object a macOS or Linux host
  * passes the SDK is unchanged. Every place that opens the secure database
  * spreads this into its `secureFile`.
@@ -1750,7 +1762,10 @@ export function platformSecureFileCustody(paths: {
   database: string;
 }): { windowsCustody?: SecureSqliteWindowsCustody; appPrivateRoot?: string } {
   const boundary = appPrivateRoot();
-  if (boundary !== undefined) return { appPrivateRoot: boundary };
+  if (boundary !== undefined) {
+    assertIosStorageRoot(paths.root);
+    return { appPrivateRoot: boundary };
+  }
   if (!isWindowsCustody()) return {};
   return {
     windowsCustody: {

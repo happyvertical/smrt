@@ -1,5 +1,10 @@
 # @happyvertical/smrt-desktop
 
+Shared implementation behind `smrt-windows`, `smrt-macos` and `smrt-linux`.
+The platform packages own their target triples, installer policy and native
+feature availability. The common supervisor and builder apply the selected
+policy and enforce the sidecar and release contracts.
+
 The sidecar manifest is shared by the desktop runtime bundler and supervisor.
 Its v1 wire format (including optional `env` and `ownerClaimRoute`, reserved
 supervisor env names, the `buildSidecarEnv` helper, duplicate-key rejection,
@@ -40,12 +45,6 @@ signature until `scripts/update-node-pins.mjs` is run with `gpg`; each pin's
 provenance is recorded in the report and `--require-verified-pins` refuses an
 unverified one (a test fails if a pin says `gpg-verified` without evidence).
 
-The optional `worker_bundle` stage (`"workerBundle": true`, smrt#6349) builds
-the app shell's split worker bundle with esbuild that the CLI passes in
-(`createBundleSeams({ loadEsbuild })`, pinned in smrt-cli): never add esbuild as
-a dependency of this package; the stage runs nothing from the staged tree but
-the built-ins-only recipe. See README "Worker bundle".
-
 `smrt desktop build` is `src/builder` behind the Node-only `./builder` entry
 (never imported by the root; `exports.test.ts` checks); the CLI command stays
 thin. Every effect is a seam (`BuildSeams`), tests never run tauri or cargo,
@@ -72,12 +71,6 @@ unsigned with no secrets, and the signing path refuses to start without every
 secret, a real updater key, a gpg-verified Node pin and a non-placeholder
 product identity. Never add a default, fallback or generated value for any of
 them; the owner inputs still missing are listed in `wrapper/README.md`.
-
-`examples/tricia/smrt-desktop.json` is the Tricia product (the app shell,
-`packages/app-shell`); `wrapper/scripts/build-desktop-app.mjs --app tricia`
-copies the shell's source into an app tree and installs the packed shell as a
-dependency (the shell build marks it external). The shell itself carries no
-product identity. Do not add signing or updater values to the example.
 
 The plugin launcher lives in `src/launcher` behind the Node-only `./launcher`
 entry (the root must never import it; `exports.test.ts` enforces that). It is a
@@ -132,6 +125,8 @@ from source. See README "Idle sleep, folder picker and wrapper exit".
 
 Normal built-app packaging: [agents/built-apps.md](agents/built-apps.md).
 
+Direct apps to their OS package's `./local-inference` and `./managed-inference`
+entries. See the [migration table](README.md#managed-inference-migration).
 Local inference contract types in `src/local-inference` are browser-safe. The
 Node-only `./model-bank` entry owns curated pack state under `SMRT_DATA_DIR`
 in the installed sidecar. Keep SDK transfer injection and backend authority

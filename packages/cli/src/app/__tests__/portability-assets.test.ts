@@ -3,7 +3,7 @@
  * (#3371): the same cases against the CLI's port of the template's
  * portability scripts, so the template can delete its copies.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   appendFileSync,
   chmodSync,
@@ -22,12 +22,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { getDatabase } from '@happyvertical/sql';
 import { afterEach, describe, expect, it } from 'vitest';
-import { exportApplication, importApplication } from '../portability.js';
+import {
+  exportApplication,
+  importApplication,
+  type PortabilityContext,
+} from '../portability.js';
 import {
   bundleContentDigest,
   collectFilesystemAssets,
@@ -110,6 +114,7 @@ const tableDefinitions = [
       id: { primaryKey: true },
       tenant_id: { foreignKey: { table: 'tenants' } },
       owner_profile_id: { foreignKey: { table: 'profiles' } },
+      access_mode: {},
       source_uri: {},
       name: {},
     },
@@ -136,7 +141,7 @@ const createStatements = [
   'CREATE TABLE tenants (id TEXT PRIMARY KEY, slug TEXT NOT NULL)',
   'CREATE TABLE tenant_memberships (id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id), tenant_id TEXT NOT NULL REFERENCES tenants(id), role TEXT NOT NULL)',
   'CREATE TABLE reference_work_items (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), title TEXT NOT NULL, status TEXT NOT NULL)',
-  'CREATE TABLE assets (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), owner_profile_id TEXT NOT NULL REFERENCES profiles(id), source_uri TEXT NOT NULL, name TEXT NOT NULL)',
+  "CREATE TABLE assets (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id), owner_profile_id TEXT NOT NULL REFERENCES profiles(id), source_uri TEXT NOT NULL, name TEXT NOT NULL, access_mode TEXT NOT NULL DEFAULT 'public')",
   'CREATE TABLE reference_work_item_assets (id TEXT PRIMARY KEY, reference_work_item_id TEXT NOT NULL REFERENCES reference_work_items(id), asset_id TEXT NOT NULL REFERENCES assets(id), role TEXT NOT NULL)',
 ];
 
@@ -342,6 +347,93 @@ async function emptyTarget(fixture: FixtureContext, name = 'target') {
   };
 }
 
+const PRIVATE_URI = 'asset-private:/tenant-1/profile-1/file/private-id.bin';
+const PRIVATE_BYTES = Buffer.from([0, 255, 42, 9]);
+const PRIVATE_TABLE =
+  'CREATE TABLE _smrt_test_attachments (locator TEXT PRIMARY KEY, data BLOB NOT NULL)';
+
+async function privateFixture() {
+  const fixture = fixtureContext();
+  const source = await seedSource(fixture);
+  const path = `${fixture.bundlePath}.hvsnap`;
+  const key = randomBytes(32);
+  const privateTransfer: NonNullable<PortabilityContext['privateTransfer']> = {
+    access: {
+      tenantId: 'tenant-1',
+      actorUserId: 'actor-1',
+      ownerProfileId: 'profile-1',
+      assetIds: ['private-id'],
+    },
+    storageTables: ['_smrt_test_attachments'],
+    context: { accountId: 'local-transfer-1' },
+    keys: {
+      async sealingKey() {
+        return {
+          accountId: 'local-transfer-1',
+          deviceId: 'source-device',
+          sequence: 1n,
+          generation: 1n,
+          keyId: '1'.repeat(32),
+          key: Buffer.from(key),
+        };
+      },
+      async openingKey() {
+        return Buffer.from(key);
+      },
+    },
+    driver: {
+      async read(tx, locator) {
+        const row = (
+          await tx.query(
+            'SELECT data FROM _smrt_test_attachments WHERE locator = ?',
+            locator,
+          )
+        ).rows[0];
+        return (row?.data as Uint8Array) ?? null;
+      },
+      async write(tx, locator, bytes) {
+        await tx.query(
+          'INSERT INTO _smrt_test_attachments VALUES (?, ?)',
+          locator,
+          bytes,
+        );
+      },
+      async remove() {
+        throw new Error('Unexpected remove');
+      },
+    },
+  };
+  const db = await getDatabase({ type: 'sqlite', url: source });
+  await db.query(PRIVATE_TABLE);
+  await db.query(
+    "INSERT INTO assets (id, tenant_id, owner_profile_id, source_uri, name, access_mode) VALUES ('private-id', 'tenant-1', 'profile-1', ?, 'Private capture', 'private')",
+    PRIVATE_URI,
+  );
+  await privateTransfer.driver.write(db, PRIVATE_URI, PRIVATE_BYTES);
+  await db.close?.();
+  const target = await emptyTarget(fixture);
+  const dest = await getDatabase({ type: 'sqlite', url: target.databasePath });
+  await dest.query(PRIVATE_TABLE);
+  await dest.close?.();
+  return {
+    source,
+    target,
+    privateTransfer,
+    path,
+    from: {
+      ...portabilityContext(
+        fixture,
+        source,
+        fixture.sourceAssetRoot,
+        fixture.stateRoot,
+      ),
+      privateTransfer,
+      path,
+    },
+    to: { ...target.context, privateTransfer, path },
+  };
+}
+
 function readBundle(fixture: FixtureContext) {
   return JSON.parse(readFileSync(fixture.bundlePath, 'utf8'));
 }
@@ -365,6 +457,56 @@ afterEach(() => {
 });
 
 describe('asset-aware runtime portability', () => {
+  it('refuses legacy builder data before opening the logical export or import database', async () => {
+    const fixture = fixtureContext();
+    await exportFixture(fixture);
+    const bundle = readBundle(fixture);
+    const openDatabase = async () => {
+      throw new Error('the logical database must not be opened');
+    };
+    const source = portabilityContext(
+      fixture,
+      join(fixture.sourceDataRoot, 'app.sqlite'),
+      fixture.sourceAssetRoot,
+      fixture.stateRoot,
+    );
+    const productData = join(fixture.sourceDataRoot, 'user-app');
+    makePrivateDirectory(productData);
+    const builderDb = join(productData, 'app.db');
+    writeFileSync(builderDb, 'product data', { mode: 0o600 });
+    const destination = join(fixture.directory, 'partial-export.json');
+    await expect(
+      exportApplication({ ...source, openDatabase, path: destination }),
+    ).rejects.toThrow(/contains builder data/);
+    expect(existsSync(destination)).toBe(false);
+    expect(readFileSync(builderDb, 'utf8')).toBe('product data');
+
+    const target = await emptyTarget(fixture);
+    writeBundle(fixture.bundlePath, { ...bundle, userApp: { format: 2 } });
+    await expect(
+      importApplication({
+        ...target.context,
+        openDatabase,
+        path: fixture.bundlePath,
+      }),
+    ).rejects.toThrow(/contains builder data/);
+    expect(readdirSync(target.assetRoot)).toEqual([]);
+
+    writeBundle(fixture.bundlePath, bundle);
+    const existingProduct = join(target.context.paths.root, 'user-app');
+    makePrivateDirectory(existingProduct);
+    writeFileSync(join(existingProduct, 'app.db'), 'existing data', {
+      mode: 0o600,
+    });
+    await expect(
+      importApplication({
+        ...target.context,
+        openDatabase,
+        path: fixture.bundlePath,
+      }),
+    ).rejects.toThrow(/contains builder data/);
+  });
+
   it('round-trips the owner, tenant, record, association, bytes, and digest through a mode-0600 bundle', async () => {
     const fixture = fixtureContext();
     const { result } = await exportFixture(fixture);
@@ -554,6 +696,171 @@ describe('asset-aware runtime portability', () => {
       ).toBe(0);
       await db.close?.();
     }
+  });
+
+  it('transfers private bytes and files atomically, with explicit retry into an empty target', async () => {
+    const { source, target, path, from, to, privateTransfer } =
+      await privateFixture();
+    await expect(exportApplication(from)).resolves.toMatchObject({
+      encrypted: true,
+      assetCount: 2,
+    });
+    expect(readFileSync(path).includes(PRIVATE_URI)).toBe(false);
+    expect(readdirSync(dirname(path))).toEqual([basename(path)]);
+    await expect(
+      importApplication({
+        ...to,
+        onImportPhase(phase) {
+          if (phase === 'database-staged') throw new Error('power loss');
+        },
+      }),
+    ).rejects.toThrow('power loss');
+    const db = await getDatabase({ type: 'sqlite', url: target.databasePath });
+    expect((await db.query('SELECT id FROM assets')).rows).toEqual([]);
+    expect(await privateTransfer.driver.read(db, PRIVATE_URI)).toBeNull();
+    await db.close?.();
+    expect(readdirSync(target.assetRoot)).toEqual([]);
+    expect(readdirSync(target.stateRoot)).toEqual([]);
+    await expect(importApplication(to)).resolves.toMatchObject({
+      assetCount: 2,
+    });
+    await expect(importApplication(to)).rejects.toThrow(/not empty/);
+    for (const url of [source, target.databasePath]) {
+      const check = await getDatabase({ type: 'sqlite', url });
+      const row = (
+        await check.query(
+          "SELECT source_uri, access_mode FROM assets WHERE id = 'private-id'",
+        )
+      ).rows[0];
+      expect(row).toEqual({ source_uri: PRIVATE_URI, access_mode: 'private' });
+      expect(
+        Buffer.from(
+          (await privateTransfer.driver.read(check, PRIVATE_URI)) ?? [],
+        ),
+      ).toEqual(PRIVATE_BYTES);
+      await check.close?.();
+    }
+    expect(readdirSync(join(target.assetRoot, 'portable'))).toHaveLength(1);
+  });
+
+  it('keeps backing storage, missing bytes and private filesystem paths out of logical bundles', async () => {
+    const { from, source, path, privateTransfer } = await privateFixture();
+    await expect(
+      exportApplication({
+        ...from,
+        privateTransfer: { ...privateTransfer, storageTables: ['assets'] },
+      }),
+    ).rejects.toThrow('private-transfer-denied');
+    const db = await getDatabase({ type: 'sqlite', url: source });
+    await db.query('DELETE FROM _smrt_test_attachments');
+    await db.close?.();
+    await expect(exportApplication(from)).rejects.toThrow(
+      'private-transfer-denied',
+    );
+    const change = await getDatabase({ type: 'sqlite', url: source });
+    await change.query(
+      "UPDATE assets SET source_uri = (SELECT source_uri FROM assets WHERE access_mode = 'public') WHERE access_mode = 'private'",
+    );
+    await change.close?.();
+    await expect(
+      exportApplication({ ...from, privateTransfer: undefined }),
+    ).rejects.toThrow('private-transfer-required');
+    await expect(exportApplication(from)).rejects.toThrow(
+      /private asset storage locator/,
+    );
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('never exports a second tenant alongside the authorized private owner', async () => {
+    const { source, from, path } = await privateFixture();
+    const db = await getDatabase({ type: 'sqlite', url: source });
+    await db.query(
+      "INSERT INTO tenants (id,slug) VALUES ('other','another-family')",
+    );
+    await db.query("UPDATE reference_work_items SET tenant_id='other'");
+    await db.close?.();
+    await expect(exportApplication(from)).rejects.toThrow(
+      'private-transfer-denied',
+    );
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('refuses another owner, tenant, actor, unauthorized IDs and damaged ciphertext before publication', async () => {
+    const { from, to, path, target, privateTransfer } = await privateFixture();
+    const access = privateTransfer.access;
+    for (const change of [
+      { ownerProfileId: 'foreign' },
+      { tenantId: 'foreign' },
+      { assetIds: [] },
+    ]) {
+      await expect(
+        exportApplication({
+          ...from,
+          privateTransfer: {
+            ...privateTransfer,
+            access: { ...access, ...change },
+          },
+        }),
+      ).rejects.toThrow('private-transfer-denied');
+      expect(existsSync(path)).toBe(false);
+    }
+    await exportApplication(from);
+    const openDatabase = async () => {
+      throw new Error('unexpected database open');
+    };
+    for (const change of [
+      { ownerProfileId: 'foreign' },
+      { tenantId: 'foreign' },
+      { actorUserId: 'foreign' },
+      { assetIds: [] },
+    ]) {
+      await expect(
+        importApplication({
+          ...to,
+          openDatabase,
+          privateTransfer: {
+            ...privateTransfer,
+            access: { ...access, ...change },
+          },
+        }),
+      ).rejects.toThrow(/authorized owner|private-transfer-denied/);
+    }
+    await expect(
+      importApplication({
+        ...to,
+        openDatabase,
+        runtime: runtime('self-hosted', 'postgres'),
+      }),
+    ).rejects.toThrow(/local SQLite/);
+    const damaged = readFileSync(path);
+    damaged[damaged.length - 1] ^= 1;
+    writeFileSync(path, damaged);
+    await expect(importApplication({ ...to, openDatabase })).rejects.toThrow(
+      /snapshot/i,
+    );
+    expect(readdirSync(target.assetRoot)).toEqual([]);
+    expect(readdirSync(target.stateRoot)).toEqual([]);
+  });
+
+  it('refuses an occupied private byte slot and leaves the earlier bytes intact', async () => {
+    const { from, to, target, privateTransfer } = await privateFixture();
+    await exportApplication(from);
+    const db = await getDatabase({ type: 'sqlite', url: target.databasePath });
+    await privateTransfer.driver.write(db, PRIVATE_URI, ASSET_BYTES);
+    await db.close?.();
+    await expect(importApplication(to)).rejects.toThrow(/not empty/);
+    const check = await getDatabase({
+      type: 'sqlite',
+      url: target.databasePath,
+    });
+    expect(
+      Buffer.from(
+        (await privateTransfer.driver.read(check, PRIVATE_URI)) ?? [],
+      ),
+    ).toEqual(ASSET_BYTES);
+    expect((await check.query('SELECT id FROM profiles')).rows).toEqual([]);
+    await check.close?.();
+    expect(readdirSync(target.assetRoot)).toEqual([]);
   });
 
   it('preserves a relative locator through logical export, import, and a move', async () => {

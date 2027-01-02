@@ -3,12 +3,12 @@
  * Copies the committed OKF knowledge pages into each package's publish output
  * (#4689) so a consumer's `smrt docs:agents` can export them without the
  * monorepo checkout, and ships release catalog + capability metadata into
- * `@happyvertical/smrt-cli` and `@happyvertical/smrt-dev-mcp` (#6630).
+ * `@happyvertical/smrt-dev-mcp` (#6630), the CLI’s pinned dependency.
  *
  *   docs/knowledge/components/<unscoped-name>.md -> packages/<dir>/dist/smrt-knowledge.okf.md
- *   docs/knowledge/intents/*.md                 -> packages/{cli,smrt-dev-mcp}/dist/knowledge/intents/
- *   public package metadata and built artifacts -> packages/{cli,smrt-dev-mcp}/dist/knowledge/catalog.json
- *   UI slots, verified service exports, CLI cmds -> packages/{cli,smrt-dev-mcp}/dist/knowledge/capabilities.json
+ *   docs/knowledge/intents/*.md                 -> packages/smrt-dev-mcp/dist/knowledge/intents/
+ *   public package metadata and built artifacts -> packages/smrt-dev-mcp/dist/knowledge/catalog.json
+ *   UI slots, verified service exports, CLI cmds -> packages/smrt-dev-mcp/dist/knowledge/capabilities.json
  *
  * Contract constants mirror `packages/smrt-dev-mcp/src/knowledge/okf-bundle.ts`.
  */
@@ -28,13 +28,6 @@ export const SHIPPED_COMPONENT_PAGE = 'smrt-knowledge.okf.md';
 export const SHIPPED_INTENTS_DIR = join('knowledge', 'intents');
 export const SHIPPED_CATALOG = join('knowledge', 'catalog.json');
 export const SHIPPED_CAPABILITIES = join('knowledge', 'capabilities.json');
-
-// The full, unfiltered intent set ships with the CLI (docs:agents export source)
-// and with smrt-dev-mcp (the trusted duplicate-detection & capability search index).
-const INTENT_HOME_PACKAGES = [
-  '@happyvertical/smrt-cli',
-  '@happyvertical/smrt-dev-mcp',
-];
 
 const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -599,7 +592,7 @@ export function shipPackageKnowledge(packageDir, rootDir = defaultRoot) {
     );
   }
 
-  if (INTENT_HOME_PACKAGES.includes(pkg.name)) {
+  if (pkg.name === '@happyvertical/smrt-dev-mcp') {
     const intentsSource = join(rootDir, 'docs', 'knowledge', 'intents');
     const intentsTarget = join(packageDir, 'dist', SHIPPED_INTENTS_DIR);
     // Replace, never merge: a retired intent page must not linger in dist.
@@ -611,15 +604,22 @@ export function shipPackageKnowledge(packageDir, rootDir = defaultRoot) {
       written.push(join('dist', SHIPPED_INTENTS_DIR, name));
     }
   }
-  if (
-    INTENT_HOME_PACKAGES.includes(pkg.name) &&
-    typeof pkg.version === 'string'
-  ) {
+  if (pkg.name === '@happyvertical/smrt-dev-mcp' && typeof pkg.version === 'string') {
     shipCliCatalog(rootDir, packageDir, pkg.version);
     written.push(
       join('dist', SHIPPED_CATALOG),
       join('dist', SHIPPED_CAPABILITIES),
     );
+  }
+
+  if (pkg.name === '@happyvertical/smrt-cli') {
+    // A rebuild or prepack can reuse dist. Remove the obsolete copies.
+    rmSync(join(packageDir, 'dist', SHIPPED_INTENTS_DIR), {
+      recursive: true,
+      force: true,
+    });
+    rmSync(join(packageDir, 'dist', SHIPPED_CATALOG), { force: true });
+    rmSync(join(packageDir, 'dist', SHIPPED_CAPABILITIES), { force: true });
   }
 
   return written;

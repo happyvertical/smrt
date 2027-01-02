@@ -4,8 +4,7 @@ import type {
   VaultEntitlementSource,
 } from '../app/index.js';
 
-// Startup imports this published entry outside the SvelteKit server bundle, as
-// `./local-help` does. The registry symbol lets both copies see one host.
+// The stable process-wide bridge name lets independent bundles see the same host.
 const slot = Symbol.for('@happyvertical/smrt-app-shell/vault-backup');
 
 /**
@@ -21,7 +20,7 @@ export interface VaultAccountRecords {
 /**
  * What a product supplies to offer vault backup: who the signed-in account is,
  * this device's registered signer, and where the account's key records are
- * published. The shell owns the rest (keys, code, schedule, backup, restore).
+ * published. SMRT supplies key custody, scheduling, backup, and restore.
  */
 export interface VaultBackupHost {
   /**
@@ -49,7 +48,7 @@ const registry = globalThis as Record<symbol, VaultBackupHost | undefined>;
 
 /**
  * Register the product's vault account from trusted startup code, before
- * importing the shell's `./start` or `./embed` entry. Returns its removal.
+ * starting its runtime. Returns its removal.
  */
 export function installVaultBackupHost(host: VaultBackupHost): () => void {
   if (registry[slot]) throw new Error('A vault backup host is already set.');

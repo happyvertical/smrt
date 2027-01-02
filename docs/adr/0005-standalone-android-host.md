@@ -1,5 +1,7 @@
 # ADR 0005: Android runs the desktop server inside the app
 
+> [ADR 0007](0007-framework-and-application-boundaries.md#platform-packages) supersedes the platform ownership below. Use the six platform packages for new work.
+
 - Status: proposed (merging the pull request accepts it)
 - Date: 2026-12-23
 - Issue: #6450

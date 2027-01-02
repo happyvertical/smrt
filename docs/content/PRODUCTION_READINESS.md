@@ -50,25 +50,27 @@ alternate verification use the checks recorded in their workspace disposition.
 [`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
 records the coverage disposition for each workspace path, including nested hosts.
 Following the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529)
-and subsequent activations, the inventory covers **103** workspace members (**101**
-`packages/*` directories plus **2** nested host workspaces). Of these, **60** have
+and subsequent activations, the inventory covers **102** workspace members (**100**
+`packages/*` directories plus **2** nested host workspaces). Of these, **64** have
 enforced line floors (including interim floors for `affiliates` at 12% and `voice`
-at 11%), **25** have assigned tiers and are awaiting floor activation, **10** use
-alternate verification, **5** are `T4` scaffolds, **2** retain line-gate exemptions,
+at 11%), **24** have assigned tiers and are awaiting floor activation, **7** use
+alternate verification, **4** are `T4` scaffolds, **2** retain line-gate exemptions,
 and **1** retains the `types` waiver.
 
-- **Enforced (60):** packages use their tier floor or a measured interim floor
+- **Enforced (64):** packages use their tier floor or a measured interim floor
   (recent activations include `education-ui` T3, `attention` T3, `harness` T2, `smrt-capacitor-app` T1,
-  `smrt-web` T2, `smrt-workbench` T3, and `spreadsheets` T3).
-- **Pending (25):** packages have assigned tiers and package-specific evidence gaps.
+  `smrt-web` T2, `smrt-workbench` T3, and `spreadsheets` T3). The Windows,
+  macOS and Linux target packages enter at T3. Android tooling and its platform
+  entries meet T2 alongside native JVM and packed APK verification.
+- **Pending (24):** packages have assigned tiers and package-specific evidence gaps.
   [#6539](https://github.com/happyvertical/smrt/issues/6539) tracks their floor
   activation. Each pending package must collect coverage over shipped source,
   exclude test fixtures, and verify the required browser or database suites ran.
   CI prevents adding packages to this set.
-- **Alternate (10):** packages use the verification specified in the inventory. This
+- **Alternate (7):** packages use the verification specified in the inventory. This
   includes Gradle and XCTest for native runtimes, and consumer, conformance, or
   browser tests for private fixtures and hosts.
-- **Scaffold (5):** `T4` packages use smoke or consumer checks. Keep scaffold status
+- **Scaffold (4):** `T4` packages use smoke or consumer checks. Keep scaffold status
   visible in package documentation and revisit the tier as the package matures.
 - **Exempt (2):** `smrt-svelte` (T2) and `vitest` (T1) retain line-coverage gate
   exemptions while their component/plugin verification lanes govern quality.
@@ -87,24 +89,22 @@ Not every workspace directory in `packages/*` is a reusable npm domain library.
 `surface-ledger.json`, `.changeset/config.json`, and `scripts/check-standards.mjs`
 classify workspace members into four explicit operational categories (#6632):
 
-- **Reusable npm library & CLI packages (`89` packages in `.changeset/config.json` fixed group alongside `4` deployable hosts/services = `93` publishable workspace packages):**
+- **Reusable npm library & CLI packages (`93` packages in `.changeset/config.json` fixed group alongside `3` deployable hosts/services = `96` publishable workspace packages):**
   Shared L3/L4 framework primitives, domain suites, and platform/provider adapters
   that publish lockstep semver releases to npm.
-- **Deployable applications & services (`4` workspace packages):**
-  `@happyvertical/smrt-app-shell` (SvelteKit adapter-node application host and
-  desktop sidecar), `@happyvertical/smrt-vault-relay` (standalone encrypted backup
+- **Deployable applications & services (`3` workspace packages):**
+  `@happyvertical/smrt-vault-relay` (standalone encrypted backup
   snapshot relay service), `@happyvertical/smrt-playground` (component preview
   application host), and `@happyvertical/smrt-workbench` (package/project developer
   workbench host). These are deployable applications/hosts rather than reusable
   domain-model libraries; downstream consumer applications must not depend on them
   for business-object schemas or services.
-- **Private native wrappers & internal test gates (`7` workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
-  `@happyvertical/smrt-android`, `@happyvertical/smrt-ios`,
-  `@happyvertical/smrt-ios-cloud-session`, `@happyvertical/smrt-mobile` (Kotlin
+- **Private native wrappers & internal test gates (`4` top-level workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
+  `@happyvertical/smrt-ios` (native hosted integration),
+  `@happyvertical/smrt-mobile` (Kotlin
   Multiplatform, Compose, and SwiftUI native targets validated in `mobile.yml`),
   `@happyvertical/smrt-bundle-gate` and `@happyvertical/smrt-mcp-conformance-fixture`
-  (internal CI verification harnesses), plus `@happyvertical/smrt-gnode` (quarantined
-  stub below). `scripts/check-standards.mjs` forbids `"private": true` packages from
+  (internal CI verification harnesses). `scripts/check-standards.mjs` forbids `"private": true` packages from
   entering `.changeset/config.json`'s npm fixed release group.
 - **Sunset compatibility shims & quarantined single-app surfaces:**
   - `@happyvertical/smrt-affiliates`: **Deprecated compatibility shim** over
@@ -112,10 +112,6 @@ classify workspace members into four explicit operational categories (#6632):
     Carries npm `"deprecated"` metadata and `AFFILIATES_SUNSET_TARGET = '1.0.0'`;
     builders and agents must never add new dependencies on `smrt-affiliates`, and
     the package is scheduled for removal at `v1.0.0`.
-  - `@happyvertical/smrt-gnode`: **Quarantined private `0.1.0` stub** (`"private": true`,
-    excluded from npm releases). All methods return empty placeholders; must not be
-    recommended to builders or agents, and requires an approved multi-consumer L3
-    Graduation Gate RFC before any implementation.
   - `@happyvertical/smrt-education` single-app presets (`hearth-catalog-providers.ts`,
     `hearth-class-crunchlabs.ts`, `hearth-easy-peasy-grade4.ts`, `sources/class-crunchlabs*`):
     Neutral catalog feed contracts live in `catalog-provider-feeds.ts` with zero
@@ -312,7 +308,7 @@ validation suite:
 - **Type safety / lint rules** → flip the Biome `packages/*/src/**` overrides
   off → warn → error, package by package, until the blanket override is deleted.
 - **Design tokens & UI primitives** → `--smrt-*` vocabulary (`check-smrt-token-vocabulary.mjs`) and emitted-token parity (`check-svelte-tokens.mjs`, #1431) are hard repo-wide gates; raw literal/primitive scripts (`check-color-literals.mjs`, `check-spacing.mjs`, `check-radius.mjs`, `check-elevation.mjs`, `check-typography.mjs`, `check-z-index.mjs`, `check-raw-primitives.mjs`, #1373/#1589) run in `lefthook.yml` `pre-push` and CI, ratcheting packages into `STRICT_PACKAGES`.
-- **Coverage & policy completeness** → `pnpm check:coverage-policy` (`scripts/coverage-policy.json`, #6529) and `node scripts/check-coverage.mjs --check-tiers` verify all 101 workspace dispositions; any touched package with an enforced floor must meet its effective floor in the `Coverage Gate` CI job (`scripts/check-coverage.mjs`, S6 #1411).
+- **Coverage & policy completeness** → `pnpm check:coverage-policy` (`scripts/coverage-policy.json`, #6529) and `node scripts/check-coverage.mjs --check-tiers` verify all workspace dispositions; any touched package with an enforced floor must meet its effective floor in the `Coverage Gate` CI job (`scripts/check-coverage.mjs`, S6 #1411).
 - **Secret scanning** → `gitleaks` enforced in `Secret Scan (gitleaks)` CI (`.github/workflows/on-pull-request.yml`, `.gitleaks.toml`, #1412) and `lefthook.yml` `pre-commit`.
 - **Dependency risk & waiver expiry** → `pnpm audit --audit-level=high` + `pnpm audit:policy` (`scripts/check-audit-policy.mjs`, `audit-policy.json`, #1413, #2028) enforced in `Dependency Vulnerability Audit` CI.
 - **Security/correctness lint** → the Biome `security` group (`noGlobalEval`,

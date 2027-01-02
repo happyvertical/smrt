@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-profiles",
-  "version": "0.81.7",
+  "version": "0.83.5",
   "description": "Profile management system with relationships, metadata, and reciprocal associations for smrt framework",
   "type": "module",
   "main": "./dist/index.js",

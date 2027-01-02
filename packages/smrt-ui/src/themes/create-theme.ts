@@ -62,6 +62,8 @@ export interface CreateThemeOptions {
   native?: Theme['native'];
   schemeDuration?: string;
   fontFeatureSettings?: string;
+  /** Regular-density nav item, table cell and card geometry */
+  geometry?: Theme['geometry'];
   /** A brand theme whose colours a selected palette must never change */
   fixedPalette?: boolean;
   /** Render palette containers as translucent tints at this alpha per scheme (glass-style) */
@@ -437,6 +439,10 @@ export function createTheme(options: CreateThemeOptions): Theme {
       native: options.native,
       schemeDuration: options.schemeDuration,
       fontFeatureSettings: options.fontFeatureSettings,
+      geometry:
+        baseTheme?.geometry || options.geometry
+          ? { ...baseTheme?.geometry, ...options.geometry }
+          : undefined,
       fixedPalette: options.fixedPalette,
       fontStylesheet: options.fontStylesheet,
       paletteContainerAlpha: options.paletteContainerAlpha,

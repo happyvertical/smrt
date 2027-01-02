@@ -119,7 +119,6 @@ const sidebars: SidebarsConfig = {
         { type: 'doc', id: 'PROJECT_REQUIREMENTS' },
         { type: 'doc', id: 'STYLE_GUIDE' },
         { type: 'doc', id: 'm5-reference-fixture' },
-        { type: 'doc', id: 'gnode' },
         {
           type: 'category',
           label: 'ADRs',

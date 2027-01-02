@@ -15,11 +15,11 @@ import {
   resolveTemplate,
   type TemplateConfig,
 } from '../loaders/index.js';
+import { configureSmrtConsumerRegistry } from '../utils/consumer-registry.js';
 import { generate } from '../utils/generator.js';
 import {
   addMcpAppsRuntime,
   assertMcpAppsPluginName,
-  configureMcpAppsConsumerRegistry,
   scaffoldMcpAppsPackage,
 } from './mcp-apps-packaging.js';
 
@@ -162,7 +162,7 @@ async function runCreateProject(
     });
 
     if (mcpApps || config.name === 'sveltekit')
-      configureMcpAppsConsumerRegistry(outputDir);
+      configureSmrtConsumerRegistry(outputDir);
     if (mcpApps) {
       addMcpAppsRuntime(
         source.type === 'git' ? getGitTemplateDir(config) : source.resolved,

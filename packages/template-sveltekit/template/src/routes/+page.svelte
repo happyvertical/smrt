@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { applicationDescription, applicationTitle } from '#lib/application.js';
 import { M } from '#lib/i18n/messages.js';
 
 const { t } = useI18n();
@@ -8,14 +9,14 @@ import { EmptyState } from '@happyvertical/smrt-ui/layout';
 </script>
 
 <svelte:head>
-  <title>{t(M['app.home.title'])}</title>
+  <title>{applicationTitle ?? t(M['app.home.title'])}</title>
 </svelte:head>
 
 <main class="smrt-template-home__root">
-  <h1>{t(M['app.home.title'])}</h1>
+  <h1>{applicationTitle ?? t(M['app.home.title'])}</h1>
   <EmptyState
     title={t(M['app.home.empty'])}
-    description={t(M['app.home.description'])}
+    description={applicationDescription ?? t(M['app.home.description'])}
   />
 </main>
 

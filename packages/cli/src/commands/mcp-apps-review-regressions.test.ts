@@ -10,8 +10,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { configureSmrtConsumerRegistry } from '../utils/consumer-registry.js';
 import {
-  configureMcpAppsConsumerRegistry,
   scaffoldMcpAppsPackage,
   validateMcpAppsPackage,
 } from './mcp-apps-packaging.js';
@@ -46,13 +46,13 @@ describe('accepted publication regressions', () => {
       join(p, '.npmrc'),
       '@happyvertical:registry=https://npm.happyvertical.com/\n@happyvertical:registry=https://other.invalid/\n',
     );
-    expect(() => configureMcpAppsConsumerRegistry(p)).toThrow();
+    expect(() => configureSmrtConsumerRegistry(p)).toThrow();
     for (const comment of ['# comment', '; comment']) {
       writeFileSync(
         join(p, '.npmrc'),
         `@happyvertical:registry=https://npm.happyvertical.com/ ${comment}\n`,
       );
-      expect(() => configureMcpAppsConsumerRegistry(p)).not.toThrow();
+      expect(() => configureSmrtConsumerRegistry(p)).not.toThrow();
       expect(
         execFileSync('pnpm', ['config', 'get', '@happyvertical:registry'], {
           cwd: p,
@@ -181,6 +181,6 @@ describe('accepted publication regressions', () => {
       join(p, '.npmrc'),
       '@happyvertical:registry=https://npm.happyvertical.com/\n' + line + '\n',
     );
-    expect(() => configureMcpAppsConsumerRegistry(p)).toThrow();
+    expect(() => configureSmrtConsumerRegistry(p)).toThrow();
   });
 });
