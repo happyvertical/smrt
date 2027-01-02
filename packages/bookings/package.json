@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-bookings",
-  "version": "0.84.1",
+  "version": "0.84.2",
   "description": "Operator-managed service reservations for smrt",
   "type": "module",
   "author": "HappyVertical",

@@ -1,5 +1,17 @@
 # @happyvertical/smrt-core
 
+## 0.84.2
+
+### Patch Changes
+
+- ### Features
+  
+  - expose recipe operations, stock protection, packed workers and local intake (#6790) (sdk)
+  - add package-owned named queries and project learner plans (#6741)
+- @happyvertical/smrt-config@0.84.2
+  - @happyvertical/smrt-scanner@0.84.2
+  - @happyvertical/smrt-types@0.84.2
+
 ## 0.84.1
 
 ### Patch Changes

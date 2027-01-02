@@ -1,5 +1,9 @@
 # @happyvertical/smrt-android
 
+## 0.84.2
+
+No changes in this release.
+
 ## 0.84.1
 
 No changes in this release.

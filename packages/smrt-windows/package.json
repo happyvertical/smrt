@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-windows",
-  "version": "0.84.1",
+  "version": "0.84.2",
   "description": "Package a standalone smrt application for Windows",
   "author": "HappyVertical",
   "license": "MIT",

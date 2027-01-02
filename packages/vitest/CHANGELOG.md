@@ -1,5 +1,12 @@
 # @happyvertical/smrt-vitest
 
+## 0.84.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.84.2
+
 ## 0.84.1
 
 ### Patch Changes
