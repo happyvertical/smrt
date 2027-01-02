@@ -66,12 +66,12 @@ packages/<name>/
 | `bin/` | Package exposes a CLI binary |
 | `e2e/` and `playwright.config.ts` | Package has Playwright end-to-end tests |
 
-### Non-TypeScript packages
+### Native platform packages
 
 `packages/smrt-mobile` shares private clients and conformance tests across
 the native hosts. `packages/smrt-ios` provides the SwiftPM products. Both
 npm workspaces are private. `packages/smrt-android` publishes the Android
-build tool, templates and browser client. See `NON_TYPESCRIPT_PACKAGES` in
+build tool, templates and browser client. See `NATIVE_PLATFORM_PACKAGES` in
 `scripts/check-standards.mjs` for their configuration and test exceptions.
 The structural validators run on the normal build path. Android also builds
 its client declarations and runs Vitest with a T2 line floor for its Node
