@@ -62,7 +62,11 @@ export function createCliWorker(
     throw new TypeError('Unsupported CLI worker');
   return {
     id: tool,
+    metadata: { workspaceModes: ['read-write'] },
     async run(input): Promise<WorkerResult> {
+      if (input.job.workspace.mode === 'read-only') {
+        throw new Error('CLI worker requires a read-write workspace');
+      }
       assertCodingWorkspace(input);
       const scoped = await host.prepare(input, tool);
       const confinement = scoped.worktree.confinement;

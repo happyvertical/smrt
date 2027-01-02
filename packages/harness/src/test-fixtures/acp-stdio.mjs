@@ -21,6 +21,12 @@ for await (const line of input) {
   if (!method) {
     if (id === 'permission') denyVerified = message.result?.outcome?.optionId === 'reject';
     if (id === 'unknown') unsupportedVerified = message.error?.code === -32601;
+    if (id === 'perm-card' && active?.customPerm) {
+      update(`perm-outcome:${message.result?.outcome?.optionId ?? message.result?.outcome?.outcome}`);
+      result(active.id, { stopReason: 'end_turn' });
+      active = undefined;
+      continue;
+    }
     if (!(denyVerified || unsupportedVerified)) process.exit(41);
     complete();
     continue;
@@ -31,7 +37,11 @@ for await (const line of input) {
   } else if (method === 'session/new' || method === 'session/load') {
     if (!params.cwd.startsWith('/') || params.mcpServers.length) process.exit(43);
     session = method === 'session/load' ? params.sessionId : 'fixture-session';
-    if (method === 'session/load') { update('provider history should not replay'); result(id, {}); }
+    if (method === 'session/load') {
+      update('provider history should not replay');
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 500, size: 1000, cost: { amount: 0.05, currency: 'USD' } } } });
+      result(id, {});
+    }
     else result(id, { sessionId: session });
   } else if (method === 'session/prompt') {
     if (params.sessionId !== session || active || params.prompt.length !== 1) process.exit(44);
@@ -50,9 +60,46 @@ for await (const line of input) {
       result(id, { stopReason: 'end_turn' });
       continue;
     }
+    if (text === 'usage-partial') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 165, size: 1000, _meta: { usage: { inputTokens: 120, outputTokens: 45 } } } } });
+      result(id, { stopReason: 'end_turn', _meta: { usage: { inputTokens: 120, outputTokens: 45 } } });
+      continue;
+    }
+    if (text === 'usage-split') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 60, size: 1000, cost: { amount: 0.004, currency: 'USD' } } } });
+      result(id, { stopReason: 'end_turn', _meta: { usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 } } });
+      continue;
+    }
+    if (text === 'usage-cum-1') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 100, size: 1000, cost: { amount: 0.01, currency: 'USD' }, _meta: { usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 } } } } });
+      result(id, { stopReason: 'end_turn' });
+      continue;
+    }
+    if (text === 'usage-cum-2') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 200, size: 1000, cost: { amount: 0.03, currency: 'USD' }, _meta: { usage: { inputTokens: 70, outputTokens: 30, totalTokens: 100 } } } } });
+      result(id, { stopReason: 'end_turn' });
+      continue;
+    }
+    if (text === 'usage-loaded-delta') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 550, size: 1000, cost: { amount: 0.065, currency: 'USD' }, _meta: { usage: { inputTokens: 40, outputTokens: 10, totalTokens: 50 } } } } });
+      result(id, { stopReason: 'end_turn' });
+      continue;
+    }
+    if (text === 'usage-full') {
+      result(id, { stopReason: 'end_turn', _meta: { usage: { inputTokens: 200, outputTokens: 80, totalTokens: 280, costUsd: 0.012 } } });
+      continue;
+    }
+    if (text === 'permission-card') {
+      send({ id: 'perm-card', method: 'session/request_permission', params: { sessionId: session, toolCall: { toolCallId: 'card-1', title: 'Run check' }, options: [{ optionId: 'allow', name: 'Allow once', kind: 'allow_once' }, { optionId: 'reject', name: 'Reject once', kind: 'reject_once' }] } });
+      active = { id, customPerm: true };
+      continue;
+    }
     if (text === 'prompt-error') { send({ id, error: { code: -32603, message: 'provider text that must not travel' } }); continue; }
-    if (['slow-cancel', 'error-cancel', 'bad-stop-cancel', 'null-cancel', 'ignore-cancel'].includes(text)) {
-      active = { id, cancel: text };
+    if (['slow-cancel', 'error-cancel', 'usage-error-cancel', 'bad-stop-cancel', 'null-cancel', 'ignore-cancel'].includes(text)) {
+      active = { id, cancel: text === 'usage-error-cancel' ? 'error-cancel' : text };
+      if (text === 'usage-error-cancel') {
+        send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 20, size: 1000, cost: { amount: 0.001, currency: 'USD' }, _meta: { usage: { inputTokens: 15, outputTokens: 5, totalTokens: 20 } } } } });
+      }
       update('holding');
       continue;
     }

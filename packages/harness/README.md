@@ -464,3 +464,45 @@ It makes no provider or live cluster calls.
 - [ACP v1 session setup](https://agentclientprotocol.com/protocol/v1/session-setup)
 - [ACP v1 prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn)
 - [Official TypeScript SDK](https://www.npmjs.com/package/@agentclientprotocol/sdk/v/2.15.0)
+
+## First-party four-tool sandbox worker
+
+`createFirstPartyWorker(profile, host)` composes `@happyvertical/smrt-chat`'s
+`runHeadlessToolTurn` outside the container while executing `bash`, `read`,
+`write`, and `edit` inside any `RemoteSandboxBackend` (`SandboxBackend`):
+
+- Zero model, Work, or forge credentials enter the sandbox (`credentialRef` is
+  forbidden on `FirstPartyWorkerProfile`).
+- Foreground command timeouts stop only the foreground command; background
+  services stay alive across subsequent `bash` calls.
+- Output exceeding `maxToolOutputChars` keeps ~1/3 head and ~2/3 tail, collapses
+  `\r` progress/spinner noise, and writes the full untruncated output inside
+  the sandbox.
+- `edit` returns a unified diff; `read` returns 1-indexed numbered line slices;
+  invalid arguments return actionable `invalid_request` errors listing expected
+  arguments and accept common aliases (`file_path`, `old_string`, `new_string`,
+  `cmd`).
+- The compact system prompt explicitly declares `allowQuestions` (`false` by
+  default so unattended runs never emit blocking questions).
+
+## Non-code jobs, read-only review/investigation, and parked decisions
+
+- `HarnessRegistry.artifactTypes` registers typed `ArtifactDescriptor`s, and
+  `JobKind.artifactPublishers` maps artifact kinds to per-artifact-type
+  publishers without editing orchestrator or foreman core.
+- `createReviewJobKind` and `createInvestigationJobKind` enforce
+  `workspaceMode: 'read-only'` on workers, emit structured `findings` / `report`
+  artifacts published at the foreman boundary (`createReportChecker`,
+  `createFindingsPublisher`), and enforce the writer-cannot-review guard
+  (`assertReviewerNotAuthor`, `selectIndependentReviewer`) preferring a distinct
+  harness/model.
+- When a worker returns `needs-input`, the foreman evaluates policy/context to
+  auto-answer or park the attempt (`status: 'waiting-input'`) while stopping the
+  sandbox allocation. `HarnessOrchestrator.submitAnswer` consumes answers
+  exactly once via `ExternalCodingAgentRuns.answer`, supports `chatReference`
+  and `draftAnswerFromChat` / `confirmDraftedAnswer`, and either resumes the
+  worker or replans on scope-changing `"Other"` answers.
+- `AcpSession` / `createAcpWorker` expose optional usage extraction (keeping
+  unknown counts `null` and attributing `scope: 'exclusive'` per run),
+  `onPermissionRequest` with fail-closed safe denial, and `onSessionOpened` for
+  `loadSession` reconnects.

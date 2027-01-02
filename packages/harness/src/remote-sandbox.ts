@@ -73,16 +73,19 @@ export interface RemoteSandboxBackend {
   stop(handle: RemoteSandboxHandle): Promise<void>;
 }
 
-export interface RemoteSandboxProfile {
+export interface SandboxProfileBase {
   id: string;
   imageRef: string;
-  executable: string;
-  argv: readonly string[];
   workspaceMode: 'read-only' | 'read-write';
   timeoutMs: number;
   maxOutputBytes: number;
   credentialRef?: string;
   cwd?: string;
+}
+
+export interface RemoteSandboxProfile extends SandboxProfileBase {
+  executable: string;
+  argv: readonly string[];
 }
 
 export interface RemoteSandboxBinding {
@@ -110,11 +113,14 @@ export interface RemoteSandboxHost {
   ): Promise<readonly ArtifactReference[]>;
 }
 
-const maxTimeoutMs = 24 * 60 * 60 * 1000;
-const maxOutputBytes = 16 * 1024 * 1024;
+export const maxSandboxTimeoutMs = 24 * 60 * 60 * 1000;
+export const maxSandboxOutputBytes = 16 * 1024 * 1024;
 const maxArgvBytes = 128 * 1024;
 
-function boundedInteger(value: unknown, limit: number): value is number {
+export function boundedPositiveInt(
+  value: unknown,
+  limit: number,
+): value is number {
   return (
     typeof value === 'number' &&
     Number.isSafeInteger(value) &&
@@ -131,7 +137,7 @@ function directArg(value: unknown): value is string {
   );
 }
 
-function workspacePath(value: unknown): value is string {
+export function validSandboxWorkspacePath(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     value.length <= 1024 &&
@@ -185,11 +191,11 @@ export function validateRemoteSandboxProfile(
       maxArgvBytes ||
     (value.workspaceMode !== 'read-only' &&
       value.workspaceMode !== 'read-write') ||
-    !boundedInteger(value.timeoutMs, maxTimeoutMs) ||
-    !boundedInteger(value.maxOutputBytes, maxOutputBytes) ||
+    !boundedPositiveInt(value.timeoutMs, maxSandboxTimeoutMs) ||
+    !boundedPositiveInt(value.maxOutputBytes, maxSandboxOutputBytes) ||
     (Object.hasOwn(value, 'credentialRef') &&
       !identifier(value.credentialRef)) ||
-    (Object.hasOwn(value, 'cwd') && !workspacePath(value.cwd))
+    (Object.hasOwn(value, 'cwd') && !validSandboxWorkspacePath(value.cwd))
   ) {
     throw new TypeError('Invalid remote sandbox profile');
   }
@@ -234,10 +240,16 @@ export function remoteScopeId(input: WorkerInput): string {
     .digest('hex')}`;
 }
 
-export async function assertRemoteAuthority(
+export interface ScopedSandboxHost<P extends SandboxProfileBase> {
+  backend: RemoteSandboxBackend;
+  authorize(input: WorkerInput, profile: P): Promise<boolean>;
+  prepare(input: WorkerInput, profile: P): Promise<RemoteSandboxBinding>;
+}
+
+export async function assertSandboxAuthority<P extends SandboxProfileBase>(
   input: WorkerInput,
-  profile: RemoteSandboxProfile,
-  host: RemoteSandboxHost,
+  profile: P,
+  host: ScopedSandboxHost<P>,
   signal: AbortSignal,
 ): Promise<void> {
   signal.throwIfAborted();
@@ -250,9 +262,18 @@ export async function assertRemoteAuthority(
   if (Date.now() >= input.deadline) throw new Error('Remote attempt expired');
 }
 
-function validateBinding(
-  value: unknown,
+export async function assertRemoteAuthority(
+  input: WorkerInput,
   profile: RemoteSandboxProfile,
+  host: RemoteSandboxHost,
+  signal: AbortSignal,
+): Promise<void> {
+  return assertSandboxAuthority(input, profile, host, signal);
+}
+
+function validateBinding<P extends SandboxProfileBase>(
+  value: unknown,
+  profile: P,
   scopeId: string,
 ): RemoteSandboxBinding {
   const keys = ['scopeId', 'workspaceRef', 'imageRef'];
@@ -296,20 +317,28 @@ export function whileActive<T>(
 }
 
 /** Allocate once, run scoped work, then await authoritative teardown before returning. */
-export async function withRemoteSandbox<T>(
+export async function withScopedSandbox<P extends SandboxProfileBase, T>(
   input: WorkerInput,
-  profile: RemoteSandboxProfile,
-  host: RemoteSandboxHost,
+  profile: P,
+  host: ScopedSandboxHost<P>,
   run: (
     handle: RemoteSandboxHandle,
     signal: AbortSignal,
     scopedInput: WorkerInput,
   ) => Promise<T>,
 ): Promise<T> {
+  if (
+    input.job.workspace.mode === 'read-only' &&
+    profile.workspaceMode !== 'read-only'
+  ) {
+    throw new Error(
+      'Read-only job cannot run with a read-write sandbox profile',
+    );
+  }
   const scopeId = remoteScopeId(input);
   const startedAt = Date.now();
   const remaining = Math.min(profile.timeoutMs, input.deadline - startedAt);
-  if (!boundedInteger(remaining, maxTimeoutMs))
+  if (!boundedPositiveInt(remaining, maxSandboxTimeoutMs))
     throw new Error('Remote attempt expired');
   const deadline = startedAt + remaining;
   const signal = AbortSignal.any([
@@ -318,7 +347,7 @@ export async function withRemoteSandbox<T>(
   ]);
   const scopedInput = { ...input, deadline, signal };
   const authority = () =>
-    assertRemoteAuthority(scopedInput, profile, host, signal);
+    assertSandboxAuthority(scopedInput, profile, host, signal);
   await whileActive(signal, authority);
   const binding = validateBinding(
     await whileActive(signal, () => host.prepare(scopedInput, profile)),
@@ -362,4 +391,18 @@ export async function withRemoteSandbox<T>(
     await host.backend.stop(handle);
     signal.throwIfAborted();
   }
+}
+
+/** Allocate once, run scoped work, then await authoritative teardown before returning. */
+export async function withRemoteSandbox<T>(
+  input: WorkerInput,
+  profile: RemoteSandboxProfile,
+  host: RemoteSandboxHost,
+  run: (
+    handle: RemoteSandboxHandle,
+    signal: AbortSignal,
+    scopedInput: WorkerInput,
+  ) => Promise<T>,
+): Promise<T> {
+  return withScopedSandbox(input, profile, host, run);
 }
