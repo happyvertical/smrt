@@ -1,5 +1,11 @@
 # @happyvertical/smrt-macos
 
+## 0.83.5
+
+### Patch Changes
+
+- @happyvertical/smrt-desktop@0.83.5
+
 ## 0.83.4
 
 ### Patch Changes

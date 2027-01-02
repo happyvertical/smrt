@@ -1,5 +1,21 @@
 # @happyvertical/smrt-core
 
+## 0.83.5
+
+### Patch Changes
+
+- ### Features
+  
+  - preserve native capabilities, server discovery and private transfer (#6785) (mobile)
+  - add native auth.request transport and ./auth + ./updates clients (#6784) (smrt-android)
+  
+  ### Other Changes
+  
+  - test: decouple local role seeding from Capacitor (#6781) (users)
+- @happyvertical/smrt-config@0.83.5
+  - @happyvertical/smrt-scanner@0.83.5
+  - @happyvertical/smrt-types@0.83.5
+
 ## 0.83.4
 
 ### Patch Changes
