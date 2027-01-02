@@ -5,7 +5,7 @@ import { blankNonCode, SKIP_DIRS, TEST_FILE } from './smrt-model-scan.mjs';
 
 // Freeze existing debt alongside the per-file checks. Lower this ceiling
 // when retiring exceptions. A new exception is never an admission path.
-const MAX_LEGACY_REFERENCES = 19;
+const MAX_LEGACY_REFERENCES = 18;
 
 const products =
   /^@(?:(?:tricia|ergot|arthur|hearth)\/|happyvertical\/(?:tricia|ergot|arthur|hearth)(?:[-/]|$))/;

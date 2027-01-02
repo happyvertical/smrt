@@ -1,5 +1,4 @@
 {
-  "app-runtime/src/sveltekit/recipe-transactions.ts → @happyvertical/smrt-core/cookbook/engine": 1,
   "chat/src/assistant-approvals.ts → @happyvertical/smrt-app-shell": 1,
   "cli/package.json → @happyvertical/smrt-desktop": 1,
   "cli/src/commands/doctor-packages.ts → @happyvertical/smrt-capacitor-session": 1,

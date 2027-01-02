@@ -1265,6 +1265,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-runtime#./recipe-transactions",
+    "issue": 6787,
+    "nearest": [
+      "@happyvertical/smrt-app-runtime#./sveltekit"
+    ],
+    "reason": "A worker needs the same transaction, grant, and rollback checks as a SvelteKit mount. Importing ./sveltekit would introduce a server framework into the worker. SvelteKit continues to re-export the coordinator.",
+    "summary": "Shared transaction coordination for nested recipe operations in server and worker hosts."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-runtime#./service-account",
     "issue": 6445,
     "nearest": [
@@ -3117,6 +3127,17 @@
     "name": "@happyvertical/smrt-ingestion#./dto",
     "grandfathered": true,
     "summary": "Subpath ./dto of smrt-ingestion exporting ReceiptResult, IntakeItemDTO, ItemDispositionState, ItemDisposition."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ingestion#./local-intake",
+    "issue": 6787,
+    "nearest": [
+      "@happyvertical/smrt-ingestion#./server",
+      "@happyvertical/smrt-ingestion#./svelte"
+    ],
+    "summary": "Server half of local document intake for a one-owner host: storage, on-device text extraction, owner routes and read-only document tools.",
+    "reason": "Local document intake brings owner sessions, a profile storage directory, HTTP routes and document tools together for external hosts. The ingestion service in ./server stays independent of host concerns. ./svelte contains browser components."
   },
   {
     "kind": "entry-point",
