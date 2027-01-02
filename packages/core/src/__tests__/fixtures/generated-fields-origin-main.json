@@ -25,7 +25,7 @@
         "source/sveltekit/src/routes/api/_events/+server.ts": "c5ef5552735541c2eafa39dba5b2d29c995d425d8030065792db7c3310a70b4c",
         "source/sveltekit/src/routes/api/compat_plain/[id]/+server.ts": "9c7aa929257f1c02c94aa897c13d930d084f76db903bd8f3d3befafa80226293",
         "source/sveltekit/src/routes/api/compat_plain/+server.ts": "f2359de8dba2e353a975266d693d5e3d63f87b4115c6411bd8cf18e5d65a13b2",
-        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "37cf08eaf59771c8819bb1f9cd7bf8b32f90707a9d5db48478600cb45e3e6ea0"
+        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "71ef71d3323776a6d27ec800c263269864237474ab33e1672c76ad40bc97dd71"
       }
     },
     "sti": {
@@ -56,7 +56,7 @@
         "source/sveltekit/src/routes/api/_events/+server.ts": "6fb8ebe41e04ca38aaaabe26d134d089a04bfee454e5968ca09edaa90274f8d3",
         "source/sveltekit/src/routes/api/compatroots/[id]/+server.ts": "dba185a236d21fd491d238a6dc020c637dd1661c5fee319ff9cdcd6624a58476",
         "source/sveltekit/src/routes/api/compatroots/+server.ts": "d368b95e72eb9bdac4a315fc13fb0e1d2e2c15553061cd17ce36f2562dd10a3a",
-        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "cbaa53c181bd1a9dbf69ba46ac01aa8f007307d1302ecdd581d1c2a1365a22a1"
+        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "1f1ac2b5c7887e7704a06c0039712746067497421d3160b601f08346561c8121"
       }
     }
   }
