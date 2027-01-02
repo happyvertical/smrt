@@ -454,11 +454,10 @@ describe('/api/kitchen/cookbook', () => {
         'pnpm app:doctor',
       ]),
     );
+    expect(existsSync(join(project, 'smrt.cookbook.json'))).toBe(false);
     expect(
-      JSON.parse(readFileSync(join(project, 'smrt.cookbook.json'), 'utf-8')),
-    ).toMatchObject({
-      recipes: ['commerce.sales'],
-    });
+      readFileSync(join(project, 'src/lib/application.ts'), 'utf8'),
+    ).toContain('@happyvertical/smrt-commerce');
     const pkg = JSON.parse(
       readFileSync(join(project, 'package.json'), 'utf-8'),
     );
@@ -521,7 +520,9 @@ describe('/api/kitchen/cookbook', () => {
       json(COOKBOOK, { origin, [TOKEN_HEADER]: 'test-token' }),
     );
     expect(response.status).toBe(409);
-    expect((await readJson(response)).errors[0]).toMatch(/not empty/);
+    expect((await readJson(response)).errors[0]).toMatch(
+      /must be absent or empty/,
+    );
   });
 });
 
@@ -601,7 +602,7 @@ describe('runKitchen', () => {
     expect(lines.join('\n')).toContain(`Open ${opened}`);
     expect(lines.join('\n')).not.toMatch(/at http[^\s]*run-token/);
     expect(lines.join('\n')).toContain('Chat is answered by stub (test-model)');
-    expect(existsSync(join(project, 'smrt.cookbook.json'))).toBe(true);
+    expect(existsSync(join(project, 'src/lib/application.ts'))).toBe(true);
   });
 
   it('says so in the terminal when no model is configured', async () => {
@@ -660,7 +661,7 @@ describe('runKitchen', () => {
     expect(() => checkTargetDir(dir)).toThrow(/not empty/);
     writeFileSync(join(dir, 'smrt.cookbook.json'), '{}');
     writeFileSync(join(dir, 'package.json'), '{}');
-    expect(() => checkTargetDir(dir)).not.toThrow();
+    expect(() => checkTargetDir(dir)).toThrow(/not empty/);
     expect(() => checkTargetDir(join(work, 'absent'))).not.toThrow();
   });
 });

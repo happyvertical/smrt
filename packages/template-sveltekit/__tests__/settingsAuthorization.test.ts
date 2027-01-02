@@ -9,7 +9,7 @@ import {
 import {
   createInferenceSettingsPage,
   requireSettingsSession,
-} from "../host/settings.js";
+} from "../template/src/lib/server/inference-settings-page.js";
 const wiring = vi.hoisted(() => ({
   controller: undefined as InferenceSettingsController | undefined,
 }));

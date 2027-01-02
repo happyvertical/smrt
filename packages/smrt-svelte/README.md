@@ -134,6 +134,37 @@ state.
 
 ## Usage
 
+### Connection and offline controls
+
+Mount the optional `ShellControls` from `@happyvertical/smrt-svelte/web` in
+the trusted client. Supply a [connection manager](../smrt-web/README.md)
+and, when available, the active owner's authorized outbox.
+
+```svelte
+<script lang="ts">
+  import { ShellControls } from '@happyvertical/smrt-svelte/web';
+</script>
+
+<ShellControls
+  {connections}
+  {outbox}
+  label={(choice) => displayNameFor(choice)}
+  onReview={(choice, counts) => openPendingWork(choice, counts)}
+/>
+```
+
+The host supplies safe display names for the installation, account and tenant
+choices it offers, including while signed out. Omit `label` to hide selection.
+A sole local owner has no picker. Use `connections.restore()` at startup to
+admit that owner. The host's authorization handler also runs on **Sign in again**.
+
+Replace the outbox on every ownership change and verify the exact destination
+in its authorization hook. The component unsubscribes from inactive scopes
+and shows counts only. **Sync now** resumes pending submissions. Reviewing
+drafts, failed submissions and conflicts calls the optional `onReview` handler.
+The product decides how to resolve them. Mounting these controls never
+publishes a draft or transfers work to another tenant.
+
 ### Query-backed data surfaces
 
 Use the web binding when a table should render one remote page instead of
@@ -325,6 +356,12 @@ and composites registered with `useControlRegistration`. Proposals for either
 kind are staged for the person to review and apply; nothing is written or
 submitted by the tool.
 
+An agent's proposal can land while its review is off screen or in a closed
+`<details>`. `Form` and `FormScope` then open the `<details>`, scroll the
+review into view and announce it, once per proposal and without moving focus.
+Opt out with `revealProposals={false}`; keep it clear of a sticky header with
+`--smrt-staged-control-review-scroll-margin: 5rem`.
+
 `FormScope` (`@happyvertical/smrt-svelte/forms`) is the same tool and review
 surface without a `<form>` element — for a fetch-driven wizard, an editor
 saved in parts, or a page that must keep its own `<form>` markup. It joins
@@ -334,6 +371,18 @@ tool until at least one proposable control is mounted.
 `tryUseWebMcpUi()` returns the Provider's mounted-UI registries, or `null`
 when there is no Provider or its WebMCP UI is off — use it to fall back to a
 local registry instead of catching `useWebMcpUi()`'s throw (#2915).
+
+#### A form action as a confirmed tool
+
+`PageActionTools` (`@happyvertical/smrt-svelte/web`) offers a page's own form
+actions, or its JSON `POST`/`PATCH` calls, as WebMCP tools. The person confirms
+each call in a `ConfirmGate`; the page is then refreshed and the call planned
+again, and it is refused if anything the person saw has changed. The app passes
+SvelteKit's `deserialize`, `applyAction`, `invalidateAll` and `goto`, because
+this package does not import SvelteKit. `runPageAction` and
+`pageActionToolSchema` are the same rules without Svelte. See
+[WebMCP integration](../../docs/content/webmcp-integration.md#a-form-action-as-a-confirmed-tool)
+for a full example and the error codes.
 
 Custom rich fields may continue to call `registerField(field)` and later
 `unregisterField(name)`. New code should retain and invoke the disposer returned
@@ -581,7 +630,10 @@ name goes to the bar's `iconComponent` prop with `size`, as `TenantNav`'s
   smrt-ui `FormActionBar`) replaces and the on-screen keyboard hides
   (`:root[data-keyboard-open]`). `phone.scrim` (default on) dims the page behind a drawer or
   sheet, `phone.swipeToClose` (default on) closes drawers by swiping. A `path` change on a
-  phone closes open drawers. `overlays` is a layer above the edges (and above
+  phone closes open drawers. Without a `phoneTopBar` or header band, a default
+  strip holds the "Menu" and "Tools" openers; `phoneMenuOpener={false}` drops
+  "Menu" (except while a form's action bar is up) for a bottom bar that already
+  opens the drawer, as `AppShell` does when its tab bar has "More". `overlays` is a layer above the edges (and above
   the bottom bar's row) for `PhoneSheet`s and status strips.
 - **Page contracts** on phones: `data-shell-breadcrumbs` is hidden only when
   the phone bar contains `data-shell-page-navigation-replacement` (the back

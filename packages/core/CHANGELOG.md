@@ -1,5 +1,106 @@
 # @happyvertical/smrt-core
 
+## 0.83.4
+
+### Patch Changes
+
+- ### Features
+  
+  - isolate hosted sign-in and preserve offline capture (#6780) (mobile)
+  - compose scoped shell connections and offline work (#6779)
+- @happyvertical/smrt-config@0.83.4
+  - @happyvertical/smrt-scanner@0.83.4
+  - @happyvertical/smrt-types@0.83.4
+
+## 0.83.3
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - preserve STI normalization, read nullable events and report verified Node sources (#6777)
+- @happyvertical/smrt-config@0.83.3
+  - @happyvertical/smrt-scanner@0.83.3
+  - @happyvertical/smrt-types@0.83.3
+
+## 0.83.2
+
+### Patch Changes
+
+- ### Features
+  
+  - build unsigned release APKs and verify in-place upgrades (#6773) (android)
+  - expose verified Node acquisition and managed inference through OS packages (#6772) (desktop)
+  - add Android cloud hosting and iOS desktop pairing with parity tests (#6765) (mobile)
+- @happyvertical/smrt-config@0.83.2
+  - @happyvertical/smrt-scanner@0.83.2
+  - @happyvertical/smrt-types@0.83.2
+
+## 0.83.1
+
+### Patch Changes
+
+- ### Features
+  
+  - integrate scoped application data hydration and destination preload (#6762) (web)
+- @happyvertical/smrt-config@0.83.1
+  - @happyvertical/smrt-scanner@0.83.1
+  - @happyvertical/smrt-types@0.83.1
+
+## 0.83.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - consolidate Android and iOS hosts into platform packages (#6736) (mobile)
+  
+  ### Features
+  
+  - let agents use page actions a person confirms (#6738) (smrt-svelte)
+  
+  ### Other Changes
+  
+  - chore: sync sdk packages to v0.128.0 (#6748) (deps)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.83.0
+  - @happyvertical/smrt-scanner@0.83.0
+  - @happyvertical/smrt-types@0.83.0
+
+## 0.82.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - reuse preview discovery and deduplicate offline knowledge packaging (#6735)
+  - skip install and build for an empty non-core coverage scope (#6737) (ci)
+  - standardize platform ownership and retire runtime Cookbook and App Shell hosting (#6734)
+  
+  ### Features
+  
+  - theme geometry, table row headings and phone shell tab fixes (#6729) (smrt-svelte)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.82.0
+  - @happyvertical/smrt-scanner@0.82.0
+  - @happyvertical/smrt-types@0.82.0
+
+## 0.81.8
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - keep consumed sibling models and end the same-named parent walk (#6719) (core)
+  - number a work item without blocking writes that refer to its project (#6715) (projects)
+- @happyvertical/smrt-config@0.81.8
+  - @happyvertical/smrt-scanner@0.81.8
+  - @happyvertical/smrt-types@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

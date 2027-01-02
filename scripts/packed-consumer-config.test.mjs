@@ -16,6 +16,9 @@ test('isolated producer resolves unselected project references without borrowing
     mkdirSync(resolve(root, 'packages/cli/src'), { recursive: true });
     mkdirSync(resolve(root, 'packages/cli/node_modules'), { recursive: true });
     mkdirSync(producer);
+    const helper = 'packages/core/src/utils/import-workspace-module.ts';
+    mkdirSync(resolve(root, 'packages/core/src/utils'), { recursive: true });
+    writeFileSync(resolve(root, helper), '// build helper');
     writeFileSync(resolve(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true }, references: [{ path: './packages/cli' }] }));
     writeFileSync(resolve(root, 'packages/cli/tsconfig.json'), JSON.stringify({ extends: './tsconfig.build.json', include: ['src/*.ts'] }));
     writeFileSync(resolve(root, 'packages/cli/tsconfig.build.json'), JSON.stringify({ extends: '../../tsconfig.json', compilerOptions: { composite: true } }));
@@ -24,6 +27,7 @@ test('isolated producer resolves unselected project references without borrowing
     const referenced = () => ts.createProgram({ rootNames: [], options: {}, projectReferences: [{ path: resolve(producer, 'packages/cli') }] }).getResolvedProjectReferences()?.[0];
     assert.equal(referenced(), undefined, 'baseline lacks the referenced config');
     copyPackedProducerSupportFiles(root, producer);
+    assert.equal(readFileSync(resolve(producer, helper), 'utf8'), '// build helper');
     const parsed = referenced();
     assert.ok(parsed);
     assert.equal(parsed.commandLine.options.strict, true);
@@ -36,20 +40,18 @@ test('isolated producer resolves unselected project references without borrowing
   }
 });
 
-test('mobile-contract verification gets exact checked-in support files only when selected', () => {
+test('a mobile contract producer never borrows the private KMP sources', () => {
   const fixture = mkdtempSync(resolve(tmpdir(), 'smrt-mobile-support-'));
   try {
     const root = resolve(fixture, 'root');
     const producer = resolve(fixture, 'producer');
-    const contract = 'packages/smrt-mobile/src/commonMain/kotlin/com/happyvertical/smrt/mobile/contract';
-    mkdirSync(resolve(root, contract), { recursive: true });
-    writeFileSync(resolve(root, contract, 'SupportTypes.kt'), '// exact checked-in proof');
-    writeFileSync(resolve(root, 'packages/smrt-mobile/private.kt'), '// not a build input');
+    const commonMain = 'packages/smrt-mobile/src/commonMain';
+    const kotlin = resolve(root, commonMain, 'kotlin/com/happyvertical/smrt/mobile/contract');
+    mkdirSync(kotlin, { recursive: true });
+    writeFileSync(resolve(kotlin, 'SupportTypes.kt'), '// consumer output');
+    mkdirSync(resolve(producer, 'packages/smrt-mobile-contract'), { recursive: true });
     copyPackedProducerSupportFiles(root, producer);
-    assert.equal(existsSync(resolve(producer, contract)), false);
-    copyPackedProducerSupportFiles(root, producer, ['@happyvertical/smrt-mobile-contract']);
-    assert.equal(readFileSync(resolve(producer, contract, 'SupportTypes.kt'), 'utf8'), '// exact checked-in proof');
-    assert.equal(existsSync(resolve(producer, 'packages/smrt-mobile/private.kt')), false);
+    assert.equal(existsSync(resolve(producer, commonMain)), false);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

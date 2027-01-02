@@ -20,7 +20,6 @@ import type {
   ConnectAiState,
 } from '../src/components/connect-ai/types.js';
 import '@happyvertical/smrt-ui/themes/styles/all.css';
-import '../../app-shell/src/lib/ui/ui.css';
 
 const query = new URLSearchParams(window.location.search);
 const theme = query.get('theme') ?? 'smrt';

@@ -15,7 +15,14 @@ is rejected and blank actors still throw. Entries carry `callerKind`; absent mea
 
 See [audit contract](../../../docs/content/audit-trail.md).
 
-- `initialize()`: loads field initializers, applies option values (options override initializers), loads from DB if id/slug provided
+- `@smrt()` applies supplied options to declared fields after the outermost
+  constructor finishes. If a constructor copies an option and normalizes it
+  (for example, `this.tags = clean(this.tags)`), the normalized value survives
+  both `new` and `initialize()`, even when it equals the field default. A child
+  initializer alone cannot erase an option copied by its STI parent. Untouched
+  nullable fields retain explicit `null`. Authoritative database hydration still
+  applies stored values, including SQL `NULL`.
+- `initialize()` loads from the database if an id or slug is provided.
 - `save()`: upsert with STI validation, interceptor execution, auto-embeddings. Persisted objects (`isPersisted` — set by DB hydration and successful saves) upsert on `['id']` so natural-key edits (e.g. slug renames) update in place; new objects upsert on the natural-key conflict columns for ingestion-style dedup (#1472)
 - Persisted `save()` uses loaded `updated_at` in its `UPDATE`; zero rows throws
   `RUNTIME_REVISION_CONFLICT`. Explicit `expectedUpdatedAt` binds a save or

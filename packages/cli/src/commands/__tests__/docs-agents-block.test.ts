@@ -86,7 +86,7 @@ describe('renderAgentsBlock', () => {
     expect(BLOCK).toContain('`.agents/smrt-framework.md`');
     expect(BLOCK).toContain('`.agents/smrt-knowledge/intents/index.md`');
     expect(BLOCK).toContain('happyvertical/smrt');
-    expect(BLOCK).toContain('framework first, no glue');
+    expect(BLOCK).toContain('why the app or its SDK cannot own');
     expect(BLOCK).toContain('`smrt docs:agents`');
     expect(BLOCK).toContain(
       '`smrt-dev-mcp review --directory . --format summary`',

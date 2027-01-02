@@ -24,7 +24,9 @@ packages), plus 2 internal host workspaces (`packages/smrt-playground/host` and
 `packages/smrt-workbench/host`).
 
 [Start here for smrt app work](agents/start-app.md) for new apps, UI rebuilds,
-the CLI-bundled SvelteKit starter, and Cookbook composition.
+platform choices and design-time scaffolding. See [framework and application
+ownership](docs/adr/0007-framework-and-application-boundaries.md) before proposing
+a shared capability.
 
 ## Define once, expose deliberately
 
@@ -159,7 +161,7 @@ For framework invariants and production setup, read [the repository guide](./AGE
 - **Generated interfaces:** REST, CLI, MCP, manifests, web collection definitions, and mobile contracts from one model graph.
 - **AI runtime:** object-level `is()`/`do()`, prompts, agents, personas, learning memory, jobs, and observability signals; inference tiers, fallback aliases, fusions, user and tenant bindings, hosted inference, and per-prompt usage reports ([guide](./docs/content/inference.md)).
 - **Reusable vertical packages:** identity, content, commerce, sales, support, projects, media, analytics, and more.
-- **Cross-platform clients:** Svelte 5 UI, browser data runtime, Kotlin Multiplatform foundations, Android Compose, and SwiftUI.
+- **Cross-platform clients:** Svelte 5 UI, a shared data runtime, and native Android, iOS and desktop hosts.
 
 ## Choose your path
 
@@ -199,7 +201,6 @@ Status legend:
 | [`smrt-cli`](./packages/cli/README.md) | Stable | Developer CLI, schema commands, generation, and knowledge tooling. |
 | [`smrt-app-cli`](./packages/app-cli/README.md) | Preview | Reusable branded application CLI and stdio MCP bridge. |
 | [`smrt-app-runtime`](./packages/app-runtime/README.md) | Preview | Validated local, self-hosted, and cloud composition with safe bootstrap, provider diagnostics, and profile-selected workers. |
-| [`smrt-app-shell`](./packages/app-shell/README.md) | Preview | An ordinary smrt app that builds and runs a person's own smrt app from definitions: versioned changes with undo, owner approvals, sandboxed code methods, MCP and an assistant. |
 | [`smrt-workbench`](./packages/smrt-workbench/README.md) | Preview | CWD-scoped package and project workbench for docs, APIs, routes, previews, and knowledge. |
 | [`smrt-workbench-host`](./packages/smrt-workbench/host/README.md) | Internal | Private SvelteKit browser host bundled with the workbench package. |
 | [`smrt-dev-mcp`](./packages/smrt-dev-mcp/README.md) | Stable | Development MCP server and repository knowledge tools. |
@@ -288,6 +289,15 @@ Status legend:
 
 ### Web, desktop, mobile, and templates
 
+[Platform ownership](docs/adr/0007-framework-and-application-boundaries.md#platform-packages)
+is split across six peers. Use `smrt-web`, `smrt-android` and `smrt-ios` as
+the homes for new web and mobile work. Desktop apps target `smrt-windows`,
+`smrt-macos` or `smrt-linux`. Both [mobile hosts](packages/smrt-mobile/README.md#mobile-mode-parity)
+support standalone, hosted HTTPS and paired desktop execution. A trusted
+packaged client can also work offline without an embedded server. See the
+[mobile retirement checklist](agents/mobile-retirement.md) for the remaining
+Capacitor and Kotlin Multiplatform dependencies.
+
 | Package | Status | Purpose |
 | --- | --- | --- |
 | [`smrt-ui`](./packages/smrt-ui/README.md) | Stable | Domain-neutral Svelte primitives, themes, i18n, and module UI registry. |
@@ -296,23 +306,23 @@ Status legend:
 | [`smrt-playground`](./packages/smrt-playground/README.md) | Preview | Package playground discovery, runtime, and host components. |
 | [`smrt-playground-host`](./packages/smrt-playground/host/README.md) | Internal | Private SvelteKit end-to-end test host for the playground runtime. |
 | [`smrt-planner`](./packages/planner/README.md) | Preview | Mountable app planner: pick recipes from every package's manifest, lay out the app, and export a cookbook; ships the static planner app and its MCP widget. |
-| [`smrt-desktop`](./packages/smrt-desktop/README.md) | Preview | Versioned sidecar manifest, runtime bundler and assistant-plugin launcher for packaged desktop apps; the Tauri wrapper lives in `wrapper/`. |
+| [`smrt-windows`](./packages/smrt-windows/README.md) | Preview | Packages standalone Windows apps as NSIS installers for x64 and ARM64. Provides verified Node acquisition and optional managed inference. |
+| [`smrt-macos`](./packages/smrt-macos/README.md) | Preview | Packages standalone macOS app bundles with native capabilities on Apple Silicon. Provides verified Node acquisition and optional managed inference. |
+| [`smrt-linux`](./packages/smrt-linux/README.md) | Preview | Packages standalone Linux apps as glibc-based Debian packages. Provides verified Node acquisition and optional managed inference. |
+| [`smrt-desktop`](./packages/smrt-desktop/README.md) | Internal | Shared Tauri wrapper and Node runtime implementation used by the three desktop packages. |
 | [`smrt-manual`](./packages/smrt-manual/README.md) | Preview | Product-authored Help chapters and cited assistant manual search. |
 | [`smrt-connection-ticket`](./packages/smrt-connection-ticket/README.md) | Preview | Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do. |
 | [`smrt-access-relay`](./packages/access-relay/README.md) | Experimental | Blind relay between a paired phone and a desktop app, for access from outside the home network without port forwarding. |
 | [`smrt-support-contract`](./packages/smrt-support-contract/README.md) | Preview | Public wire contract, request signing and fetch client for Work's product support intake API. |
 | [`smrt-product-kit`](./packages/smrt-product-kit/README.md) | Preview | Product kit delivered by configuration: the in-app support server half (proxy routes, guest session, signing), with subpaths for further features. |
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
-| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | Kotlin Multiplatform offline, sync, auth, and platform seams. |
-| [`smrt-android`](./packages/smrt-android/README.md) | Internal | Android Compose foundation and native adapters. |
-| [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | Packages a `smrt-desktop` app as a standalone Android app (test builds). |
-| [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
-| [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
-| [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftUI foundation and native adapters. |
-| [`smrt-ios-cloud-session`](./packages/smrt-ios-cloud-session/README.md) | Internal | SwiftPM iOS cloud browser persistent WKWebView session for smrt apps. |
+| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Internal | Shared pairing, media, upload and conformance code for Android and iOS. The Kotlin Multiplatform application framework is retiring. |
+| [`smrt-android`](./packages/smrt-android/README.md) | Experimental | Debug and unsigned release APKs with packaged offline UI, isolated hosted sign-in, optional local Node and desktop pairing. |
+| [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | **Retiring.** Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
+| [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | **Retiring.** Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
+| [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftPM packaged offline UI, isolated hosted WebKit sessions, standalone and paired desktop hosts, and native photo and location adapters. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |
 | [`smrt-template-site-static-json`](./packages/template-site-static-json/README.md) | Stable | Static JSON community-site template. |
-| [`smrt-gnode`](./packages/gnode/README.md) | Internal | Federation stub library (`private: true`, not implemented and not published). |
 
 ## SDK dependencies
 

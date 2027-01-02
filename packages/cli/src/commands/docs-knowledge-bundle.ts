@@ -11,9 +11,9 @@
  *  - component page: `<package>/dist/smrt-knowledge.okf.md`, shipped by every
  *    published package; inside the monorepo the committed
  *    `docs/knowledge/components/<name>.md` is the fallback.
- *  - intent pages: `dist/knowledge/intents/` of the installed `smrt-cli` (or
- *    of the running CLI when it is not a project dependency); inside the
- *    monorepo the committed `docs/knowledge/intents/`.
+ *  - intent pages: the installed CLI's pinned Dev MCP dependency (or the
+ *    running CLI's dependency). Older CLI releases ship their own copy.
+ *    Inside the monorepo use the committed `docs/knowledge/intents/`.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -25,8 +25,9 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { findPackageJSON } from 'node:module';
 import { dirname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   OKF_BUNDLE_DIR_NAME,
   OKF_BUNDLE_FORMAT,
@@ -271,6 +272,30 @@ function packageVersion(dir: string): string | undefined {
   }
 }
 
+/** Resolve release data through the CLI's own lockstep Dev MCP dependency. */
+export function findReleaseKnowledgeDir(
+  cliRoot: string,
+  cliVersion: string,
+): string | undefined {
+  try {
+    const manifest = findPackageJSON(
+      '@happyvertical/smrt-dev-mcp',
+      pathToFileURL(join(cliRoot, 'package.json')),
+    );
+    if (manifest) {
+      const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
+      if (
+        pkg.name === '@happyvertical/smrt-dev-mcp' &&
+        pkg.version === cliVersion
+      ) {
+        return join(dirname(manifest), 'dist', 'knowledge');
+      }
+    }
+  } catch {
+    // A missing or unreadable dependency is reported as unavailable.
+  }
+}
+
 /** Finds the intent pages; null when none are reachable (the section is then omitted). */
 export function resolveIntentSource(options: {
   monorepoRoot: string | null;
@@ -285,9 +310,15 @@ export function resolveIntentSource(options: {
   }
   for (const root of [options.installedCliDirectory, findOwnPackageRoot()]) {
     if (!root) continue;
+    const version = packageVersion(root);
+    const shared = version && findReleaseKnowledgeDir(root, version);
+    if (shared) {
+      candidates.push({ dir: join(shared, 'intents'), version });
+    }
+    // Previously published CLI releases carry their own intent pages.
     candidates.push({
       dir: join(root, 'dist', OKF_SHIPPED_INTENTS_DIR),
-      version: packageVersion(root),
+      version,
     });
   }
   return (

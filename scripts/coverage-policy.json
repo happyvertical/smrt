@@ -40,14 +40,6 @@
     "name": "@happyvertical/smrt-app-runtime"
   },
   {
-    "path": "packages/app-shell",
-    "status": "pending",
-    "tier": "T2",
-    "rationale": "Measure all unit, packed, browser and PostgreSQL shards over the shipped server and UI surface.",
-    "issue": 6539,
-    "name": "@happyvertical/smrt-app-shell"
-  },
-  {
     "path": "packages/approvals",
     "tier": "T2",
     "status": "enforced"
@@ -171,12 +163,6 @@
     "rationale": "V8 reported 2591/2870 shipped lines with fixtures excluded. The four skips are collection wrappers, and the corresponding model cases passed. Hydrated browser and native PostgreSQL contention evidence are pending.",
     "issue": 6539,
     "name": "@happyvertical/smrt-fields"
-  },
-  {
-    "path": "packages/gnode",
-    "status": "scaffold",
-    "tier": "T4",
-    "rationale": "Incubating federated knowledge-base package with scaffold-level coverage classification."
   },
   {
     "path": "packages/harness",
@@ -376,17 +362,8 @@
   },
   {
     "path": "packages/smrt-android",
-    "status": "alternate",
-    "private": true,
-    "rationale": "Kotlin Android library and sample app ship through the native toolchain.",
-    "verification": "Run the Gradle Android build and JVM tests in mobile.yml and verify native behavior changes in the sample app."
-  },
-  {
-    "path": "packages/smrt-android-host",
-    "status": "alternate",
-    "private": false,
-    "rationale": "The published CLI distributes and builds an Android host from the packed template.",
-    "verification": "Run the package Node tests, Gradle app test/lint/assemble and test:packed against the built host in mobile.yml."
+    "tier": "T2",
+    "status": "enforced"
   },
   {
     "path": "packages/smrt-app-mcp",
@@ -428,15 +405,18 @@
     "path": "packages/smrt-ios",
     "status": "alternate",
     "private": true,
-    "rationale": "The Swift host consumes an exported Kotlin Multiplatform framework.",
-    "verification": "Run validate:ios:native for the framework build, XcodeGen, iOS simulator build and XCTest in mobile.yml."
+    "rationale": "Hosts native SwiftPM policy, storage, media and WebKit lifecycle.",
+    "verification": "Run root swift test, build the cloud-session simulator fixture, and run validate:ios:native for the legacy KMP sample."
   },
   {
-    "path": "packages/smrt-ios-cloud-session",
-    "status": "alternate",
-    "private": true,
-    "rationale": "The private workspace provides a native SwiftPM library for persistent iOS WebKit sessions and browser returns.",
-    "verification": "Run swift test at the repository root for the native XCTests. Build and run the iOS simulator WKWebView fixture as documented in the package's Fixture/README.md."
+    "path": "packages/smrt-linux",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/smrt-macos",
+    "tier": "T3",
+    "status": "enforced"
   },
   {
     "path": "packages/smrt-manual",
@@ -450,8 +430,8 @@
     "path": "packages/smrt-mobile",
     "status": "alternate",
     "private": true,
-    "rationale": "Kotlin Multiplatform owns the mobile runtime.",
-    "verification": "Run the Gradle build and unit tests in mobile.yml, including scheduled macOS native targets."
+    "rationale": "Internal media and upload contracts alongside the retiring KMP foundation.",
+    "verification": "Run the shared TypeScript contract tests and Gradle unit tests in mobile.yml, including scheduled macOS native targets."
   },
   {
     "path": "packages/smrt-mobile-contract",
@@ -500,6 +480,11 @@
     "status": "enforced",
     "tier": "T2",
     "rationale": "V8 reported 2542/2791 shipped lines. All 434 tests passed."
+  },
+  {
+    "path": "packages/smrt-windows",
+    "tier": "T3",
+    "status": "enforced"
   },
   {
     "path": "packages/smrt-workbench",

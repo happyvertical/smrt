@@ -207,6 +207,14 @@ import { resolveShellPanelLabel } from "./settings.js";
      * already open the dock from the header.
      */
     phoneDockOpener?: boolean;
+    /**
+     * Show the built-in "Menu" button in the default phone top strip. Set false
+     * when `phoneBottomBar` already opens the left drawer: a strip with nothing
+     * else in it is then not rendered. It returns while a form's action bar
+     * replaces the bottom bar. While the keyboard merely hides the tabs, the
+     * strip stays out.
+     */
+    phoneMenuOpener?: boolean;
     /** Keep the phone top bar shown (e.g. while a banner is visible). */
     pinChrome?: boolean;
     /**
@@ -291,6 +299,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     overlays,
     phone,
     phoneDockOpener = true,
+    phoneMenuOpener = true,
     pinChrome = false,
     path,
     panel,
@@ -1033,11 +1042,14 @@ import { resolveShellPanelLabel } from "./settings.js";
         slotHas('rightSidebar.header', 'rightSidebar.footer') ||
         panelMounted('right')),
   );
+  const showPhoneMenuOpener = $derived(
+    leftOpenerShown && (phoneMenuOpener || formActions),
+  );
   const showDefaultPhoneTenantOpener = $derived(
     isPhone &&
       !phoneTopBar &&
       !topRendered &&
-      (leftOpenerShown || rightOpenerShown),
+      (showPhoneMenuOpener || rightOpenerShown),
   );
   const showPhoneTop = $derived(
     isPhone && (Boolean(phoneTopBar) || showDefaultPhoneTenantOpener),
@@ -1682,7 +1694,7 @@ import { resolveShellPanelLabel } from "./settings.js";
         {@render phoneTopBar({ hidden: chromeHidden })}
       {:else if showDefaultPhoneTenantOpener}
         <div class="smrt-admin-shell__phone-default-top" data-smrt-part="header">
-          {#if leftOpenerShown}{@render menuOpener()}{/if}
+          {#if showPhoneMenuOpener}{@render menuOpener()}{/if}
           {#if rightOpenerShown}
             <span class="smrt-admin-shell__phone-default-end" data-smrt-part="right">{@render toolsOpener()}</span>
           {/if}

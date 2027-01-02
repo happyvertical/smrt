@@ -326,6 +326,19 @@ export interface GlassEffects {
 }
 
 /**
+ * Neutral geometry a theme may set for its regular (comfortable) density.
+ * Compact and touch density keep their own values.
+ */
+export interface ThemeGeometry {
+  /** `--smrt-nav-item-size` (default `2.25rem`) */
+  navItemSize?: string;
+  /** `--smrt-table-cell-padding-block` (default `var(--smrt-spacing-3)`) */
+  tableCellPaddingBlock?: string;
+  /** `--smrt-card-padding-scale`, a unitless factor (default `1`) */
+  cardPaddingScale?: string;
+}
+
+/**
  * Complete theme definition
  */
 export interface Theme {
@@ -378,6 +391,8 @@ export interface Theme {
   schemeDuration?: string;
   /** `--smrt-font-feature-settings`, e.g. `"tnum" 1, "cv11" 1` */
   fontFeatureSettings?: string;
+  /** Regular-density nav item, table cell and card geometry */
+  geometry?: ThemeGeometry;
   /**
    * Brand theme with fixed colours: palette selection never changes it.
    * `happyvertical` sets it; a custom theme may too. Absent = the palette

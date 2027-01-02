@@ -1,10 +1,31 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
-    "build": {
-      "dependsOn": ["^build"],
+    "test": {
       "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/computer/**",
+        "$TURBO_ROOT$/packages/smrt-ios/scripts/*computer*.mjs",
+        "$TURBO_ROOT$/packages/smrt-desktop/src/lan/**",
+        "$TURBO_ROOT$/packages/smrt-desktop/src/remote/**",
+        "$TURBO_ROOT$/packages/smrt-desktop/src/internal/publish-file.ts"
+      ]
+    },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "src/**",
+        "bin/**",
+        "lib/**",
+        "project/app/src/**",
+        "cloud/app/src/**",
+        "test/parity/**",
+        "CLOUD-SESSION.md",
         "library/src/**",
         "library/*.gradle.kts",
         "sample/src/**",
@@ -18,9 +39,16 @@
         "AGENTS.md",
         "CLAUDE.md",
         "README.md",
-        "package.json"
+        "package.json",
+        "tsconfig.device.json",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/computer/**",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/media/**",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/uploads/**"
       ],
-      "outputs": []
+      "outputs": [
+        "dist/computer/**",
+        "dist/device/**"
+      ]
     }
   }
 }

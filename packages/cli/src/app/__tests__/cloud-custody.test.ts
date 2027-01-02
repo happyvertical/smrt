@@ -248,6 +248,27 @@ function bundle(link: CloudLinkRecord, exportedAt: string) {
 const NOTE = randomUUID();
 
 describe('cloud migration custody', () => {
+  it('keeps the app startable when its builder data cannot be exported', async () => {
+    const { options, data, boot } = await installed();
+    const builder = join(data, 'user-app');
+    mkdirSync(builder, { mode: 0o700 });
+    writeFileSync(join(builder, 'app.db'), 'legacy builder data', {
+      mode: 0o600,
+    });
+
+    await expect(
+      beginCloudMigration({ ...options, target: 'per-user' }),
+    ).rejects.toMatchObject({
+      code: 'custody_refused',
+      message: expect.stringContaining('contains builder data'),
+    });
+    expect(readCloudMigrationRecord(options)).toBeNull();
+    expect((await inspectInstallationCustody(options)).status).toBe(
+      'in-custody',
+    );
+    await boot(data);
+  });
+
   it('checks the link before retiring anything', async () => {
     const { options } = await installed();
     const link = await linkInstallation(options);

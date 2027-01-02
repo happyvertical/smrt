@@ -1,5 +1,12 @@
 # @happyvertical/smrt-mobile
 
+The [paired desktop proxy](README.md#paired-desktop) in `src/computer/` is
+shared by both mobile platforms. Keep launch arguments, native UI, credential
+directory selection and WebView lifecycle in the platform packages. Exercise
+both generated Node bundles with `pnpm --filter @happyvertical/smrt-android test:connected`.
+
+## Existing Kotlin foundation
+
 Kotlin Multiplatform shared mobile foundation for SMRT apps — the first
 non-TypeScript package in the monorepo. Design: **ADR 0001**
 (`docs/content/adr/0001-kmp-mobile-foundation.md`) + extraction plan; epic
@@ -28,8 +35,9 @@ consumers use Gradle `includeBuild`).
 - `src/commonMain/kotlin/.../contract/` — **generated** framework contract
   (support types, pack localization, `/api/mobile/*` auth+session+device
   DTOs). Owner: `@happyvertical/smrt-mobile-contract`. Regenerate:
-  `pnpm --filter @happyvertical/smrt-mobile-contract generate:framework`.
-  Never edit by hand; the contract package's build verifies freshness.
+  `pnpm --filter @happyvertical/smrt-mobile generate:framework`.
+  The private mobile test checks each file against the built generator.
+  Keep the [offline pack fixture](test/offline/offline-pack.json) when retiring KMP.
 - `src/commonMain/kotlin/.../auth/` — `MobileSessionManager`: server-brokered
   PKCE (begin → platform launcher opens the authorization URL → deep-link
   redirect → `state` validation → code exchange → persisted session). The

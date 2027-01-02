@@ -28,6 +28,9 @@ interface ActiveWriteTrackerFrame {
   installedOn: object | null;
   ignoreWritesAfterOptionRead?: ReadonlySet<string>;
   rawOptions?: Record<string, unknown>;
+  completedBase?: Function;
+  rewrittenCopies?: Set<string>;
+  nativeParentKeys?: Set<string>;
 }
 
 const activeTrackerStack: ActiveWriteTrackerFrame[] = [];
@@ -37,6 +40,10 @@ const classProbeCache = new WeakMap<
   ClassConstructorProbeResult | null
 >();
 const nativeConstructorAssignedCache = new WeakMap<
+  Function,
+  ReadonlySet<string>
+>();
+const ownConstructorAssignedCache = new WeakMap<
   Function,
   ReadonlySet<string>
 >();
@@ -331,26 +338,42 @@ export function installSmrtConstructorWriteTracker(
     ) {
       continue;
     }
-    Object.defineProperty(instance, key, {
-      get() {
-        return frame.values.get(key);
-      },
-      set(val: unknown) {
-        frame.values.set(key, val);
-        const isVerbatimOptionEcho =
-          frame.rawOptions !== undefined &&
-          Object.is(val, frame.rawOptions[key]);
-        if (
-          !isVerbatimOptionEcho &&
-          !frame.ignoreWritesAfterOptionRead?.has(key)
-        ) {
-          frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
-        }
-      },
-      enumerable: true,
-      configurable: true,
-    });
+    trackConstructorField(instance, key, frame);
   }
+}
+
+function trackConstructorField(
+  instance: object,
+  key: string,
+  frame: ActiveWriteTrackerFrame,
+): void {
+  let copyOwner: Function | undefined;
+  Object.defineProperty(instance, key, {
+    get() {
+      return frame.values.get(key);
+    },
+    set(val: unknown) {
+      frame.values.set(key, val);
+      const owner = frame.completedBase ?? frame.newTarget;
+      if (copyOwner !== owner) frame.rewrittenCopies?.delete(key);
+      const isVerbatimOptionEcho =
+        frame.rawOptions !== undefined && Object.is(val, frame.rawOptions[key]);
+      if (isVerbatimOptionEcho) {
+        // A copy alone is not normalization. Count it only if the same
+        // constructor rewrites the field, e.g. this.tags = clean(this.tags).
+        // The defaults probe also runs clean(), but has no input to copy.
+        copyOwner = owner;
+      } else if (!frame.ignoreWritesAfterOptionRead?.has(key)) {
+        if (copyOwner === owner) {
+          frame.rewrittenCopies ??= new Set();
+          frame.rewrittenCopies.add(key);
+        }
+        frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
+      }
+    },
+    enumerable: true,
+    configurable: true,
+  });
 }
 
 function restorePlainDataProperties(
@@ -362,6 +385,11 @@ function restorePlainDataProperties(
     const desc = Object.getOwnPropertyDescriptor(instance, key);
     if (!desc || typeof desc.set !== 'function') {
       continue;
+    }
+    // Count the copy only if its normalization is still the final write.
+    // A later subclass initializer can replace even a normalized parent value.
+    if (frame.rewrittenCopies?.has(key)) {
+      frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
     }
     if (frame.values.has(key)) {
       Object.defineProperty(instance, key, {
@@ -460,11 +488,14 @@ function extractNativeConstructorBody(classSource: string): string | null {
 function getConstructorAssignedProps(
   newTarget: Function,
   baseCtor: Function,
-  options: { requireOptionReference?: boolean } = {},
+  options: { requireOptionReference?: boolean; ownOnly?: boolean } = {},
 ): ReadonlySet<string> {
   const requireOptionRef = options.requireOptionReference === true;
+  const cache = options.ownOnly
+    ? ownConstructorAssignedCache
+    : nativeConstructorAssignedCache;
   if (!requireOptionRef) {
-    const cached = nativeConstructorAssignedCache.get(newTarget);
+    const cached = cache.get(newTarget);
     if (cached) return cached;
   }
   const assigned = new Set<string>();
@@ -509,10 +540,11 @@ function getConstructorAssignedProps(
     } catch {
       // Ignore non-inspectable functions.
     }
+    if (options.ownOnly) break;
     cursor = Object.getPrototypeOf(cursor);
   }
   if (!requireOptionRef) {
-    nativeConstructorAssignedCache.set(newTarget, assigned);
+    cache.set(newTarget, assigned);
   }
   return assigned;
 }
@@ -934,7 +966,44 @@ export function wrapSmrtObjectConstructor<T extends Function>(ctor: T): T {
       }
       const tAfter = Date.now();
 
+      if (!isOutermost) {
+        // A child initializer overwriting a parent's verbatim copy is not a
+        // normalization, even if the parent also read that copy (#6770).
+        const outer = activeTrackerStack.at(-1);
+        if (outer?.installedOn === instance) {
+          outer.completedBase = target;
+          // A native field replaces the tracking accessor. Restore it after
+          // the parent's constructor so we can see a second defineProperty,
+          // even when the child installs exactly the same value (#6770).
+          for (const key of getConstructorAssignedProps(target, baseCtor, {
+            ownOnly: true,
+          })) {
+            if (!outer.keysToTrack.has(key)) continue;
+            const desc = Object.getOwnPropertyDescriptor(instance, key);
+            if (desc?.writable && desc.enumerable && desc.configurable) {
+              outer.nativeParentKeys ??= new Set();
+              outer.nativeParentKeys.add(key);
+              outer.values.set(key, desc.value);
+              trackConstructorField(instance, key, outer);
+            }
+          }
+        }
+      }
+
       if (frame) {
+        if (frame.nativeParentKeys) {
+          const ownAssignments = getConstructorAssignedProps(
+            newTarget,
+            baseCtor,
+            { ownOnly: true },
+          );
+          for (const key of frame.nativeParentKeys) {
+            const desc = Object.getOwnPropertyDescriptor(instance, key);
+            if (desc && 'value' in desc && !ownAssignments.has(key)) {
+              readOptions?.delete(key);
+            }
+          }
+        }
         restorePlainDataProperties(instance, frame);
         if (instance.options === callArgs[0]) {
           instance.options = firstArg;

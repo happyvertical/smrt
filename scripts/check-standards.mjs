@@ -35,14 +35,11 @@ const FIXED_RELEASE_GROUPS = Array.isArray(CHANGESET_CONFIG.fixed)
 // docs/content/standards.md §1 "Non-TypeScript packages"). Exempt from every
 // TS-shape check: vitest config, typecheck script, dist in files. Phase 6
 // adds smrt-ios here. smrt-capacitor-session is a native Capacitor Android
-// plugin with no TypeScript source (#5077). smrt-android-host is a Kotlin app
-// plus the plain ESM tool that packages it (#6450).
+// plugin with no TypeScript source (#5077). smrt-android publishes the app template and platform client.
 const NON_TYPESCRIPT_PACKAGES = new Set([
   'smrt-mobile',
   'smrt-android',
-  'smrt-android-host',
   'smrt-ios',
-  'smrt-ios-cloud-session',
   'smrt-capacitor-session',
 ]);
 
@@ -78,11 +75,8 @@ const EXEMPTIONS = {
   //   - planner's prerendered static app is `app/` because released smrt CLIs
   //     (`smrt kitchen`) resolve `<package>/app/index.html` from whichever
   //     planner version they fetch; moving it would break them.
-  //   - app-shell is an adapter-node application: its SvelteKit server bundle is
-  //     `build/`, which `pnpm start` runs (the desktop shell's sidecar, #4663).
   buildOutputsInFiles: new Map([
     ['planner', new Set(['app'])],
-    ['app-shell', new Set(['build'])],
   ]),
   // Templates ship plain JS scaffolding helpers (`./index.js`) rather than
   // typed module APIs, so the conditional `{ types, import }` shape does not
@@ -138,10 +132,9 @@ const SINGLE_APP_BRAND_PATH_RE =
 // package inherits `noExplicitAny: "error"`, `noUnusedVariables: "error"`, and
 // `useNamingConvention: "error"` automatically; these legacy per-package
 // exemption sets and global `packages/*/src/**` rule relaxations may only shrink.
-const BIOME_NO_EXPLICIT_ANY_EXEMPT_CEILING = new Set(['app-shell', 'reports']);
+const BIOME_NO_EXPLICIT_ANY_EXEMPT_CEILING = new Set(['reports']);
 const BIOME_NO_UNUSED_VARIABLES_EXEMPT_CEILING = new Set([
   'app-runtime',
-  'app-shell',
   'assets-ergot',
   'chat',
   'cli',
@@ -169,7 +162,6 @@ const BIOME_USE_NAMING_CONVENTION_EXEMPT_CEILING = new Set([
   'analytics',
   'app-cli',
   'app-runtime',
-  'app-shell',
   'approvals',
   'assets',
   'assets-local',

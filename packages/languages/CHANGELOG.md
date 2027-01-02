@@ -1,5 +1,96 @@
 # @happyvertical/smrt-languages
 
+## 0.83.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.4
+  - @happyvertical/smrt-features@0.83.4
+  - @happyvertical/smrt-jobs@0.83.4
+  - @happyvertical/smrt-prompts@0.83.4
+  - @happyvertical/smrt-tenancy@0.83.4
+  - @happyvertical/smrt-config@0.83.4
+  - @happyvertical/smrt-ui@0.83.4
+
+## 0.83.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.3
+  - @happyvertical/smrt-features@0.83.3
+  - @happyvertical/smrt-jobs@0.83.3
+  - @happyvertical/smrt-prompts@0.83.3
+  - @happyvertical/smrt-tenancy@0.83.3
+  - @happyvertical/smrt-config@0.83.3
+  - @happyvertical/smrt-ui@0.83.3
+
+## 0.83.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.2
+  - @happyvertical/smrt-features@0.83.2
+  - @happyvertical/smrt-jobs@0.83.2
+  - @happyvertical/smrt-prompts@0.83.2
+  - @happyvertical/smrt-tenancy@0.83.2
+  - @happyvertical/smrt-config@0.83.2
+  - @happyvertical/smrt-ui@0.83.2
+
+## 0.83.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.1
+  - @happyvertical/smrt-features@0.83.1
+  - @happyvertical/smrt-jobs@0.83.1
+  - @happyvertical/smrt-prompts@0.83.1
+  - @happyvertical/smrt-tenancy@0.83.1
+  - @happyvertical/smrt-config@0.83.1
+  - @happyvertical/smrt-ui@0.83.1
+
+## 0.83.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.0
+  - @happyvertical/smrt-features@0.83.0
+  - @happyvertical/smrt-jobs@0.83.0
+  - @happyvertical/smrt-prompts@0.83.0
+  - @happyvertical/smrt-tenancy@0.83.0
+  - @happyvertical/smrt-config@0.83.0
+  - @happyvertical/smrt-ui@0.83.0
+
+## 0.82.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.82.0
+  - @happyvertical/smrt-features@0.82.0
+  - @happyvertical/smrt-jobs@0.82.0
+  - @happyvertical/smrt-prompts@0.82.0
+  - @happyvertical/smrt-tenancy@0.82.0
+  - @happyvertical/smrt-config@0.82.0
+  - @happyvertical/smrt-ui@0.82.0
+
+## 0.81.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.8
+  - @happyvertical/smrt-features@0.81.8
+  - @happyvertical/smrt-jobs@0.81.8
+  - @happyvertical/smrt-prompts@0.81.8
+  - @happyvertical/smrt-tenancy@0.81.8
+  - @happyvertical/smrt-config@0.81.8
+  - @happyvertical/smrt-ui@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

@@ -7,6 +7,12 @@
       "inputs": [
         "Sources/**",
         "Sample/**",
+        "CloudFixture/**",
+        "LocalRuntimeFixture/**",
+        "CLOUD-SESSION.md",
+        "LOCAL-HOST.md",
+        "PAIRING.md",
+        "PACKAGED-CLIENT.md",
         "Tests/**",
         "project.yml",
         "scripts/**",

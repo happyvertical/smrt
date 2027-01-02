@@ -31,7 +31,8 @@ them (#4734). Source: `src/commands/docs-workspace.ts`,
 - **Checkout-only inputs.** Root docs (`AGENTS.md`, ...), checkout intents and the
   merged knowledge graph apply only when the detected root is the smrt repository
   (`isSmrtRepository`); a consumer workspace, which matches the detector once it
-  has a root `AGENTS.md`, gets published intents from the installed smrt-cli.
+  has a root `AGENTS.md`, gets published intents from the installed CLI’s version-matched Dev MCP
+  dependency, or directly from an older installed CLI that still ships them.
 - **Module-doc links.** Resolved from the docs root under the install location of
   the entry that supplied the docs (`apps/web/node_modules/@happyvertical/...`);
   a root install keeps the bare `node_modules/` wording.

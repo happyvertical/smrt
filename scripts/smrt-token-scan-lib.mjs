@@ -150,4 +150,6 @@ export const OVERRIDE_HOOKS = new Set([
   // DataTable head: unset keeps the sunken surface and on-surface text.
   '--smrt-data-table-head-bg',
   '--smrt-data-table-head-color',
+  // A host with a sticky header sets its height (#6588): unset keeps a small gap.
+  '--smrt-staged-control-review-scroll-margin',
 ]);

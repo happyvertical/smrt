@@ -62,6 +62,27 @@ describe('AppShell phone tab bar', () => {
     expect((current[0] as HTMLElement).dataset.item).toBe('/n2');
   });
 
+  it("marks a current group's tab, not the path prefix", async () => {
+    await render({
+      navItems: [{ href: '/app', label: 'Overview' }],
+      navGroups: [
+        {
+          id: 'projects',
+          heading: 'Projects',
+          href: '/app/projects/overview',
+          current: true,
+          items: [],
+        },
+      ],
+      navMode: 'sections',
+      currentHref: '/app/board',
+    });
+    const current = bar()!.querySelectorAll<HTMLElement>(
+      '[aria-current="page"]',
+    );
+    expect([...current].map((el) => el.dataset.item)).toEqual(['projects']);
+  });
+
   it('omits More when navigation fits, and honours { items }', async () => {
     await render({ count: 3 });
     expect(tabs()).toEqual(['/n1', '/n2', '/n3', 'dock:assistant']);
@@ -125,5 +146,64 @@ describe('AppShell phone tab bar', () => {
     expect(
       container.querySelector('[data-testid="dock-toggles"] [data-dock-tool]'),
     ).not.toBeNull();
+  });
+});
+
+describe('AppShell phone top strip', () => {
+  const strip = () =>
+    container.querySelector<HTMLElement>(
+      '[data-testid="admin-shell-phone-top"]',
+    );
+  const menu = () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="Menu"]');
+
+  it('is left out when headerless and the bar has More', async () => {
+    await render({ header: false });
+    expect(tabs()).toContain('more');
+    expect(strip()).toBeNull();
+    expect(menu()).toBeNull();
+    expect(
+      container.querySelector('.smrt-admin-shell[data-phone-top]'),
+    ).toBeNull();
+  });
+
+  it('keeps everything it did not hold reachable through More', async () => {
+    await render({
+      header: false,
+      slotText: 'Search here',
+      user: { id: 'ada', name: 'Ada', email: 'ada@example.com' },
+    });
+    bar()!.querySelector<HTMLButtonElement>('[data-item="more"]')!.click();
+    await settle();
+    const drawer = container.querySelector('#smrt-admin-shell-left-panel')!;
+    expect(drawer.getAttribute('data-state')).toBe('expanded');
+    expect(drawer.textContent).toContain('Search here');
+    expect(drawer.querySelector('.smrt-workspace-account-menu')).not.toBeNull();
+  });
+
+  it('counts the Tools tab towards More', async () => {
+    await render({ header: false, count: 4, toggles: [] });
+    expect(tabs()).toEqual(['/n1', '/n2', '/n3', 'tools', 'more']);
+    expect(strip()).toBeNull();
+  });
+
+  it('stays when the bar has no More tab', async () => {
+    await render({ header: false, count: 3 });
+    expect(tabs()).not.toContain('more');
+    expect(strip()).not.toBeNull();
+    expect(menu()).not.toBeNull();
+  });
+
+  it("returns while a form's action bar replaces the tabs", async () => {
+    await render({ header: false, formBar: true });
+    expect(bar()).toBeNull();
+    expect(strip()).not.toBeNull();
+    expect(menu()).not.toBeNull();
+  });
+
+  it('renders a host phoneTopBar instead', async () => {
+    await render({ header: false, phoneTopBar: true });
+    expect(strip()!.textContent).toContain('Search');
+    expect(menu()).toBeNull();
   });
 });

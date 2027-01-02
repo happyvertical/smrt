@@ -1,8 +1,8 @@
 /**
  * `smrt cookbook status|export` and `smrt app-def status|export` (#6624).
  *
- * Inspects or exports live runtime composition state from `_smrt_app_model_changes`
- * (durable AppModelEditor journal) or `_smrt_cookbook_host` (local host checkpoint)
+ * Inspects or exports saved composition from older installations from `_smrt_app_model_changes`
+ * (the retired editor journal) or `_smrt_cookbook_host` (local host checkpoint)
  * against the on-disk seed file (`smrt.cookbook.json` or `smrt.application.json`).
  */
 

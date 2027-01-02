@@ -478,7 +478,7 @@ function toFieldColumnAlias(fieldName: string): string {
 }
 
 function manifestObjectKey(objectDef: SmartObjectDefinition): string {
-  return objectDef.qualifiedName ?? objectDef.className;
+  return readScopeModelName(objectDef, objectDef.className);
 }
 
 function manifestObjectExtends(
@@ -510,9 +510,49 @@ function findManifestParent(
   objectDef: SmartObjectDefinition,
   manifest: SmartObjectManifest,
 ): SmartObjectDefinition | undefined {
-  return Object.values(manifest.objects).find((candidate) =>
-    manifestObjectExtends(objectDef, candidate),
+  return findManifestParents(objectDef, manifest)[0];
+}
+
+/**
+ * Every model `objectDef` may extend by the manifest. A model can extend a
+ * same-named model of another package, so it is never its own parent.
+ */
+function findManifestParents(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+): SmartObjectDefinition[] {
+  const key = manifestObjectKey(objectDef);
+  return Object.values(manifest.objects).filter(
+    (candidate) =>
+      manifestObjectKey(candidate) !== key &&
+      manifestObjectExtends(objectDef, candidate),
   );
+}
+
+/**
+ * The parent whose tenancy and read permissions a route inherits, looked up in
+ * the complete manifest. Refuses a same-named parent known only by its bare
+ * name when none or several match: what it declares would be unknown (#6717).
+ */
+function requireManifestParent(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+): SmartObjectDefinition | undefined {
+  const parents = findManifestParents(objectDef, manifest);
+  if (
+    objectDef.extends === objectDef.className &&
+    !objectDef.extendsQualified &&
+    parents.length !== 1
+  ) {
+    throw new Error(
+      `[smrt] Cannot generate routes for ${manifestObjectKey(objectDef)}: it extends another package's "${objectDef.extends}", and ${
+        parents.length === 0
+          ? 'no such model is in the manifest'
+          : `${parents.map(manifestObjectKey).join(' and ')} both match`
+      }. Import the parent from the package that declares it with @smrt(), and build that package so its manifest is available.`,
+    );
+  }
+  return parents[0];
 }
 
 function collectStiHierarchyObjects(
@@ -524,8 +564,10 @@ function collectStiHierarchyObjects(
   let cursor: SmartObjectDefinition | undefined = objectDef;
   let stiBase: SmartObjectDefinition | undefined =
     cursor.decoratorConfig?.tableStrategy === 'sti' ? cursor : undefined;
-  while (cursor) {
-    const parent = findManifestParent(cursor, manifest);
+  const walked = new Set<string>();
+  while (cursor && !walked.has(manifestObjectKey(cursor))) {
+    walked.add(manifestObjectKey(cursor));
+    const parent = requireManifestParent(cursor, manifest);
     if (!parent) break;
     if (parent.decoratorConfig?.tableStrategy === 'sti') {
       stiBase = parent;
@@ -1691,7 +1733,9 @@ export async function generateSvelteKitRoutes(
     utilityManifests.sync,
     options,
     plan,
-    familyPolicyOf,
+    // The routed models are a subset; a family's policy needs all its members,
+    // as the item routes read it.
+    (objectDef) => familyPolicyOf(objectDef, semanticManifest),
   );
   // Change-feed route (#1758) — cleanup rides the generated-route sweep.
   generateChangesRoute(projectRoot, utilityManifests.changes, options, plan);

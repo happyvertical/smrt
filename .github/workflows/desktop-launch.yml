@@ -1,6 +1,5 @@
 # =============================================================================
-# Desktop launch smoke: the generic app on macOS, Windows and Linux (smrt#4835),
-# and Tricia (the app shell) on all three
+# Desktop launch smoke for standalone generic and generated apps
 # =============================================================================
 # Proves, from an EMPTY data directory, that the reusable Tauri wrapper starts
 # a generic s-m-r-t app built from this repository's own SvelteKit template:
@@ -10,12 +9,9 @@
 # environment, nothing is uploaded except the short-lived bundle hand-off
 # between the two jobs below.
 #
-# Three apps are built and launched: a CLI-generated Cookbook on macOS arm64
-# and Linux x64, the generic app (the repository's SvelteKit
-# template, all three platforms) and Tricia (packages/app-shell, the desktop
-# MVP product, all three platforms, none experimental: its worker bundle is
-# proven to boot on each OS, smrt#6349). Tricia is in the same jobs as one more
-# matrix entry, so it shares the scripts, the wrapper build and the checks.
+# The generic app runs on macOS, Windows and Linux, with the generated Cookbook
+# app also covered on macOS arm64 and Linux x64. The Windows ARM64 job installs
+# the generic app's NSIS installer and launches the packaged Node sidecar.
 #
 # This is deliberately its own workflow and its own jobs. It is NOT part of the
 # required `Verify build` legs of desktop-release.yml, which stay exactly as
@@ -40,9 +36,11 @@ on:
     paths:
       - 'packages/inference/**'
       - 'packages/smrt-desktop/**'
+      - 'packages/smrt-linux/**'
+      - 'packages/smrt-macos/**'
+      - 'packages/smrt-windows/**'
       - 'packages/app-runtime/**'
       - 'packages/template-sveltekit/**'
-      - 'packages/app-shell/**'
       - 'packages/cli/**'
       - 'packages/app-cli/**'
       - '.github/workflows/desktop-launch.yml'
@@ -51,9 +49,11 @@ on:
     paths:
       - 'packages/inference/**'
       - 'packages/smrt-desktop/**'
+      - 'packages/smrt-linux/**'
+      - 'packages/smrt-macos/**'
+      - 'packages/smrt-windows/**'
       - 'packages/app-runtime/**'
       - 'packages/template-sveltekit/**'
-      - 'packages/app-shell/**'
       - 'packages/cli/**'
       - 'packages/app-cli/**'
       - '.github/workflows/desktop-launch.yml'
@@ -98,13 +98,7 @@ jobs:
             target: aarch64-apple-darwin
           - app: cookbook
             target: x86_64-unknown-linux-gnu
-          - app: tricia
-            target: aarch64-apple-darwin
-          - app: tricia
-            target: x86_64-pc-windows-gnu
-          - app: tricia
-            target: x86_64-unknown-linux-gnu
-          - app: tricia
+          - app: generic
             target: aarch64-pc-windows-gnullvm
     steps:
       - name: Checkout
@@ -117,6 +111,15 @@ jobs:
         with:
           setup-playwright: 'false'
 
+      - name: Test installed desktop APIs offline
+        if: matrix.app == 'generic' && matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          pnpm turbo run build \
+            --filter='@happyvertical/smrt-linux...' \
+            --filter='@happyvertical/smrt-macos...' \
+            --filter='@happyvertical/smrt-windows...'
+          node packages/smrt-desktop/scripts/verify-packed-inference.mjs --check-node
+
       - name: Test the launch scripts
         run: |
           node --test \
@@ -126,20 +129,9 @@ jobs:
       # The template, the CLI and the MCP bridge need their workspace
       # dependencies built before the packages are packed.
       - name: Build the packages the generic app needs
-        if: matrix.app == 'generic' || matrix.app == 'cookbook'
         run: |
           pnpm turbo run build \
             --filter='@happyvertical/smrt-template-sveltekit...' \
-            --filter='@happyvertical/smrt-cli...' \
-            --filter='@happyvertical/smrt-app-cli...'
-
-      # The shell's own build output is packed too (the bundle loads the
-      # package at run time), plus the CLI and the MCP bridge the script uses.
-      - name: Build the packages Tricia needs
-        if: matrix.app == 'tricia'
-        run: |
-          pnpm turbo run build \
-            --filter='@happyvertical/smrt-app-shell...' \
             --filter='@happyvertical/smrt-cli...' \
             --filter='@happyvertical/smrt-app-cli...'
 
@@ -238,7 +230,7 @@ jobs:
       - name: Download the bundle
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: tricia-bundle-aarch64-pc-windows-gnullvm
+          name: generic-bundle-aarch64-pc-windows-gnullvm
           path: ${{ runner.temp }}/app-bundle
 
       # The same resource list `smrt desktop build` writes: Tauri itself ships
@@ -264,7 +256,7 @@ jobs:
           installers=("$WRAPPER_DIR/target/$TARGET/release/bundle/nsis/"*-setup.exe)
           test "${#installers[@]}" -eq 1
           7z x -y -o"$RUNNER_TEMP/extracted" "${installers[0]}" > /dev/null
-          for file in smrt-desktop-wrapper.exe WebView2Loader.dll tricia-node.exe; do
+          for file in smrt-desktop-wrapper.exe WebView2Loader.dll generic-smrt-app-node.exe; do
             llvm-readobj --file-headers "$RUNNER_TEMP/extracted/$file" | grep -F 'Machine: IMAGE_FILE_MACHINE_ARM64'
           done
           imports="$(llvm-readobj --coff-imports "$RUNNER_TEMP/extracted/smrt-desktop-wrapper.exe" | sed -n 's/^  Name: //p')"
@@ -274,7 +266,7 @@ jobs:
       - name: Upload the installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: tricia-installer-aarch64-pc-windows-gnullvm
+          name: generic-installer-aarch64-pc-windows-gnullvm
           path: packages/smrt-desktop/wrapper/target/aarch64-pc-windows-gnullvm/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 1
@@ -283,7 +275,7 @@ jobs:
   # the Linux job above built and launches it. It compiles nothing. Provisional
   # (smrt#6429): see the exception in scripts/ci-runner-inventory.test.mjs.
   launch-windows-arm64:
-    name: Install and launch tricia app (windows arm64)
+    name: Install and launch generic app (windows arm64)
     needs: [bundle, installer-windows-arm64]
     if: ${{ !cancelled() && needs.installer-windows-arm64.result == 'success' }}
     runs-on: windows-11-arm
@@ -307,13 +299,13 @@ jobs:
       - name: Download the bundle
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: tricia-bundle-aarch64-pc-windows-gnullvm
+          name: generic-bundle-aarch64-pc-windows-gnullvm
           path: ${{ runner.temp }}/app-bundle
 
       - name: Download the installer
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: tricia-installer-aarch64-pc-windows-gnullvm
+          name: generic-installer-aarch64-pc-windows-gnullvm
           path: ${{ runner.temp }}/installer
 
       - name: Install the installer silently
@@ -333,7 +325,7 @@ jobs:
           ls -l "$installed"
           test -f "$installed/WebView2Loader.dll"
           PATH="$(tr ':' '\n' <<< "$PATH" | grep -viE 'mingw|strawberry|msys|llvm' | paste -sd: -)"
-          node "$WRAPPER_DIR/scripts/launch-smoke.mjs" --installed --probe-shell \
+          node "$WRAPPER_DIR/scripts/launch-smoke.mjs" --installed \
             --wrapper "$installed/smrt-desktop-wrapper.exe" \
             --bundle "$RUNNER_TEMP/app-bundle" \
             --triple "$TARGET"
@@ -347,9 +339,6 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
-    # Not required, and a leg that is known not to pass yet must not turn the
-    # run red: see `experimental` in the matrix.
-    continue-on-error: ${{ matrix.experimental }}
     defaults:
       run:
         shell: bash
@@ -357,68 +346,35 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # A real CLI-generated cookbook app must redirect its anonymous /.
+          # The CLI generates a standalone starter with a public home page.
           - app: cookbook
             label: macos
             runner: macos-15
             target: aarch64-apple-darwin
             binary: smrt-desktop-wrapper
-            experimental: false
           - app: cookbook
             label: linux
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             binary: smrt-desktop-wrapper
-            experimental: false
           # Verified by running it on a macOS arm64 machine.
           - app: generic
             label: macos
             runner: macos-15
             target: aarch64-apple-darwin
             binary: smrt-desktop-wrapper
-            experimental: false
-          # Tricia, the desktop MVP: the same checks as the generic macOS leg.
-          - app: tricia
-            label: macos
-            runner: macos-15
-            target: aarch64-apple-darwin
-            binary: smrt-desktop-wrapper
-            experimental: false
-          # Not yet proven green. The local runtime used to refuse to open its
-          # SQLite database on Windows (smrt#4837); it now opens it through
-          # @happyvertical/sql's windowsCustody.verify (sdk#1498), so the
-          # known cause is gone, but nothing here was run on a Windows
-          # machine. Keep `experimental` until one green run is recorded,
-          # then set it to false. The Windows quit is also forced (taskkill),
-          # as a GUI process has no portable graceful signal.
+          # The Windows quit is forced (taskkill), as a GUI process has no
+          # portable graceful signal.
           - app: generic
             label: windows
             runner: windows-latest
             target: x86_64-pc-windows-gnu
             binary: smrt-desktop-wrapper.exe
-            experimental: true
-          # Tricia on Windows: same checks.
-          - app: tricia
-            label: windows
-            runner: windows-latest
-            target: x86_64-pc-windows-gnu
-            binary: smrt-desktop-wrapper.exe
-            experimental: false
-          # Not run by the author (written on macOS): needs xvfb-run and the
-          # webkit2gtk packages below. Expected to work, unproven.
           - app: generic
             label: linux
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             binary: smrt-desktop-wrapper
-            experimental: true
-          # Tricia on Linux: same checks.
-          - app: tricia
-            label: linux
-            runner: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            binary: smrt-desktop-wrapper
-            experimental: false
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -484,12 +440,6 @@ jobs:
             --bundle "$RUNNER_TEMP/app-bundle"
             --triple "$TARGET"
           )
-          # Tricia is the app shell, which reports its own worker mode. Also
-          # start the packaged shell on its own, so the probe a product with a
-          # different default host depends on (smrt#6349) runs on every OS.
-          if [ "$APP" = "tricia" ]; then
-            args+=(--probe-shell)
-          fi
           set -o pipefail
           if [ "$RUNNER_OS" = "Linux" ]; then
             xvfb-run -a node "$WRAPPER_DIR/scripts/launch-smoke.mjs" "${args[@]}" | tee "$RUNNER_TEMP/desktop-launch.log"
@@ -497,7 +447,7 @@ jobs:
             node "$WRAPPER_DIR/scripts/launch-smoke.mjs" "${args[@]}" | tee "$RUNNER_TEMP/desktop-launch.log"
           fi
           if [ "$APP" = "cookbook" ]; then
-            grep -Fq 'home page: redirects to /setup, which was checked above' "$RUNNER_TEMP/desktop-launch.log"
+            grep -Fxq 'home page: 200, no terminal command' "$RUNNER_TEMP/desktop-launch.log"
           fi
 
       # The smoke above runs the cargo build. This one runs what a user gets:
@@ -506,7 +456,7 @@ jobs:
       # so a DLL that the installer does not ship stops it from starting.
       # Placeholder identity, never uploaded. One app is enough.
       - name: Install the Windows installer and launch the installed wrapper
-        if: runner.os == 'Windows' && matrix.app == 'tricia'
+        if: runner.os == 'Windows' && matrix.app == 'generic'
         env:
           TARGET: ${{ matrix.target }}
           TAURI_CLI_VERSION: 2.12.4

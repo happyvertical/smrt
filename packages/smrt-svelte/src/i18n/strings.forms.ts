@@ -33,6 +33,9 @@ export const M = defineMessages({
   // Product wordmark: intentionally identical in every locale.
   'ui.form.smrt_wordmark': 'smrt',
   'ui.form.extracting': 'Extracting form fields…',
+  'ui.form.proposed_one': '{count} proposed change is waiting for your review.',
+  'ui.form.proposed_other':
+    '{count} proposed changes are waiting for your review.',
   'ui.form.listening_status': 'Listening. Say "done" to finish.',
   'ui.form.listening_button': 'Listening... (say "done" to finish)',
   'ui.form.speak_all_fields': 'Speak all fields',

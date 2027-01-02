@@ -49,6 +49,11 @@ for (const directory of ['template-sveltekit', 'template-site-static-json']) {
       ], { cwd: repoRoot, encoding: 'utf8', timeout: 30_000 });
       assert.equal(verified.status, 0, `${verified.error ?? ''}\n${verified.stdout}${verified.stderr}`);
       assert.match(verified.stdout, /Verified packed exports/);
+      if (directory === 'template-sveltekit') {
+        const contents = spawnSync('tar', ['-tzf', join(output, tarballs[0])], { encoding: 'utf8' });
+        assert.equal(contents.status, 0, contents.stderr);
+        assert.doesNotMatch(contents.stdout, /^package\/(?:dist\/host|cookbook-template|host)\//m);
+      }
     } finally {
       rmSync(output, { recursive: true, force: true });
     }
@@ -56,7 +61,7 @@ for (const directory of ['template-sveltekit', 'template-site-static-json']) {
 }
 
 
-test('real CLI tarball retains every authored cookbook API route', () => {
+test('real CLI tarball carries the source starter and its authored API routes', () => {
   const output = mkdtempSync(join(tmpdir(), 'smrt-cookbook-pack-'));
   try {
     const packed = spawnSync('pnpm', ['pack', '--pack-destination', output], {
@@ -72,15 +77,21 @@ test('real CLI tarball retains every authored cookbook API route', () => {
     const files = new Set(listed.stdout.trim().split('\n'));
     const prefix = 'package/dist/templates/cookbook/';
     assert.equal(files.has(`${prefix}.gitignore`), false);
+    assert.ok(files.has(`${prefix}src/lib/application.ts`));
+    assert.ok(files.has(`${prefix}pnpmfile.template`));
+    assert.equal([...files].some((file) => file.startsWith(`${prefix}src/routes/api/cookbook/`)), false);
     // The desktop bundler refuses `.env.*` names inside a dependency.
     assert.deepEqual([...files].filter((file) => /(^|\/)\.env[^/]*$/.test(file)), []);
     for (const name of ['env.example', 'env.cloud.example', 'env.self-hosted.example'])
       assert.ok(files.has(`${prefix}${name}.template`), `Missing packed ${name}.template`);
     const ignored = spawnSync('tar', ['-xOf', tarball, `${prefix}gitignore.template`], { encoding: 'utf8' });
     assert.equal(ignored.status, 0, ignored.stderr);
-    for (const route of ['_runtime/owner-link', 'assistant/[...path]', 'connect-ai', 'cookbook/prebuilt', 'cookbook/preferences', 'onboarding']) {
-      const path = `src/routes/api/${route}/+server.ts`;
-      assert.ok(files.has(`${prefix}${path}`), `Missing packed authored route ${path}`);
+    for (const route of ['_runtime/owner-link', '_runtime/health', 'inference/history', 'settings/languages']) {
+      assert.ok(files.has(`${prefix}src/routes/api/${route}/+server.ts`), `Missing packed authored route ${route}`);
+    }
+    for (const file of files) {
+      if (!file.startsWith(`${prefix}src/routes/api/`) || !file.endsWith('/+server.ts')) continue;
+      const path = file.slice(prefix.length);
       assert.ok(ignored.stdout.split('\n').includes(`!${path}`), `Authored route must remain tracked: ${path}`);
     }
   } finally {

@@ -1,19 +1,14 @@
 /**
- * Durable list-table ownership across app model journals. Internal: not
- * re-exported. Every journal row's documents name its lists; a list's table
- * is its runtime list table name. Used by editors (a startup cookbook or a
- * new list may not take another journal's table) and by the activation
- * coordinator (a recipe may not load onto a journalled list's table),
- * independent of what this process has registered.
+ * Read table ownership from retired editor journals before lazy activation.
+ * Old tables still belong to their applications even when no editor is installed.
  */
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { runtimeListTableName } from '../runtime-list-table.js';
 import { getDatabaseEngine } from '../system/compatibility.js';
 
-/** Tables of lists declared by any journal other than `exclude`, by table. */
+/** Tables of lists declared by legacy journals, by table. */
 export async function journalListTables(
   db: DatabaseInterface,
-  exclude?: { application: string; tenantId: string },
   engine: string = getDatabaseEngine(db),
 ): Promise<Map<string, string>> {
   const present = await db.query(
@@ -24,15 +19,9 @@ export async function journalListTables(
   const tables = new Map<string, string>();
   if (!present.rows.length) return tables;
   const { rows } = await db.query(
-    'SELECT application, tenant_id, before_doc, after_doc FROM _smrt_app_model_changes',
+    'SELECT before_doc, after_doc FROM _smrt_app_model_changes',
   );
   for (const row of rows) {
-    if (
-      exclude &&
-      String(row.application) === exclude.application &&
-      String(row.tenant_id) === exclude.tenantId
-    )
-      continue;
     for (const raw of [row.before_doc, row.after_doc]) {
       let lists: Record<string, unknown> | undefined;
       let packageName = '';

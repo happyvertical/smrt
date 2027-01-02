@@ -7,12 +7,17 @@
  */
 
 export {
-  INSTALLER_KINDS,
   TAURI_CLI_VERSION,
   WRAPPER_PACKAGE_PATHS,
 } from './constants.js';
 export type { BuildErrorCode, BuildStage } from './errors.js';
 export { BUILD_ERROR_CODES, BUILD_STAGES, BuildError } from './errors.js';
+export type { InstallerTarget, TargetInstallers } from './installer-target.js';
+export type {
+  AcquiredNodeRuntime,
+  AcquireNodeRuntimeOptions,
+} from './node-runtime.js';
+export { createDesktopPlatform } from './platform.js';
 export type {
   BuildFs,
   BuildOptionsInput,
@@ -21,9 +26,5 @@ export type {
   BuildSeams,
   ChildRequest,
 } from './run.js';
-export {
-  buildToolchainEnv,
-  createBuildPlan,
-  runBuild,
-} from './run.js';
+export { buildToolchainEnv } from './run.js';
 export { createBuildSeams, findPackageRoot } from './runtime.js';

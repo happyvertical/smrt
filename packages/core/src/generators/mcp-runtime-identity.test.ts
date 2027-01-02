@@ -80,14 +80,13 @@ async function installRecordingRuntime(outputDirectory: string) {
       join(packages.core, 'package.json'),
       JSON.stringify({
         type: 'module',
-        exports: { '.': './index.js', './cookbook/tools': './index.js' },
+        exports: { '.': './index.js' },
       }),
     ),
     writeFile(
       join(packages.core, 'index.js'),
       `export const resolved = [];
 const record = (kind, name) => resolved.push(kind + ':' + name);
-export { COOKBOOK_TOOL_NAMES, getCookbookToolService } from ${JSON.stringify(fileURLToPath(new URL('../../dist/cookbook/tools.js', import.meta.url)))};
 export { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure } from ${JSON.stringify(fileURLToPath(new URL('../../dist/runtime-exposure.js', import.meta.url)))};
           export const ObjectRegistry = {
   loadAllManifests() {},
@@ -120,7 +119,7 @@ ${REQUEST_HELPER_EXPORTS}
       join(packages.config, 'package.json'),
       JSON.stringify({
         type: 'module',
-        exports: { '.': './index.js', './cookbook/tools': './index.js' },
+        exports: { '.': './index.js' },
       }),
     ),
     writeFile(
@@ -131,7 +130,7 @@ ${REQUEST_HELPER_EXPORTS}
       join(packages.serializer, 'package.json'),
       JSON.stringify({
         type: 'module',
-        exports: { '.': './index.js', './cookbook/tools': './index.js' },
+        exports: { '.': './index.js' },
       }),
     ),
     writeFile(

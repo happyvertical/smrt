@@ -238,6 +238,38 @@ test('affected package shards and the scope job carry no ordering-only needs, an
   }
 });
 
+test('empty non-core coverage skips build inputs but keeps workspace policy (#5719)', () => {
+  const suite = parse(readFileSync(new URL('../.github/workflows/test-suite.yml', import.meta.url), 'utf8'));
+  const steps = suite.jobs['coverage-gate'].steps;
+  const scope = steps.find((step) => step.id === 'scope');
+  const setup = steps.find((step) => step.uses === './.github/actions/setup-environment');
+  const build = steps.find((step) => step.run === 'pnpm run build');
+  const gate = steps.find((step) => step.run === 'node scripts/check-coverage.mjs --exclude core');
+  assert.equal(scope.env.BASE_REF, gate.env.BASE_REF);
+  assert.ok(steps.indexOf(scope) < steps.indexOf(setup));
+  assert.equal(setup.if, undefined);
+  assert.equal(gate.if, undefined);
+  assert.equal(setup.with['install-deps'], '${{ steps.scope.outputs.measure }}');
+  assert.equal(setup.with['pnpm-cache'], setup.with['install-deps']);
+  assert.equal(build.if, "steps.scope.outputs.measure == 'true'");
+  for (const [output, expected] of [['', 'false'], ['scanner,cli', 'true'], ['error', null]]) {
+    const result = spawnSync('bash', ['-ec', `
+      GITHUB_OUTPUT=$(mktemp)
+      trap 'cat "$GITHUB_OUTPUT" && rm -f "$GITHUB_OUTPUT"' EXIT
+      node() {
+        [ "$*" = 'scripts/check-coverage.mjs --exclude core --list-checked' ] || return 2
+        [ "$RESULT" != error ] || return 3
+        echo "$RESULT"
+      }
+      ${scope.run}`], {
+      env: { ...process.env, RESULT: output },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, expected === null ? 3 : 0, result.stderr);
+    assert.equal(result.stdout.trim(), expected === null ? '' : `measure=${expected}`);
+  }
+});
+
 test('Coverage Gate reuses the core shard coverage and a skipped core job cannot skip it (#5648)', () => {
   const suite = readFileSync(
     new URL('../.github/workflows/test-suite.yml', import.meta.url),
@@ -426,7 +458,7 @@ test('browser-bearing cookbook lanes provision Chromium on cache misses and syst
   const suite = parse(readFileSync(new URL('../.github/workflows/test-suite.yml', import.meta.url), 'utf8'));
   const action = parse(readFileSync(new URL('../.github/actions/setup-environment/action.yml', import.meta.url), 'utf8'));
   const { TEMPLATE_SHARD_FILES } = await import('../packages/template-sveltekit/e2e/support/gateSpec.mjs');
-  assert.ok(TEMPLATE_SHARD_FILES['template-1'].includes('__tests__/cookbookApply.bakery.integration.test.ts'));
+  assert.ok(TEMPLATE_SHARD_FILES['template-1'].includes('__tests__/cookbook-generation.integration.test.ts'));
   const install = action.runs.steps.find((step) => step.name === 'Install Playwright browsers');
   assert.equal(install.run, 'pnpm exec playwright install --with-deps chromium');
   assert.match(install.if, /inputs\.setup-playwright == 'true'/);

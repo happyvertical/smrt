@@ -20,7 +20,6 @@ export const EXCLUDED_PACKAGES: Readonly<Record<string, string>> = {
   core: 'the framework itself',
   features: 'feature-flag infrastructure',
   fields: 'field-policy infrastructure',
-  gnode: 'federation library; no models',
   jobs: 'background-job infrastructure',
   languages: 'string-table infrastructure',
   personas: 'agent-persona infrastructure',
@@ -38,8 +37,8 @@ export const EXCLUDED_PACKAGES: Readonly<Record<string, string>> = {
  * `smrt-` prefix.
  */
 export const NON_CATALOG_PACKAGES: Readonly<Record<string, string>> = {
-  'app-shell':
-    "an application (the owner shell for a person's own app), not a module; its models are the shell's own",
+  // Published versions remain discoverable when building a registry catalog.
+  'app-shell': 'retired application whose models belong to the product',
 };
 
 export const PACKAGE_SCOPE = '@happyvertical/';

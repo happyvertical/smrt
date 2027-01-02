@@ -17,19 +17,8 @@
 //   4. the wrapper log shows the window origin and route and contains no
 //      secret-looking 64-hex string, no `launch=` query and no token;
 //   5. the wrapper quits on request and no process of the sidecar is left.
-//   6. a bundle built with `workerBundle` (its sidecar manifest sets
-//      SMRT_APP_SHELL_WORKER=auto) boots the app shell's worker bundle:
-//      `workerMode.mode` = `bundle`. A host that reports `workerMode` in its
-//      health body (the app shell) is judged on that body; a product whose
-//      default host is not the shell (Tricia's Native profile serves the
-//      cookbook) never reports it, so the packaged shell is started on its own
-//      under the packaged runtime and judged the same way. A fallback to the
-//      source worker, or a shell that cannot be started, fails (smrt#6349).
-//
 //   node launch-smoke.mjs --wrapper <exe> --bundle <bundle dir> \
 //     --triple <rust triple> [--timeout-ms 120000] [--keep] [--identifier <id>]
-//     [--probe-shell]   (also start the packaged shell, even when the host
-//                        reports workerMode itself)
 //     [--installed]     (run --wrapper where it is, with the sidecar and
 //                        resources an installer put next to it; copy nothing)
 //
@@ -56,7 +45,6 @@ import {
 } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import http from 'node:http';
-import net from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -152,7 +140,7 @@ export function tokenFromSetupLocation(location) {
 }
 
 /**
- * Whether a signed-out `/` answered the one redirect a cookbook-template app
+ * Whether a signed-out `/` answered the one redirect an application
  * gives before an owner exists: a same-origin redirect to exactly `/setup`
  * (smrt#5764). Anything else, including an absolute URL, another path, or a
  * `/setup?token=` Location (which would leak the one-time token to a visitor
@@ -371,7 +359,6 @@ function parseArgs(argv) {
     else if (flag === '--identifier') options.identifier = value();
     else if (flag === '--cloud-origin') options.cloudOrigin = value();
     else if (flag === '--sidecar-only') options.sidecarOnly = true;
-    else if (flag === '--probe-shell') options.probeShell = true;
     else if (flag === '--list-route') options.listRoute = value();
     else if (flag === '--record-route') options.recordRoute = value();
     else if (flag === '--record-json') options.recordJson = value();
@@ -521,248 +508,6 @@ function readIfExists(path) {
 }
 
 /** Read the sidecar's committed selection from this smoke run's owned tree. */
-// Closed sets, mirroring app-shell's `WorkerModeInfo` (worker-select.ts): a
-// value outside them is never echoed, whatever the health body says.
-const WORKER_MODES = new Set(['bundle', 'source', 'auto']);
-const WORKER_REASONS = new Set([
-  'missing',
-  'manifest-invalid',
-  'version-mismatch',
-  'digest-mismatch',
-  'default',
-  'requested',
-  'verified',
-  'host-supplied',
-]);
-
-/**
- * smrt#6349: when the sidecar manifest selects `SMRT_APP_SHELL_WORKER=auto`
- * (the bundler's `worker_bundle` stage ran), the app shell must report the
- * split bundle in its health body. A fallback (`mode=source`, any reason) or
- * a missing field fails the smoke. Returns the line to log, or `undefined`
- * when the bundle did not opt in. Only members of the closed sets above are
- * echoed; anything else prints the fixed token `unrecognized`.
- */
-export function assertWorkerMode(manifest, healthBody) {
-  if (manifest?.env?.SMRT_APP_SHELL_WORKER !== 'auto') return undefined;
-  let info;
-  try {
-    info = JSON.parse(healthBody)?.workerMode;
-  } catch {
-    info = undefined;
-  }
-  const word = (value, allowed) =>
-    value === undefined || value === null
-      ? 'missing'
-      : typeof value === 'string' && allowed.has(value)
-        ? value
-        : 'unrecognized';
-  const mode = word(info?.mode, WORKER_MODES);
-  const reason = word(info?.reason, WORKER_REASONS);
-  if (mode !== 'bundle') {
-    throw new Error(
-      `the app shell did not boot its worker bundle (mode=${mode} reason=${reason})`,
-    );
-  }
-  return `worker mode=bundle reason=${reason}`;
-}
-
-/** Whether a health body carries a `workerMode` field of any shape. */
-export function reportsWorkerMode(healthBody) {
-  try {
-    const info = JSON.parse(healthBody)?.workerMode;
-    return info !== undefined && info !== null;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The source of the shell probe: it serves the packaged app shell's embedded
- * request handler on the loopback `PORT`, exactly as a product's sidecar entry
- * does for its shell host, and nothing else. It is written into the app
- * directory it is run from (the smoke's own staged copy, or the bundle under
- * test for `--sidecar-only`) so the bare import resolves from the packaged
- * `node_modules`, and removed again when the probe stops.
- */
-export const SHELL_PROBE_SOURCE = `import { createServer } from 'node:http';
-const { handler } = await import('@happyvertical/smrt-app-shell/embed');
-createServer((req, res) => handler(req, res)).listen(Number(process.env.PORT), '127.0.0.1');
-`;
-
-/**
- * smrt#6349: decide whether a worker-bundle product (manifest
- * SMRT_APP_SHELL_WORKER=auto) really boots its worker bundle. Returns the
- * lines to log, or `undefined` when the bundle did not opt in.
- *
- *  - The host reports `workerMode` (the app shell): judged on its own body.
- *  - The host does not (a product whose default profile is not the shell):
- *    `probeShell()` starts the packaged shell and returns its health body,
- *    which is judged the same way. A probe that throws fails the smoke: a
- *    bundle that was built but cannot be shown to boot is not evidence.
- *  - `forceProbe` runs the probe even when the host reports.
- */
-export async function verifyWorkerMode({ manifest, healthBody, probeShell, forceProbe = false }) {
-  if (manifest?.env?.SMRT_APP_SHELL_WORKER !== 'auto') return undefined;
-  const lines = [];
-  const reported = reportsWorkerMode(healthBody);
-  if (reported) lines.push(assertWorkerMode(manifest, healthBody));
-  if (!reported || forceProbe) {
-    let probeBody;
-    try {
-      probeBody = await probeShell();
-    } catch (error) {
-      throw new Error(
-        `the packaged app shell could not be probed${reported ? '' : ' (the host does not report its worker mode)'}: ${error instanceof Error ? error.message : 'failed'}`,
-      );
-    }
-    lines.push(`${assertWorkerMode(manifest, probeBody)} (packaged app shell probe)`);
-  }
-  return lines;
-}
-
-/** Where the app shell mounts its owner link, whatever the product's route. */
-const SHELL_OWNER_LINK_ROUTE = '/api/_runtime/owner-link';
-
-/**
- * Sign in to the app shell at `origin` through its owner link, as the wrapper
- * window does, and follow `/` to a page that answers 200. A healthy shell can
- * still fail here: its own database first opens on a signed-in page
- * (smrt#6484). Returns the line to log. No message carries the secret or a
- * cookie value.
- */
-export async function verifySignedInPage({ origin, secret, timeoutMs = 60_000 }) {
-  const claim = await get(origin, `${SHELL_OWNER_LINK_ROUTE}?launch=${secret}`, {}, timeoutMs);
-  const cookie = [claim.headers['set-cookie'] ?? []].flat().map((value) => value.split(';')[0]).join('; ');
-  if (claim.status !== 302 || !cookie) {
-    throw new Error(`the owner link did not sign in (${claim.status})`);
-  }
-  const secrets = [secret, ...cookie.split('; ').map((pair) => pair.slice(pair.indexOf('=') + 1))];
-  const shown = (value) => redact(value.split('?')[0], secrets);
-  const answered = ({ status, body }) => {
-    const title = redact(/<title>([^<]*)<\/title>/i.exec(body)?.[1] ?? '', secrets).slice(0, 200);
-    return `answered ${status}${title ? `: ${title}` : ''}`;
-  };
-  // A signed-out visitor can get a 200 too; only an owner is sent on from /setup.
-  const setup = await get(origin, '/setup', { cookie, accept: 'text/html' }, timeoutMs);
-  if (setup.status !== 303) throw new Error(`the owner session was not accepted (/setup ${answered(setup)})`);
-  let path = '/';
-  for (let hops = 0; hops <= 5; hops += 1) {
-    const page = await get(origin, path, { cookie, accept: 'text/html' }, timeoutMs);
-    if (page.status === 200) return `signed-in page: 200 (${shown(path)})`;
-    const failure = `the signed-in page ${shown(path)} ${answered(page)}`;
-    if (![302, 303, 307, 308].includes(page.status) || !page.headers.location) throw new Error(failure);
-    const next = new URL(page.headers.location, new URL(path, origin));
-    if (next.origin !== origin || next.pathname === '/setup') {
-      throw new Error(`${failure} and led back to setup or outside the app`);
-    }
-    path = `${next.pathname}${next.search}`;
-  }
-  throw new Error('the signed-in page redirected too many times');
-}
-
-/**
- * The directory whose `node_modules` holds the packaged app shell: the entry
- * point's own directory or the nearest ancestor up to the sidecar's working
- * directory. Throws when the bundle carries no shell.
- */
-export function locateShellApp(workingDirectory, manifest) {
-  const entry = resolve(workingDirectory, manifest?.args?.[0] ?? '.');
-  const root = resolve(workingDirectory);
-  let directory = dirname(entry);
-  for (;;) {
-    if (existsSync(join(directory, 'node_modules', '@happyvertical', 'smrt-app-shell', 'package.json'))) {
-      return directory;
-    }
-    if (directory === root || directory === dirname(directory)) {
-      throw new Error('the bundle carries no packaged app shell');
-    }
-    directory = dirname(directory);
-  }
-}
-
-/**
- * Start the packaged app shell on its own, from the packaged runtime and the
- * manifest's own environment, in an owned scratch tree, open a signed-in page
- * and return the body of its health route. Never touches the real user profile
- * or data directory.
- */
-export async function probeShellWorker({ manifest, command, workingDirectory, timeoutMs = 120000 }) {
-  const appDirectory = locateShellApp(workingDirectory, manifest);
-  // `.native` expands 8.3 short names (RUNNER~1): the app runtime refuses a
-  // data root spelled with one.
-  const scratch = realpathSync.native(mkdtempSync(join(tmpdir(), 'wp-')));
-  const probe = join(appDirectory, '.smrt-shell-probe.mjs');
-  let child;
-  try {
-    writeFileSync(probe, SHELL_PROBE_SOURCE);
-    const port = await freeLoopbackPort();
-    const secret = randomBytes(32).toString('hex');
-    // What the wrapper gives the sidecar: this process's environment (Windows
-    // needs SystemRoot and friends for the runtime's PowerShell ACL check),
-    // the manifest's own environment and the loopback variables, in an owned
-    // home. The desktop keychain variable is never set, so the probe never
-    // touches the real OS keychain.
-    const env = {
-      ...process.env,
-      ...manifest.env,
-      HOST: '127.0.0.1',
-      PORT: String(port),
-      ORIGIN: `http://127.0.0.1:${port}`,
-      SMRT_DATA_DIR: join(scratch, 'data'),
-      SMRT_DESKTOP_OWNER_LINK_SECRET: secret,
-      SMRT_FORBIDDEN_STATE_BASES: process.env.SMRT_FORBIDDEN_STATE_BASES,
-      HOME: scratch,
-      USERPROFILE: scratch,
-      XDG_STATE_HOME: join(scratch, '.local', 'state'),
-      LOCALAPPDATA: join(scratch, 'AppData', 'Local'),
-      APPDATA: join(scratch, 'AppData', 'Roaming'),
-    };
-    delete env.SMRT_DESKTOP_KEYCHAIN;
-    // As `installIsolatedHome` does: the runtime's Windows state root lives
-    // under LOCALAPPDATA, which must exist for its ACL inspection.
-    for (const directory of [env.LOCALAPPDATA, env.APPDATA]) mkdirSync(directory, { recursive: true, mode: 0o700 });
-    for (const name of Object.keys(env)) if (env[name] === undefined) delete env[name];
-    child = spawn(command, [probe], { cwd: realpathSync.native(workingDirectory), env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
-    let stderrTail = '';
-    createInterface({ input: child.stderr }).on('line', (line) => {
-      stderrTail = boundedTail(`${stderrTail}${redactSecrets(line)}\n`, 3000);
-    });
-    let exited = false;
-    child.on('exit', () => { exited = true; });
-    let spawnError;
-    child.on('error', (error) => { spawnError = error; });
-    const origin = `http://127.0.0.1:${port}`;
-    const health = await waitFor(async () => {
-      if (spawnError) throw new Error('the probed app shell could not start');
-      if (exited) throw new Error(`the probed app shell exited before health${stderrTail ? `: ${stderrTail.trim()}` : ''}`);
-      try {
-        const response = await get(origin, manifest.healthRoute);
-        return response.status === 200 ? response : undefined;
-      } catch {
-        return undefined;
-      }
-    }, timeoutMs, 'the probed app shell health', 250);
-    console.log(`${await verifySignedInPage({ origin, secret })} (packaged app shell probe)`);
-    return health.body;
-  } finally {
-    if (child) await stopSmokeWrapper(child, { windows: process.platform === 'win32', force: true }).catch(() => {});
-    rmSync(probe, { force: true });
-    await rm(scratch, REMOVE).catch(() => {});
-  }
-}
-
-function freeLoopbackPort() {
-  return new Promise((resolvePort, rejectPort) => {
-    const server = net.createServer();
-    server.once('error', rejectPort);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolvePort(port));
-    });
-  });
-}
-
 export function smokeRuntimeDirectory(legacy, manifest) {
   const legacyName = basename(legacy);
   const marker = join(dirname(legacy), `.${legacyName}-profile-v1.json`);
@@ -861,28 +606,6 @@ export async function smokeSidecar(options) {
         return (await seams.health(`${origin}${manifest.healthRoute}`, 500)) === 200;
       }, options.timeoutMs ?? 120000, 'packaged sidecar health', 20);
       const firstHttpMs = seams.now() - started;
-      let workerMode;
-      if (manifest.env?.SMRT_APP_SHELL_WORKER === 'auto') {
-        let body;
-        try {
-          body = await (await fetch(`${origin}${manifest.healthRoute}`, { signal: AbortSignal.timeout(30000) })).text();
-        } catch {
-          throw new Error('packaged sidecar request failed');
-        }
-        const lines = await verifyWorkerMode({
-          manifest,
-          healthBody: body,
-          forceProbe: options.probeShell,
-          probeShell: () => probeShellWorker({
-            manifest,
-            command: join(bundle, plan.sidecarFrom),
-            workingDirectory: manifest.workingDirectory === 'app' ? join(resources, 'app') : resources,
-            timeoutMs: options.timeoutMs,
-          }),
-        });
-        for (const line of lines) console.log(line);
-        workerMode = 'bundle';
-      }
       const activeData = smokeRuntimeDirectory(data, manifest);
       await verifyModelBankSmoke(
         manifest, activeData, run === 0 ? 'installed' : 'removed-after-restart',
@@ -953,7 +676,7 @@ export async function smokeSidecar(options) {
         assertDesktopPage(await setup.text(), { setup: true });
         if (![401, 403, 404].includes((await request(options.listRoute, { headers })).status)) throw new Error('signed-out session retained REST access');
       }
-      results.push({ run: run + 1, firstHttpMs: Math.round(firstHttpMs), idleRssKiB: Number(rss.stdout.trim()), tableCount, health: 200, ownerSession: true, restList: 200, signedOutReopen: true, launchReachedApp: true, ...(workerMode ? { workerMode } : {}), ...(run === 0 && options.signOutRoute ? { signedOutSessionRevoked: true } : {}), ...(interactionChecks ? { interactionChecks } : {}) });
+      results.push({ run: run + 1, firstHttpMs: Math.round(firstHttpMs), idleRssKiB: Number(rss.stdout.trim()), tableCount, health: 200, ownerSession: true, restList: 200, signedOutReopen: true, launchReachedApp: true, ...(run === 0 && options.signOutRoute ? { signedOutSessionRevoked: true } : {}), ...(interactionChecks ? { interactionChecks } : {}) });
       await stopMeasuredProcess(child, seams, 10000);
       const exitInfo = await child.exit;
       if (exitInfo?.signal === 'SIGKILL' || !(exitInfo?.code === 0 || exitInfo?.signal === 'SIGTERM')) throw new Error('sidecar did not shut down gracefully');
@@ -1071,19 +794,6 @@ async function main() {
     );
     if (health.status !== 200) throw new Error(`health answered ${health.status}`);
     console.log('health: 200 from the companion');
-    const workerLines = await verifyWorkerMode({
-      manifest,
-      healthBody: health.body,
-      forceProbe: options.probeShell,
-      probeShell: () => probeShellWorker({
-        manifest,
-        command: join(runDir, plan.sidecarTo),
-        workingDirectory: manifest.workingDirectory === 'app' ? join(runDir, 'app') : runDir,
-        timeoutMs: options.timeoutMs,
-      }),
-    });
-    for (const line of workerLines ?? []) console.log(line);
-
     if (options.cloudOrigin) {
       const expectedLine = `window mode=cloud origin=${options.cloudOrigin}`;
       await waitFor(
@@ -1146,7 +856,7 @@ async function main() {
       assertDesktopPage(setup.body, { setup: true });
       console.log('setup page: 200, no owner form and no terminal command');
 
-      // A cookbook-template app sends a signed-out `/` to `/setup`, which was
+      // An app may send a signed-out `/` to `/setup`, which was
       // just checked above; an app that answers 200 must pass the same page
       // check. Either way nothing may show a terminal command (smrt#5764).
       const home = await get(origin, '/');

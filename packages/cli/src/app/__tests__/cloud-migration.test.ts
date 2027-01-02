@@ -669,6 +669,37 @@ describe.each(engines)('shared cloud target ($name)', (engine) => {
     return { ...space, db, otherTenant, transport, assets, plan, hostedExport };
   }
 
+  it('refuses local private transfers before planning or sending any rows or attachments', async () => {
+    const { plan, root, transport } = await sharedFixture();
+    const privateTransfer = {
+      tenantId: local.tenantId,
+      ownerProfileId: local.profileId,
+      actorUserId: local.ownerId,
+    };
+    for (const bundle of [
+      { ...localBundle(), privateTransfer },
+      localBundle({
+        assets: [{ access_mode: 'private', source_uri: 'file:///capture.bin' }],
+      }),
+    ]) {
+      expect(() =>
+        planCloudMigration({
+          bundle,
+          tables: [...plan.tables],
+          link: link('shared'),
+        }),
+      ).toThrow(/local destination/);
+    }
+    await expect(
+      runSharedCloudMigration({
+        plan: { ...plan, bundle: { ...plan.bundle, privateTransfer } },
+        journalPath: join(root, 'state', 'private.json'),
+        segments: SEGMENTS,
+        transport,
+      }),
+    ).rejects.toThrow(/local destination/);
+  });
+
   describe('an app shell user app (#5193)', () => {
     const userApp = {
       format: 2,
@@ -693,7 +724,7 @@ describe.each(engines)('shared cloud target ($name)', (engine) => {
       };
     }
 
-    it('refuses a transport with no receiver before anything is sent', async () => {
+    it('refuses a retired builder bundle before anything is sent', async () => {
       const { fixture, plan, journalPath } = await withUserApp();
       let sent = 0;
       await expect(
@@ -711,71 +742,6 @@ describe.each(engines)('shared cloud target ($name)', (engine) => {
         }),
       ).rejects.toMatchObject({ code: 'plan_refused' });
       expect(sent).toBe(0);
-    });
-
-    it('hands the section to the receiver once, and a resume does not send it again', async () => {
-      const { fixture, plan, journalPath } = await withUserApp();
-      const received: unknown[] = [];
-      const transport: SharedCloudTransport = {
-        ...fixture.transport,
-        receiveUserApp: async (section) => {
-          received.push(section);
-          return {
-            status: 'received',
-            digest: 'user-app-digest',
-            verified: true,
-          };
-        },
-      };
-      await runSharedCloudMigration({
-        plan,
-        segments: SEGMENTS,
-        transport,
-        journalPath,
-      });
-      expect(received).toEqual([userApp]);
-      expect(JSON.parse(readFileSync(journalPath, 'utf8'))).toMatchObject({
-        status: 'applied',
-        userAppReceived: 'user-app-digest',
-      });
-      await runSharedCloudMigration({
-        plan,
-        segments: SEGMENTS,
-        transport: {
-          ...transport,
-          receiveUserApp: async () => {
-            throw new Error('sent again');
-          },
-        },
-        journalPath,
-      });
-    });
-
-    it.each([
-      [
-        'unverified',
-        { status: 'received', digest: 'user-app-digest', verified: false },
-      ],
-      [
-        'another digest',
-        { status: 'received', digest: 'other', verified: true },
-      ],
-    ] as const)('does not complete when the receiver answers %s', async (_name, answer) => {
-      const { fixture, plan, journalPath } = await withUserApp();
-      await expect(
-        runSharedCloudMigration({
-          plan,
-          segments: SEGMENTS,
-          transport: {
-            ...fixture.transport,
-            receiveUserApp: async () => answer,
-          },
-          journalPath,
-        }),
-      ).rejects.toMatchObject({ code: 'verification_failed' });
-      const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
-      expect(journal.status).toBe('in-progress');
-      expect(journal.userAppReceived).toBeUndefined();
     });
   });
 

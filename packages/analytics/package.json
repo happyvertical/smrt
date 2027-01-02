@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-analytics",
-  "version": "0.81.7",
+  "version": "0.83.4",
   "smrtJsdoc": "strict",
   "description": "Analytics integration models for smrt framework",
   "type": "module",

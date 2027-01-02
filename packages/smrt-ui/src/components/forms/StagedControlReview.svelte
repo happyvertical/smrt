@@ -753,6 +753,8 @@ async function discardAll(event: MouseEvent): Promise<void> {
   .smrt-staged-control-review__root {
     margin-block-start: var(--smrt-spacing-5, 1.25rem);
     padding: var(--smrt-spacing-4, 1rem);
+    /* An app with a sticky header sets this to the header's height. */
+    scroll-margin-block-start: var(--smrt-staged-control-review-scroll-margin, var(--smrt-spacing-4));
   }
   header, .smrt-staged-control-review__proposal-heading, .smrt-staged-control-review__batch-actions, .smrt-staged-control-review__item-actions {
     display: flex;

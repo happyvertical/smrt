@@ -1,5 +1,131 @@
 # @happyvertical/smrt-projects
 
+## 0.83.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.4
+  - @happyvertical/smrt-profiles@0.83.4
+  - @happyvertical/smrt-prompts@0.83.4
+  - @happyvertical/smrt-svelte@0.83.4
+  - @happyvertical/smrt-subscriptions@0.83.4
+  - @happyvertical/smrt-tenancy@0.83.4
+  - @happyvertical/smrt-timesheets@0.83.4
+  - @happyvertical/smrt-users@0.83.4
+  - @happyvertical/smrt-attention@0.83.4
+  - @happyvertical/smrt-config@0.83.4
+  - @happyvertical/smrt-ui@0.83.4
+  - @happyvertical/smrt-types@0.83.4
+
+## 0.83.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.3
+  - @happyvertical/smrt-profiles@0.83.3
+  - @happyvertical/smrt-prompts@0.83.3
+  - @happyvertical/smrt-svelte@0.83.3
+  - @happyvertical/smrt-subscriptions@0.83.3
+  - @happyvertical/smrt-tenancy@0.83.3
+  - @happyvertical/smrt-timesheets@0.83.3
+  - @happyvertical/smrt-users@0.83.3
+  - @happyvertical/smrt-attention@0.83.3
+  - @happyvertical/smrt-config@0.83.3
+  - @happyvertical/smrt-ui@0.83.3
+  - @happyvertical/smrt-types@0.83.3
+
+## 0.83.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.2
+  - @happyvertical/smrt-profiles@0.83.2
+  - @happyvertical/smrt-prompts@0.83.2
+  - @happyvertical/smrt-svelte@0.83.2
+  - @happyvertical/smrt-subscriptions@0.83.2
+  - @happyvertical/smrt-tenancy@0.83.2
+  - @happyvertical/smrt-timesheets@0.83.2
+  - @happyvertical/smrt-users@0.83.2
+  - @happyvertical/smrt-attention@0.83.2
+  - @happyvertical/smrt-config@0.83.2
+  - @happyvertical/smrt-ui@0.83.2
+  - @happyvertical/smrt-types@0.83.2
+
+## 0.83.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.1
+  - @happyvertical/smrt-profiles@0.83.1
+  - @happyvertical/smrt-prompts@0.83.1
+  - @happyvertical/smrt-svelte@0.83.1
+  - @happyvertical/smrt-subscriptions@0.83.1
+  - @happyvertical/smrt-tenancy@0.83.1
+  - @happyvertical/smrt-timesheets@0.83.1
+  - @happyvertical/smrt-users@0.83.1
+  - @happyvertical/smrt-attention@0.83.1
+  - @happyvertical/smrt-config@0.83.1
+  - @happyvertical/smrt-ui@0.83.1
+  - @happyvertical/smrt-types@0.83.1
+
+## 0.83.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.0
+  - @happyvertical/smrt-profiles@0.83.0
+  - @happyvertical/smrt-prompts@0.83.0
+  - @happyvertical/smrt-svelte@0.83.0
+  - @happyvertical/smrt-subscriptions@0.83.0
+  - @happyvertical/smrt-tenancy@0.83.0
+  - @happyvertical/smrt-timesheets@0.83.0
+  - @happyvertical/smrt-users@0.83.0
+  - @happyvertical/smrt-attention@0.83.0
+  - @happyvertical/smrt-config@0.83.0
+  - @happyvertical/smrt-ui@0.83.0
+  - @happyvertical/smrt-types@0.83.0
+
+## 0.82.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.82.0
+  - @happyvertical/smrt-profiles@0.82.0
+  - @happyvertical/smrt-prompts@0.82.0
+  - @happyvertical/smrt-svelte@0.82.0
+  - @happyvertical/smrt-subscriptions@0.82.0
+  - @happyvertical/smrt-tenancy@0.82.0
+  - @happyvertical/smrt-timesheets@0.82.0
+  - @happyvertical/smrt-users@0.82.0
+  - @happyvertical/smrt-attention@0.82.0
+  - @happyvertical/smrt-config@0.82.0
+  - @happyvertical/smrt-ui@0.82.0
+  - @happyvertical/smrt-types@0.82.0
+
+## 0.81.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.8
+  - @happyvertical/smrt-profiles@0.81.8
+  - @happyvertical/smrt-prompts@0.81.8
+  - @happyvertical/smrt-svelte@0.81.8
+  - @happyvertical/smrt-subscriptions@0.81.8
+  - @happyvertical/smrt-tenancy@0.81.8
+  - @happyvertical/smrt-timesheets@0.81.8
+  - @happyvertical/smrt-users@0.81.8
+  - @happyvertical/smrt-attention@0.81.8
+  - @happyvertical/smrt-config@0.81.8
+  - @happyvertical/smrt-ui@0.81.8
+  - @happyvertical/smrt-types@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

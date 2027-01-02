@@ -262,6 +262,7 @@
     "--smrt-popover-panel-width",
     "--smrt-shell-title-font-family",
     "--smrt-sortable-header-font-weight",
-    "--smrt-sortable-header-padding"
+    "--smrt-sortable-header-padding",
+    "--smrt-staged-control-review-scroll-margin"
   ]
 }

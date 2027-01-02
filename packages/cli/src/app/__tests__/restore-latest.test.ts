@@ -10,12 +10,10 @@ import { randomBytes } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -29,7 +27,6 @@ import {
   writeVaultSyncRecord,
 } from '@happyvertical/smrt-app-runtime';
 import { describe, expect, it } from 'vitest';
-import { verifyUserAppDatabase } from '../restore-latest.js';
 import { VAULT_EXIT_CODES } from '../vault-exit-codes.js';
 import {
   ACCOUNT,
@@ -41,7 +38,6 @@ import {
   setMarker,
   siblings,
 } from './restore-test-support.js';
-import { loadTestEngine } from './user-app-test-support.js';
 
 installRestoreHooks();
 
@@ -710,90 +706,64 @@ describe('smrt app restore-latest', () => {
     expect(siblings(h.root, desktop)).toEqual([]);
   });
 
-  it('verifies the user app database of the snapshot too (#5193)', async () => {
-    const h = await harness();
-    const laptop = join(h.root, 'laptop');
-    await h.boot(laptop, 'v1');
-    const { AppHost, MemoryVersionStore } = await loadTestEngine();
-    const host = await AppHost.open(join(laptop, 'user-app'), {
-      store: new MemoryVersionStore(),
-    });
-    await host.execute(
-      {
-        type: 'defineModel',
-        name: 'Chore',
-        fields: { title: { type: 'text' } },
-      },
-      { author: 't' },
-    );
-    await host.close();
-    await h.relay.publish(laptop, 'device-laptop', h.keys);
-    const desktop = join(h.root, 'desktop');
-    expect((await h.run(desktop, 'device-desktop')).code).toBe(0);
-    expect(existsSync(join(desktop, 'user-app', 'app.db'))).toBe(true);
-    // The check leaves no write-ahead files beside the restored database.
-    expect(existsSync(join(desktop, 'user-app', 'app.db-wal'))).toBe(false);
-    expect(existsSync(join(desktop, 'user-app', 'app.db-shm'))).toBe(false);
-  });
-
-  it('names what is wrong with a user app database it cannot accept (#5193)', async () => {
-    const candidate = join(
-      mkdtempSync(join(tmpdir(), 'smrt-user-app-verify-')),
-      'candidate',
-    );
-    mkdirSync(join(candidate, 'user-app'), { recursive: true });
-    writeFileSync(join(candidate, 'user-app', 'app.db'), 'x');
-    const engine = (inspection: object | Error) =>
-      (async () => ({
-        inspectUserApp: async () => {
-          if (inspection instanceof Error) throw inspection;
-          return inspection;
-        },
-      })) as never;
-    await expect(
-      verifyUserAppDatabase(
-        candidate,
-        engine({ integrity: false, recorded: false }),
-      ),
-    ).rejects.toThrow(/user app database failed its integrity check/);
-    await expect(
-      verifyUserAppDatabase(
-        candidate,
-        engine({ integrity: true, recorded: false }),
-      ),
-    ).rejects.toThrow(/no readable definition/);
-    // The engine is missing or cannot open it: fail closed, never accept.
-    await expect(
-      verifyUserAppDatabase(candidate, engine(new Error('not installed'))),
-    ).rejects.toThrow(/could not be checked/);
-    await expect(
-      verifyUserAppDatabase(
-        candidate,
-        engine({ integrity: true, recorded: true }),
-      ),
-    ).resolves.toBeUndefined();
-    // No user app in the snapshot: nothing to check.
-    await expect(
-      verifyUserAppDatabase(join(candidate, 'nowhere'), engine(new Error('x'))),
-    ).resolves.toBeUndefined();
-    rmSync(join(candidate, '..'), { recursive: true, force: true });
-  });
-
-  it('refuses a snapshot whose user app database fails its integrity check (#5193)', async () => {
+  it('requires the owning application to validate builder data before installing a snapshot', async () => {
     const h = await harness();
     const laptop = join(h.root, 'laptop');
     await h.boot(laptop, 'v1');
     mkdirSync(join(laptop, 'user-app'), { recursive: true });
-    writeFileSync(join(laptop, 'user-app', 'app.db'), randomBytes(8192), {
-      mode: 0o600,
-    });
+    const builderPath = join(laptop, 'user-app', 'app.db');
+    writeFileSync(builderPath, '', { mode: 0o600 });
+    const builder = new DatabaseSync(builderPath);
+    builder.exec('CREATE TABLE stored_definition (version INTEGER)');
+    builder.exec('INSERT INTO stored_definition VALUES (3)');
+    builder.close();
     await h.relay.publish(laptop, 'device-laptop', h.keys);
     const desktop = join(h.root, 'desktop');
-    const result = await h.run(desktop, 'device-desktop');
+    const result = await h.run(desktop, 'device-desktop', [], {
+      verifyCandidate: () => {},
+    });
     expect(result.code).toBe(VAULT_EXIT_CODES.candidate_invalid);
-    expect(result.stderr).toContain('could not be checked');
+    expect(result.stderr).toContain(
+      'Restore it through the application that owns it',
+    );
     expect(existsSync(desktop)).toBe(false);
     expect(siblings(h.root, desktop)).toEqual([]);
+    const seen: string[] = [];
+    const refused = await h.run(desktop, 'device-desktop', [], {
+      verifyAdditionalData: (candidate) => {
+        seen.push(candidate);
+        expect(existsSync(join(candidate, 'user-app', 'app.db'))).toBe(true);
+        throw new Error('Product rejected candidate');
+      },
+    });
+    expect(refused.code).not.toBe(0);
+    expect(seen).toHaveLength(1);
+    expect(existsSync(desktop)).toBe(false);
+
+    function readVersion(root: string) {
+      const db = new DatabaseSync(join(root, 'user-app', 'app.db'), {
+        readOnly: true,
+      });
+      try {
+        return db.prepare('SELECT version FROM stored_definition').get()
+          ?.version;
+      } finally {
+        db.close();
+      }
+    }
+    const approved = await h.run(
+      desktop,
+      'device-desktop',
+      ['--origin-retired'],
+      {
+        verifyAdditionalData: (candidate) => {
+          expect(readVersion(candidate)).toBe(3);
+        },
+      },
+    );
+    expect(approved.stderr).toBe('');
+    expect(approved.code).toBe(0);
+    expect(readVersion(desktop)).toBe(3);
   });
 
   it('aborts without swapping when the relay lease is lost mid-restore', async () => {

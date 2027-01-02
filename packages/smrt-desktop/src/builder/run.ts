@@ -45,13 +45,10 @@ import {
 import {
   hostTargetTriple,
   isSupportedTarget,
-  parseTargetTriple,
   type TargetTriple,
 } from '../bundler/targets.js';
 import { parseStrictJson } from '../internal/strict-json.js';
 import {
-  APPLE_FOUNDATION_MODELS_BIN,
-  INSTALLER_KINDS,
   MISSING_UPDATER_KEY_PLACEHOLDER,
   PRODUCT_ICON_DIR,
   SCRATCH_OVERLAY,
@@ -59,9 +56,9 @@ import {
   WRAPPER_DIRS,
   WRAPPER_FILES,
   WRAPPER_SCRIPTS,
-  webview2LoaderPath,
 } from './constants.js';
 import { BUILD_STAGES, BuildError, type BuildStage } from './errors.js';
+import type { TargetInstallers } from './installer-target.js';
 
 // ---------------------------------------------------------------------------
 // Seams
@@ -149,6 +146,7 @@ export interface BuildPlan {
 export function createBuildPlan(
   input: BuildOptionsInput,
   host: { platform: NodeJS.Platform; arch: string; cwd: string },
+  targets: TargetInstallers,
 ): BuildPlan {
   for (const [field, value] of [
     ['app', input.appDir],
@@ -164,6 +162,10 @@ export function createBuildPlan(
   if (target === undefined || !isSupportedTarget(target)) {
     throw new BuildError('unsupported_target', { field: 'target' });
   }
+  const installer = targets[target];
+  if (installer === undefined) {
+    throw new BuildError('unsupported_target', { field: 'target' });
+  }
   const smoke = input.smoke === true;
   if (smoke && target !== hostTriple) {
     throw new BuildError('smoke_needs_host_target', { field: 'smoke' });
@@ -177,7 +179,7 @@ export function createBuildPlan(
     ) {
       throw new BuildError('invalid_option', { field: 'signRelay' });
     }
-    if (installerKindFor(target) !== INSTALLER_KINDS.win32 || smoke) {
+    if (!installer.signRelay || smoke) {
       throw new BuildError('invalid_option', { field: 'signRelay' });
     }
     signRelay = {
@@ -195,11 +197,6 @@ export function createBuildPlan(
     smoke,
     ...(signRelay === undefined ? {} : { signRelay }),
   };
-}
-
-/** The OS family a triple builds on. */
-export function installerKindFor(target: TargetTriple) {
-  return INSTALLER_KINDS[parseTargetTriple(target).nodePlatform];
 }
 
 // ---------------------------------------------------------------------------
@@ -456,7 +453,17 @@ async function verifyRelay(
 export async function runBuild(
   plan: BuildPlan,
   seams: BuildSeams,
+  targets: TargetInstallers,
 ): Promise<BuildResult> {
+  const installer = isSupportedTarget(plan.target)
+    ? targets[plan.target]
+    : undefined;
+  if (installer === undefined) {
+    throw new BuildError('unsupported_target', { field: 'target' });
+  }
+  if (plan.signRelay !== undefined && (!installer.signRelay || plan.smoke)) {
+    throw new BuildError('invalid_option', { field: 'signRelay' });
+  }
   const { fs } = seams;
   const warnings: string[] = [];
   let current: BuildStage = 'inputs';
@@ -481,17 +488,14 @@ export async function runBuild(
     }
     if (
       config.cloudOrigin !== undefined &&
-      plan.target !== 'aarch64-apple-darwin'
+      installer.cloudCompanionMinVersion === undefined
     ) {
       throw new BuildError('app_invalid', {
         stage: current,
         field: 'cloudOrigin',
       });
     }
-    if (
-      config.privateDocuments !== undefined &&
-      plan.target !== 'aarch64-apple-darwin'
-    ) {
+    if (config.privateDocuments !== undefined && !installer.privateDocuments) {
       throw new BuildError('app_invalid', {
         stage: current,
         field: 'privateDocuments',
@@ -812,30 +816,19 @@ export async function runBuild(
 
     // ---- configure -------------------------------------------------------
     stage('configure');
-    const appleFoundationModels =
-      config.appleFoundationModels === true &&
-      plan.target === 'aarch64-apple-darwin';
-    if (appleFoundationModels) {
-      const output = `${APPLE_FOUNDATION_MODELS_BIN}-${plan.target}`;
+    const appleFoundationModels = config.appleFoundationModels
+      ? installer.appleFoundationModels
+      : undefined;
+    if (appleFoundationModels !== undefined) {
+      const output = `${appleFoundationModels.binary}-${plan.target}`;
       const nativeOutput = join(scratch, output);
       if ((await fs.kind(nativeOutput)) !== 'missing') {
         throw new BuildError('bundle_invalid', { stage: current });
       }
       try {
         const code = await seams.run({
-          command: 'xcrun',
-          args: [
-            '--sdk',
-            'macosx',
-            'swiftc',
-            '-parse-as-library',
-            '-target',
-            'arm64-apple-macosx13.0',
-            '-O',
-            'native/apple-foundation-models.swift',
-            '-o',
-            output,
-          ],
+          command: appleFoundationModels.command,
+          args: [...appleFoundationModels.args, '-o', output],
           cwd: scratch,
           env: childEnv,
         });
@@ -871,16 +864,17 @@ export async function runBuild(
         current,
       );
     }
-    const kind = installerKindFor(plan.target);
     const endpoint =
-      kind.bundles === 'deb' && !config.linuxUpdater
+      installer.updaterRequiresOptIn && !config.linuxUpdater
         ? undefined
         : config.updaterEndpoint;
     const wrapperConfig = {
       ...(config.theme === undefined
         ? {}
         : { windowMaterial: config.theme.windowMaterial }),
-      ...(appleFoundationModels ? { appleFoundationModels: true } : {}),
+      ...(appleFoundationModels === undefined
+        ? {}
+        : { appleFoundationModels: true }),
       ...(config.cloudOrigin === undefined
         ? {}
         : { cloudOrigin: config.cloudOrigin }),
@@ -896,13 +890,13 @@ export async function runBuild(
         icon: iconNames.map((name) => `${PRODUCT_ICON_DIR}/${name}`),
         externalBin: [
           sidecarName,
-          ...(appleFoundationModels ? [APPLE_FOUNDATION_MODELS_BIN] : []),
+          ...(appleFoundationModels === undefined
+            ? []
+            : [appleFoundationModels.binary]),
         ],
         resources: {
           'resources/': './',
-          ...(plan.target.endsWith('-windows-gnullvm')
-            ? { [webview2LoaderPath(plan.target)]: 'WebView2Loader.dll' }
-            : {}),
+          ...installer.resources,
         },
         createUpdaterArtifacts: false,
         // Tauri calls this for every Windows binary it would sign; the relay
@@ -924,7 +918,11 @@ export async function runBuild(
             }),
         ...(config.cloudOrigin === undefined
           ? {}
-          : { macOS: { minimumSystemVersion: '14.0' } }),
+          : {
+              macOS: {
+                minimumSystemVersion: installer.cloudCompanionMinVersion,
+              },
+            }),
       },
       plugins: {
         ...(Object.keys(wrapperConfig).length === 0
@@ -987,7 +985,7 @@ export async function runBuild(
         '--config',
         SCRATCH_OVERLAY,
         '--bundles',
-        kind.bundles,
+        installer.bundles,
         '--',
         '--locked',
       ],
@@ -1078,12 +1076,12 @@ export async function runBuild(
       plan.target,
       'release',
       'bundle',
-      kind.directory,
+      installer.directory,
     );
     let produced: string[];
     try {
       produced = (await fs.readdir(bundleRoot)).filter((name) =>
-        kind.match.test(name),
+        installer.match.test(name),
       );
     } catch {
       produced = [];

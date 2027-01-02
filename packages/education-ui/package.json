@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-education-ui",
-  "version": "0.81.7",
+  "version": "0.83.4",
   "description": "Accessible Svelte activity controls, lesson views and authoring previews",
   "type": "module",
   "exports": {
