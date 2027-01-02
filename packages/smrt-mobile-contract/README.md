@@ -1,15 +1,12 @@
 # @happyvertical/smrt-mobile-contract
 
-Codegen for the smrt mobile foundation: projects a smrt `manifest.json`
-through a mobile allowlist into typed Kotlin (`@Serializable` DTOs for the
-KMP module) and Swift (plain structs) — plus the generated framework
-contract files checked into
-[`@happyvertical/smrt-mobile`](../smrt-mobile/README.md).
+This package reads SMRT manifests and generates Kotlin and Swift data
+types for allowlisted objects. It also provides the TypeScript wire types
+used by the SMRT mobile authentication handlers. It has no runtime
+dependencies. Building and packing it requires no native framework sources.
 
-Design: [ADR 0001](../../docs/content/adr/0001-kmp-mobile-foundation.md);
-epic happyvertical/smrt#1745. Agent/developer guidance:
-[AGENTS.md](./AGENTS.md). Zero runtime dependencies by design — it reads
-`manifest.json` files directly and stays out of the smrt package DAG.
+See [ADR 0007](../../docs/adr/0007-framework-and-application-boundaries.md)
+for platform ownership and [AGENTS.md](./AGENTS.md) for contributor guidance.
 
 ## Install
 
@@ -40,14 +37,18 @@ const contract = buildMobileContract({
 });
 
 writeFileSet(
-  'apps/mobile/shared/src/commonMain/kotlin/generated',
+  'apps/android/app/src/main/kotlin/generated',
   generateKotlinDtoFiles(contract),
 );
 writeFileSync(
-  'apps/mobile/iosApp/App/GeneratedMobileDtos.swift',
+  'apps/ios/App/GeneratedMobileDtos.swift',
   generateSwiftDtoFile(contract),
 );
 ```
+
+Kotlin DTOs with decimal fields import `DecimalString`. Include
+`SupportTypes.kt` from `frameworkKotlinFiles()` once in the Android source
+set if it is not already present. This works without a KMP module.
 
 ### Allowlist rules
 
@@ -71,29 +72,30 @@ writeFileSync(
 | `json` | `JsonObject` | `String` (raw JSON) |
 
 Field defaults come from `default` (current manifests) with `defaultValue`
-(amaru-era) as a fallback; every generated Kotlin field default-initializes
-for safe partial deserialization. Field names stay manifest-faithful
-(wire-format names, including `created_at`); keyword collisions are
+as a fallback. Every generated Kotlin field has a default for partial
+deserialization. Field names stay manifest-faithful
+(wire-format names, including `created_at`). Keyword collisions are
 backtick-escaped per language. `sourceHash` (sha256 over allowlist +
 projected objects) is stamped into all output so drift is detectable.
 
 ## Usage — the framework contract
 
-The stable framework contract (support types, pack localization, and the
-`/api/mobile` auth/session/device DTOs) is emitted by this package and
-checked into `smrt-mobile`'s `contract/` directory. This package's `build`
-byte-verifies those files; regenerate after editing `src/emit-framework.ts`:
-
-```bash
-pnpm --filter @happyvertical/smrt-mobile-contract generate:framework
-```
-
-The Swift mirror (`frameworkSwiftFiles()`) is emitted on demand for SwiftUI
-apps; a parity test keeps it field-for-field in sync with the Kotlin side.
+Use `frameworkKotlinFiles()` and `frameworkSwiftFiles()` for the shared
+support and authentication types. Each function returns a map of file names
+to generated source. The Kotlin output also contains pack localization types.
+Write the relevant files into your own source directory with `writeFileSet`
+and check for drift with `verifyFileSet`. Applications own those copies.
 
 ## Development
 
+Run from the workspace root after building dependencies.
+
 ```bash
-pnpm build   # vite build + framework contract freshness verify
-pnpm test    # vitest (goldens, mapping rules, parity, file-set round-trip)
+pnpm --filter @happyvertical/smrt-mobile-contract build
+pnpm --filter @happyvertical/smrt-mobile-contract test
+CI=false node scripts/verify-packed-mobile-contract.mjs
 ```
+
+The packed check rebuilds in a producer without the KMP module and verifies
+the installed TypeScript wire types and both generators. The private
+[mobile consumer](../smrt-mobile/README.md#layout) checks its own Kotlin files.

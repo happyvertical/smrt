@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-mobile-contract",
   "version": "0.83.4",
-  "description": "smrt mobile contract codegen: manifest + allowlist → mobile-contract.json → Kotlin/Swift DTOs, plus the generated framework contract for @happyvertical/smrt-mobile",
+  "description": "SMRT mobile wire types and Kotlin/Swift code generation for application manifests.",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
@@ -22,11 +22,9 @@
     "./smrt-knowledge.json": "./dist/smrt-knowledge.json"
   },
   "scripts": {
-    "build": "vite build && node scripts/generate-framework.mjs --verify",
+    "build": "vite build",
     "build:watch": "vite build --watch",
     "dev": "npm run build:watch & npm run test:watch",
-    "generate:framework": "vite build && node scripts/generate-framework.mjs --write",
-    "verify:generated": "node scripts/generate-framework.mjs --verify",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.typecheck.json",

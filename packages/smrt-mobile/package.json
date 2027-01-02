@@ -16,7 +16,8 @@
     "build:gradle": "./gradlew build",
     "test:gradle": "./gradlew allTests",
     "clean": "rm -rf build .gradle .kotlin",
-    "test": "node --test src/media/media.test.ts"
+    "generate:framework": "pnpm --filter @happyvertical/smrt-mobile-contract build && node scripts/generate-framework.mjs --write",
+    "test": "node scripts/generate-framework.mjs --verify && node --test src/media/media.test.ts"
   },
   "repository": {
     "type": "git",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@happyvertical/smrt-access-relay": "workspace:*",
     "@happyvertical/smrt-connection-ticket": "workspace:*",
+    "@happyvertical/smrt-mobile-contract": "workspace:*",
     "esbuild": "0.28.2"
   }
 }

@@ -40,20 +40,18 @@ test('isolated producer resolves unselected project references without borrowing
   }
 });
 
-test('mobile-contract verification gets exact checked-in support files only when selected', () => {
+test('a mobile contract producer never borrows the private KMP sources', () => {
   const fixture = mkdtempSync(resolve(tmpdir(), 'smrt-mobile-support-'));
   try {
     const root = resolve(fixture, 'root');
     const producer = resolve(fixture, 'producer');
-    const contract = 'packages/smrt-mobile/src/commonMain/kotlin/com/happyvertical/smrt/mobile/contract';
-    mkdirSync(resolve(root, contract), { recursive: true });
-    writeFileSync(resolve(root, contract, 'SupportTypes.kt'), '// exact checked-in proof');
-    writeFileSync(resolve(root, 'packages/smrt-mobile/private.kt'), '// not a build input');
+    const commonMain = 'packages/smrt-mobile/src/commonMain';
+    const kotlin = resolve(root, commonMain, 'kotlin/com/happyvertical/smrt/mobile/contract');
+    mkdirSync(kotlin, { recursive: true });
+    writeFileSync(resolve(kotlin, 'SupportTypes.kt'), '// consumer output');
+    mkdirSync(resolve(producer, 'packages/smrt-mobile-contract'), { recursive: true });
     copyPackedProducerSupportFiles(root, producer);
-    assert.equal(existsSync(resolve(producer, contract)), false);
-    copyPackedProducerSupportFiles(root, producer, ['@happyvertical/smrt-mobile-contract']);
-    assert.equal(readFileSync(resolve(producer, contract, 'SupportTypes.kt'), 'utf8'), '// exact checked-in proof');
-    assert.equal(existsSync(resolve(producer, 'packages/smrt-mobile/private.kt')), false);
+    assert.equal(existsSync(resolve(producer, commonMain)), false);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

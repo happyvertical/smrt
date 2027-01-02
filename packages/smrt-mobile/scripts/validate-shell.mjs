@@ -5,10 +5,8 @@
  * requiring a JDK, the Android SDK, or Xcode — the real Gradle compile+test
  * lane is .github/workflows/mobile.yml (lane (b), path-filtered).
  *
- * Generated contract files are pinned for provenance (header + namespace)
- * only — their exact bytes are owned and byte-verified by
- * @happyvertical/smrt-mobile-contract's build, so shape substrings are not
- * duplicated here.
+ * This structural check verifies generated headers and namespaces. The
+ * consumer test compares the files byte for byte with the public generator.
  */
 
 import { existsSync, readFileSync } from 'node:fs';

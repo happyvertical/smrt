@@ -1,19 +1,15 @@
 #!/usr/bin/env node
 /**
  * Writes (--write) or verifies (--verify, default) the generated framework
- * contract files checked into @happyvertical/smrt-mobile. Imports from
- * ../dist — run after `vite build` (the package `build`/`generate` scripts
- * order this correctly).
+ * contract files in this KMP consumer. Use the public code generator.
  */
 
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { frameworkKotlinFiles, verifyFileSet, writeFileSet } from '../dist/index.js';
+import { frameworkKotlinFiles, verifyFileSet, writeFileSet } from '@happyvertical/smrt-mobile-contract';
 
-const pkgRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const targetDir = path.resolve(
-  pkgRoot,
-  '../smrt-mobile/src/commonMain/kotlin/com/happyvertical/smrt/mobile/contract',
+  import.meta.dirname,
+  '../src/commonMain/kotlin/com/happyvertical/smrt/mobile/contract',
 );
 
 const files = frameworkKotlinFiles();
@@ -30,7 +26,7 @@ if (write) {
       console.error(`  - ${relPath}`);
     }
     console.error(
-      'Run: pnpm --filter @happyvertical/smrt-mobile-contract generate:framework',
+      'Run: pnpm --filter @happyvertical/smrt-mobile generate:framework',
     );
     process.exit(1);
   }
