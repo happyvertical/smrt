@@ -161,7 +161,7 @@ For framework invariants and production setup, read [the repository guide](./AGE
 - **Generated interfaces:** REST, CLI, MCP, manifests, web collection definitions, and mobile contracts from one model graph.
 - **AI runtime:** object-level `is()`/`do()`, prompts, agents, personas, learning memory, jobs, and observability signals; inference tiers, fallback aliases, fusions, user and tenant bindings, hosted inference, and per-prompt usage reports ([guide](./docs/content/inference.md)).
 - **Reusable vertical packages:** identity, content, commerce, sales, support, projects, media, analytics, and more.
-- **Cross-platform clients:** Svelte 5 UI, browser data runtime, Kotlin Multiplatform foundations, Android Compose, and SwiftUI.
+- **Cross-platform clients:** Svelte 5 UI, a shared data runtime, and native Android, iOS and desktop hosts.
 
 ## Choose your path
 
@@ -293,7 +293,10 @@ Status legend:
 is split across six peers. Use `smrt-web`, `smrt-android` and `smrt-ios` as
 the homes for new web and mobile work. Desktop apps target `smrt-windows`,
 `smrt-macos` or `smrt-linux`. Both [mobile hosts](packages/smrt-mobile/README.md#mobile-mode-parity)
-support standalone, hosted HTTPS and paired desktop execution.
+support standalone, hosted HTTPS and paired desktop execution. A trusted
+packaged client can also work offline without an embedded server. See the
+[mobile retirement checklist](agents/mobile-retirement.md) for the remaining
+Capacitor and Kotlin Multiplatform dependencies.
 
 | Package | Status | Purpose |
 | --- | --- | --- |
@@ -313,11 +316,11 @@ support standalone, hosted HTTPS and paired desktop execution.
 | [`smrt-support-contract`](./packages/smrt-support-contract/README.md) | Preview | Public wire contract, request signing and fetch client for Work's product support intake API. |
 | [`smrt-product-kit`](./packages/smrt-product-kit/README.md) | Preview | Product kit delivered by configuration: the in-app support server half (proxy routes, guest session, signing), with subpaths for further features. |
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
-| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | Shared mobile implementation for Android and iOS. The Kotlin Multiplatform application framework is retiring. |
-| [`smrt-android`](./packages/smrt-android/README.md) | Experimental | Debug and unsigned release APKs for a local Node server with optional desktop pairing, or an isolated hosted site. |
+| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Internal | Shared pairing, media, upload and conformance code for Android and iOS. The Kotlin Multiplatform application framework is retiring. |
+| [`smrt-android`](./packages/smrt-android/README.md) | Experimental | Debug and unsigned release APKs with packaged offline UI, isolated hosted sign-in, optional local Node and desktop pairing. |
 | [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | **Retiring.** Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
 | [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | **Retiring.** Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
-| [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftPM hosted WebKit sessions, standalone and paired desktop hosts, and native photo and location adapters. |
+| [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftPM packaged offline UI, isolated hosted WebKit sessions, standalone and paired desktop hosts, and native photo and location adapters. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |
 | [`smrt-template-site-static-json`](./packages/template-site-static-json/README.md) | Stable | Static JSON community-site template. |
 
