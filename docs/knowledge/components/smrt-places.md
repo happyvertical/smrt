@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-places"
-description: "Hierarchical place management with geo integration and SMRT framework support"
+description: "Hierarchical place management with geo integration and smrt framework support"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:8aa980f80089f2c05bf09d605cb554029c64ad8d0be37a9e1066e787cc34d332"
+source_revision: "sha256:3dcd2ded88b7e4d07a3f49d19e418e983da7b35435351ea4d12cc9c0cd37ade5"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/places/package.json"
@@ -55,6 +55,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./utils`
 
 ## Models

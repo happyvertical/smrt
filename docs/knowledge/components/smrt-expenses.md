@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-expenses"
-description: "Expense records for the SMRT framework - reviewed costs against a cost object, deduplicated receipts, and commitment drawdown"
+description: "Expense records for the smrt framework - reviewed costs against a cost object, deduplicated receipts, and commitment drawdown"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:1d4ae7d3a78c6b7cfe90cf1ea6aa8a5d2671bec94041c262b7d61d7de45cb8c8"
+source_revision: "sha256:95175d5826883051bbe5e5a8c348a2d7e432db98203e4e16e340536d3dbea439"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/expenses/package.json"
@@ -66,6 +66,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./playground`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./ui`
 

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-product-kit"
-description: "Reusable s-m-r-t product features: durable attention, in-app support, error reporting, analytics, and desktop integration"
+description: "Reusable smrt product features: durable attention, in-app support, error reporting, analytics, and desktop integration"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-31T19:10:46Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:1795691f7473e9353bae902cec266fd02a838e0408ed949708348444e44ffefd"
+source_revision: "sha256:7c4de368d800c2f0043218ae6736ad41c17f098f9ef670dcde3848dce768ddd4"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-product-kit/package.json"

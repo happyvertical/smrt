@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-app-mcp"
-description: "App-runtime MCP server scaffolding for SMRT apps — `createMcpAppServer` plus transport adapters (SvelteKit today) for exposing a SMRT app's MCP surface over HTTP."
+description: "App-runtime MCP server scaffolding for smrt apps — `createMcpAppServer` plus transport adapters (SvelteKit today) for exposing a smrt app's MCP surface over HTTP."
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:f48b597507369b0e51d131a0bd6430148d5a9436f6bebf25c8ba859a45b948dc"
+source_revision: "sha256:329414282f32efb2da919b01b74cf8b9d8c50713350b946ab00e00117878b2d1"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-app-mcp/package.json"
@@ -56,6 +56,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./sveltekit`
 
 ## Models

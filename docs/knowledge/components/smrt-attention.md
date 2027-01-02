@@ -5,10 +5,10 @@ description: "Tenant- and recipient-scoped attention projection with shared Svel
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-15T14:53:59Z"
+  at: "2026-12-22T19:07:39Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:f11eb9af923074826f55f8d973ecf6238e5ebde120314fb92406858e6a8f265a"
+source_revision: "sha256:089ede8686e6fa88859fc91159e6c859d9e896c0799cd8ef9438390460ce56da"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/attention/package.json"

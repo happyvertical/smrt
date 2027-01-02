@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-ads"
-description: "Advertising delivery and tracking models for SMRT framework"
+description: "Advertising delivery and tracking models for smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d98ecb9c798b0bd9e95124813769d79e69cf4b7434ae51868981058ff1ac71d7"
+source_revision: "sha256:36e8a683ee045f11b1deca5370c5164f547c4401d0650c845723ae8537b70ec5"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/ads/package.json"
@@ -49,6 +49,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

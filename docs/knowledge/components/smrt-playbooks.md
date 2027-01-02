@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-playbooks"
-description: "Layered playbook registry, app/tenant overrides, and plan resolution for SMRT agents"
+description: "Layered playbook registry, app/tenant overrides, and plan resolution for smrt agents"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:4dccf599845ef03b29bcdb1bcfaa5f5fe6a3aa20d711e575d3c99626c74b0fbd"
+source_revision: "sha256:b1db6efb8e9831dda24df518d3411b593295d378c7a7cf2ad4c73a1725a99fe8"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/playbooks/package.json"
@@ -50,6 +50,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-images"
-description: "Image asset management with AI-powered categorization, search, editing, and metadata extraction for SMRT framework"
+description: "Image asset management with AI-powered categorization, search, editing, and metadata extraction for smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:58efda9b542e2c921469c1440c1c30e643144e893f87a54209a34ad2786f3270"
+source_revision: "sha256:456daae834500b5b87bb6de4c94bcc8f60d11f880ad322877beef365bfb073ca"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/images/package.json"
@@ -19,6 +19,9 @@ sources:
   - id: "agents-2"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/images/agents/optional-loading.md"
     title: "@happyvertical/smrt-images packages/images/agents/optional-loading.md"
+  - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/images/agents/registration-dependencies.md"
+    title: "@happyvertical/smrt-images packages/images/agents/registration-dependencies.md"
 ---
 
 # @happyvertical/smrt-images
@@ -34,6 +37,7 @@ sources:
 
 - `packages/images/AGENTS.md`
 - `packages/images/agents/optional-loading.md`
+- `packages/images/agents/registration-dependencies.md`
 
 ## Framework dependencies
 
@@ -63,6 +67,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./playground`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./ui`
 - `./workbench`

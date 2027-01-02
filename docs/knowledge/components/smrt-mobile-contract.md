@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-mobile-contract"
-description: "SMRT mobile contract codegen: manifest + allowlist → mobile-contract.json → Kotlin/Swift DTOs, plus the generated framework contract for @happyvertical/smrt-mobile"
+description: "smrt mobile wire types and Kotlin/Swift code generation for application manifests."
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-17T00:45:30Z"
+  at: "2027-01-02T07:23:59Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:cefda8670af6f2ec2aecb67a42324826668465998679294e4d226ad08f77b2bb"
+source_revision: "sha256:2599b5cfa95a51ef3745da0cdaac8fb328ed346db216617dc03086f9b017309e"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile-contract/package.json"
@@ -40,3 +40,4 @@ sources:
 - `.`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-mcp-openai"
-description: "Optional OpenAI navigation and settings for authorized SMRT MCP Apps"
+description: "Optional OpenAI navigation and settings for authorized smrt MCP Apps"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2026-12-26T22:04:42Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:b3ab960c6593048872a888727eedb692256778e36c0708a59bbce57e336f0c62"
+source_revision: "sha256:87acaed242a1c46035a045774081787945917bb8f3a8640bf66ab78e52aa6c7f"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/mcp-openai/package.json"

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-jobs"
-description: "Background job processing for SMRT objects with persistence and scheduling"
+description: "Background job processing for smrt objects with persistence and scheduling"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-08T01:53:08Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:73700c05d0ee132ceffb41c0a2a4877c418fe15b1c570fb1819ea0c94c0e65a3"
+source_revision: "sha256:bf5a78c9f50065119a8a0591ec222adbfffd01dbd1c23b477c1168519ef82c64"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/package.json"
@@ -17,21 +17,24 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/AGENTS.md"
     title: "@happyvertical/smrt-jobs packages/jobs/AGENTS.md"
   - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/README.md"
+    title: "@happyvertical/smrt-jobs packages/jobs/README.md"
+  - id: "agents-3"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/agents/forge-projections.md"
     title: "@happyvertical/smrt-jobs packages/jobs/agents/forge-projections.md"
-  - id: "agents-3"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/agents/job-claims.md"
     title: "@happyvertical/smrt-jobs packages/jobs/agents/job-claims.md"
-  - id: "agents-4"
+  - id: "agents-5"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/agents/job-handlers.md"
     title: "@happyvertical/smrt-jobs packages/jobs/agents/job-handlers.md"
-  - id: "agents-5"
+  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/agents/provider-loading.md"
     title: "@happyvertical/smrt-jobs packages/jobs/agents/provider-loading.md"
-  - id: "agents-6"
+  - id: "agents-7"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/agents/scheduling.md"
     title: "@happyvertical/smrt-jobs packages/jobs/agents/scheduling.md"
-  - id: "agents-7"
+  - id: "agents-8"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/agents/worker-liveness.md"
     title: "@happyvertical/smrt-jobs packages/jobs/agents/worker-liveness.md"
 ---
@@ -48,6 +51,7 @@ sources:
 ## Documentation
 
 - `packages/jobs/AGENTS.md`
+- `packages/jobs/README.md`
 - `packages/jobs/agents/forge-projections.md`
 - `packages/jobs/agents/job-claims.md`
 - `packages/jobs/agents/job-handlers.md`
@@ -80,6 +84,7 @@ sources:
 - `./manifest.json`
 - `./playground`
 - `./runner`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./ui`
 - `./worker-liveness-thread`

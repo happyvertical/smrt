@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-comments"
-description: "Record comments and mention hooks for SMRT applications"
+description: "Record comments and mention hooks for smrt applications"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d8e10bb74456cfb9150fa76a411884c57a18e0a2da33c11383a9804cd7feb1ff"
+source_revision: "sha256:dd1e4d5b47706f58e71caabdfa694854b0cb1f61b9f6e0d62f486f6aa1912b17"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/comments/package.json"
@@ -55,6 +55,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./participation`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

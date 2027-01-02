@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-subscriptions"
-description: "Tenant subscriptions, entitlement resolution, usage thresholds, and subscription UI for SMRT"
+description: "Tenant subscriptions, entitlement resolution, usage thresholds, and subscription UI for smrt"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:7fe2bec2480326e725716a8ac5ecb83dc1c5983d93e63eefceaf51aeadfd79a1"
+source_revision: "sha256:467ad3d0d59baa0f889a17634e649c5c527342aac79734e9f9967465d6c625f6"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/subscriptions/package.json"
@@ -52,6 +52,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

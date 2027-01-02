@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-inventory"
-description: "Multi-location stock tracking for the SMRT framework — Sku, InventoryLocation, StockLevel, StockMovement, lot and serial tracking, and stock-mutation and lot services"
+description: "Multi-location stock tracking for the smrt framework — Sku, InventoryLocation, StockLevel, StockMovement, lot and serial tracking, and stock-mutation and lot services"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-17T01:11:49Z"
+  at: "2027-01-02T16:09:19Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:849f7a91234c6e57a2449e313b272deff3de2af9d410977aaaa74e59bdbd5bd6"
+source_revision: "sha256:8cc1faa81d5004f8a0e3310d6229e773e396557e868a31690f32e17b8bbb564e"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/inventory/package.json"
@@ -51,6 +51,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

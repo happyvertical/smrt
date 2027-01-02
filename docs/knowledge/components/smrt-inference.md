@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-inference"
-description: "Inference alias chains with classified failures, recorded fallback and ladder degradation, consumer-defined fusions, per-user and per-tenant bindings, the InferenceSettingsPanel, hosted provisioning and spend gate, and the smrt doctor --ai binding check, for SMRT inference tiers"
+description: "Inference alias chains with classified failures, recorded fallback and ladder degradation, consumer-defined fusions, per-user and per-tenant bindings, the InferenceSettingsPanel, hosted provisioning and spend gate, and the smrt doctor --ai binding check, for smrt inference tiers"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-21T00:15:33Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d244764eacc8c8c477b5d1cc707fc721c5f7a5e6cc01940ec93c0d710e0365d4"
+source_revision: "sha256:cba4065444f9a6a08af8e40a55a32773ee688aaff248132b84422129b6f565eb"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/inference/package.json"
@@ -84,6 +84,7 @@ sources:
 - `./provider-settings/operations`
 - `./resolver`
 - `./server`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./test-support`
 

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-config"
-description: "Centralized configuration management for SMRT modules"
+description: "Centralized configuration management for smrt modules"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-30T20:57:46Z"
+  at: "2026-12-30T14:08:55Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:32d3d2f27651c85779f2803143e42bdbbe91c50ead6c66e6e0b2104a38cca8e5"
+source_revision: "sha256:910ee79c790010dceb2161590e49314b07a3a3c4657c07d1418131bede641c2b"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/config/package.json"

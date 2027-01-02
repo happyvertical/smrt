@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-users"
-description: "Multi-tenant user management for the SMRT framework - users, tenants, roles, permissions, groups"
+description: "Multi-tenant user management for the smrt framework - users, tenants, roles, permissions, groups"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-20T12:49:22Z"
+  at: "2027-01-02T11:39:39Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:57e28cff45d42d0f16bdd212e47e68385fb483ea624974d1d8472b040c892b98"
+source_revision: "sha256:403ae354777d8248ed3ab38a997856ce403c156ca93d11462af4f9fc321ba01f"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/package.json"
@@ -26,24 +26,27 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/mobile-auth.md"
     title: "@happyvertical/smrt-users packages/users/agents/mobile-auth.md"
   - id: "agents-5"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/mobile-local.md"
+    title: "@happyvertical/smrt-users packages/users/agents/mobile-local.md"
+  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/oauth-authorization.md"
     title: "@happyvertical/smrt-users packages/users/agents/oauth-authorization.md"
-  - id: "agents-6"
+  - id: "agents-7"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/oidc-provisioning.md"
     title: "@happyvertical/smrt-users packages/users/agents/oidc-provisioning.md"
-  - id: "agents-7"
+  - id: "agents-8"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/permissions.md"
     title: "@happyvertical/smrt-users packages/users/agents/permissions.md"
-  - id: "agents-8"
+  - id: "agents-9"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/recipient-action-links.md"
     title: "@happyvertical/smrt-users packages/users/agents/recipient-action-links.md"
-  - id: "agents-9"
+  - id: "agents-10"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/retention.md"
     title: "@happyvertical/smrt-users packages/users/agents/retention.md"
-  - id: "agents-10"
+  - id: "agents-11"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/service-principals.md"
     title: "@happyvertical/smrt-users packages/users/agents/service-principals.md"
-  - id: "agents-11"
+  - id: "agents-12"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/terminal-auth-testing.md"
     title: "@happyvertical/smrt-users packages/users/agents/terminal-auth-testing.md"
 ---
@@ -63,6 +66,7 @@ sources:
 - `packages/users/agents/credential-delegation.md`
 - `packages/users/agents/family-invitations.md`
 - `packages/users/agents/mobile-auth.md`
+- `packages/users/agents/mobile-local.md`
 - `packages/users/agents/oauth-authorization.md`
 - `packages/users/agents/oidc-provisioning.md`
 - `packages/users/agents/permissions.md`
@@ -92,16 +96,19 @@ sources:
 
 - `.`
 - `./app-contract`
+- `./credential-crypto`
 - `./i18n/catalog`
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./mobile-local`
 - `./oidc-readiness`
 - `./operator`
 - `./permission-registry`
 - `./playground`
 - `./postgres-policies`
 - `./postgres-settings`
+- `./smrt-knowledge.json`
 - `./step-up`
 - `./svelte`
 - `./sveltekit`

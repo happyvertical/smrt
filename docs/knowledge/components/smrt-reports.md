@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-reports"
-description: "Materialized aggregate report models for SMRT"
+description: "Materialized aggregate report models for smrt"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-14T17:16:02Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:afc17c559ab7c47a704c2e32ba0ba373097eea8c4cfdb7f481a005142c41c5a1"
+source_revision: "sha256:ed4643223f8ee6e0ccdfd0ec9e459870d37ffba43bee64f844602a88d154e1df"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/reports/package.json"
@@ -72,6 +72,7 @@ sources:
 - `./playground`
 - `./refresh`
 - `./scheduler`
+- `./smrt-knowledge.json`
 - `./spec`
 - `./state`
 - `./svelte`

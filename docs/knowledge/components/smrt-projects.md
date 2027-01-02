@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-projects"
-description: "Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for SMRT framework"
+description: "Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-21T00:15:33Z"
+  at: "2026-12-31T21:35:47Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:2cd1b58030cae27309b5897586a32ac0c13a80490e312b4db529a349ab1a1cb7"
+source_revision: "sha256:d4748182791bc241b2f58b3b4943552f75f6e25267a7162feb34922c0c4d03b9"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/projects/package.json"
@@ -82,6 +82,7 @@ sources:
 - `./questions/cli`
 - `./questions/manifest.json`
 - `./questions/operations`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./svelte/questions`
 - `./svelte/work-items`
@@ -130,6 +131,8 @@ sources:
 - `ProjectRepositoryCollection` (collection `projectrepositories`, extends `SmrtJunction`)
 - `ProjectSpecification` (collection `projectspecifications`, extends `SmrtPolymorphicAssociation`)
 - `ProjectSpecificationCollection` (collection `projectspecifications`, extends `SmrtCollection`)
+- `ProjectTaskOutcome` (collection `projecttaskoutcomes`, extends `SmrtObject`)
+- `ProjectTaskOutcomeCollection` (collection `projecttaskoutcomes`, extends `SmrtCollection`)
 - `ProjectWaitingItem` (collection `projectwaitingitems`, extends `SmrtObject`)
 - `ProjectWaitingItemCollection` (collection `projectwaitingitems`, extends `SmrtCollection`)
 - `PullRequest` (collection `pullrequests`, extends `RepositoryDiscussion`)

@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-analytics"
-description: "Analytics integration models for SMRT framework"
+description: "Analytics integration models for smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:af051deebd45b206e29913b0a40a89eb9334615075fe37d9e10a767f9364b948"
+source_revision: "sha256:b234ada65e52b4ebdfa880c021aa2e4d7f9be0ef72b3d56b6177e9848554bc9f"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/analytics/package.json"
@@ -63,6 +63,7 @@ sources:
 - `./manifest.json`
 - `./observability`
 - `./playground`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./ui`
 

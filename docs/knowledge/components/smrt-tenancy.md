@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-tenancy"
-description: "Production-ready multi-tenancy framework for SMRT with automatic tenant isolation and enforcement"
+description: "Production-ready multi-tenancy framework for smrt with automatic tenant isolation and enforcement"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:dc00ec302e374ba418c1cf6c4593a4795c3ebfefb663e7c55a545096e432a757"
+source_revision: "sha256:119c4e29ab4242a51724539b997ef7d31440b3e8bae3f56a7d14b3c9df0c6494"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/tenancy/package.json"
@@ -16,6 +16,9 @@ sources:
   - id: "agents"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/tenancy/AGENTS.md"
     title: "@happyvertical/smrt-tenancy packages/tenancy/AGENTS.md"
+  - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/tenancy/agents/local-tenant-context.md"
+    title: "@happyvertical/smrt-tenancy packages/tenancy/agents/local-tenant-context.md"
 ---
 
 # @happyvertical/smrt-tenancy
@@ -30,6 +33,7 @@ sources:
 ## Documentation
 
 - `packages/tenancy/AGENTS.md`
+- `packages/tenancy/agents/local-tenant-context.md`
 
 ## Framework dependencies
 
@@ -54,6 +58,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./playground`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./testing`
 - `./ui`

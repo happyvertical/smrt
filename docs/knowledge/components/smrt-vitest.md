@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-vitest"
-description: "Vitest plugin for automatic cross-package manifest loading in SMRT tests"
+description: "Vitest plugin for automatic cross-package manifest loading in smrt tests"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-13T10:19:59Z"
+  at: "2026-12-26T22:04:42Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:b6aaec0ef566ea0e1a78981338f4ce85bba858311845ba5996bb87b53226c0c3"
+source_revision: "sha256:05408cd157ddafc90652bdf4746a352101b43b5eaad2e2d5664ee339c1a0e275"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/vitest/package.json"

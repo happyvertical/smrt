@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-facts"
-description: "Distributed memory and knowledge management with provenance tracking for SMRT framework"
+description: "Distributed memory and knowledge management with provenance tracking for smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:dbcb6d0d4499ccf626b1fb7b95fc83a672cfbba20d83cefcad6a0f35a6f2fd2a"
+source_revision: "sha256:2c436901d70b9671ec682d86fa959851fa1a0f7aa05b094a8474462eba6edf2e"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/facts/package.json"
@@ -53,6 +53,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

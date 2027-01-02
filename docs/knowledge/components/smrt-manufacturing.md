@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-manufacturing"
-description: "Bills of materials, cost rollup, and production-order operations for the SMRT framework — strictly industry-neutral"
+description: "Bills of materials, cost rollup, and production-order operations for the smrt framework — strictly industry-neutral"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:bfa693b6258e5f7c4c28ab2085db8ddd04d2b2d28617ee53ac2f76c12199fb9d"
+source_revision: "sha256:08b465c8f77650941b9405d53502750c6b3476d72eacd066ebaa4c5e8af470c5"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/manufacturing/package.json"
@@ -57,6 +57,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 - `./svelte`
 - `./ui`
 - `./views`

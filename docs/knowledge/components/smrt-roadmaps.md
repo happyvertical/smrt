@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-roadmaps"
-description: "Flat per-subject roadmaps: items, groups, blocked-by links, derived readiness, owner sign-off and templates for the SMRT framework"
+description: "Flat per-subject roadmaps: items, groups, blocked-by links, derived readiness, owner sign-off and templates for the smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-07T07:53:27Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:8f16cffd7777460117b000c639d513dc7cc46dcb67b57b1f2949c3b220ad7983"
+source_revision: "sha256:cd226a32bc350b5b184efec5c98b7fbb555763d96b4255de9fd9d6068f84be13"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/roadmaps/package.json"
@@ -57,6 +57,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

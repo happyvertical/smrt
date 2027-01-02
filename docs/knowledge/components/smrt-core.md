@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-core"
-description: "Core SMRT framework for business objects, persistence, and generated REST, CLI, MCP, and AI interfaces"
+description: "Core smrt framework for business objects, persistence, and generated REST, CLI, MCP, and AI interfaces"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-21T00:15:33Z"
+  at: "2027-01-02T16:09:19Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:f283f570a500d9c364828899613209dbf210d24ceddbb64bcf65deec87009527"
+source_revision: "sha256:bbf8ca32f23562667e8f3f5acbd20d33a05008fd41d7f3f9fd1e33293c02572b"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/package.json"
@@ -17,68 +17,68 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/AGENTS.md"
     title: "@happyvertical/smrt-core packages/core/AGENTS.md"
   - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/README.md"
+    title: "@happyvertical/smrt-core packages/core/README.md"
+  - id: "agents-3"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/ai-usage.md"
     title: "@happyvertical/smrt-core packages/core/agents/ai-usage.md"
-  - id: "agents-3"
-    resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/app-models.md"
-    title: "@happyvertical/smrt-core packages/core/agents/app-models.md"
   - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/app-subclasses.md"
     title: "@happyvertical/smrt-core packages/core/agents/app-subclasses.md"
   - id: "agents-5"
-    resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/app-tools.md"
-    title: "@happyvertical/smrt-core packages/core/agents/app-tools.md"
-  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/browser-entry.md"
     title: "@happyvertical/smrt-core packages/core/agents/browser-entry.md"
-  - id: "agents-7"
+  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/build-knowledge.md"
     title: "@happyvertical/smrt-core packages/core/agents/build-knowledge.md"
-  - id: "agents-8"
+  - id: "agents-7"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/change-feed.md"
     title: "@happyvertical/smrt-core packages/core/agents/change-feed.md"
-  - id: "agents-9"
+  - id: "agents-8"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/change-signals.md"
     title: "@happyvertical/smrt-core packages/core/agents/change-signals.md"
-  - id: "agents-10"
+  - id: "agents-9"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/collection-reads.md"
     title: "@happyvertical/smrt-core packages/core/agents/collection-reads.md"
-  - id: "agents-11"
+  - id: "agents-10"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/cookbook-engine.md"
     title: "@happyvertical/smrt-core packages/core/agents/cookbook-engine.md"
-  - id: "agents-12"
-    resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/cookbook-tools.md"
-    title: "@happyvertical/smrt-core packages/core/agents/cookbook-tools.md"
-  - id: "agents-13"
+  - id: "agents-11"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/cookbook.md"
     title: "@happyvertical/smrt-core packages/core/agents/cookbook.md"
-  - id: "agents-14"
+  - id: "agents-12"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/data-query.md"
     title: "@happyvertical/smrt-core packages/core/agents/data-query.md"
-  - id: "agents-15"
+  - id: "agents-13"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/data-shape-rules.md"
     title: "@happyvertical/smrt-core packages/core/agents/data-shape-rules.md"
-  - id: "agents-16"
+  - id: "agents-14"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/deployment-phases.md"
     title: "@happyvertical/smrt-core packages/core/agents/deployment-phases.md"
-  - id: "agents-17"
+  - id: "agents-15"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/generated-fields.md"
     title: "@happyvertical/smrt-core packages/core/agents/generated-fields.md"
-  - id: "agents-18"
+  - id: "agents-16"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/generators.md"
     title: "@happyvertical/smrt-core packages/core/agents/generators.md"
-  - id: "agents-19"
+  - id: "agents-17"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/http.md"
     title: "@happyvertical/smrt-core packages/core/agents/http.md"
-  - id: "agents-20"
+  - id: "agents-18"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/inference.md"
     title: "@happyvertical/smrt-core packages/core/agents/inference.md"
-  - id: "agents-21"
+  - id: "agents-19"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/latest-related.md"
+    title: "@happyvertical/smrt-core packages/core/agents/latest-related.md"
+  - id: "agents-20"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/memory.md"
     title: "@happyvertical/smrt-core packages/core/agents/memory.md"
-  - id: "agents-22"
+  - id: "agents-21"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/model-moves.md"
     title: "@happyvertical/smrt-core packages/core/agents/model-moves.md"
+  - id: "agents-22"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/null-equal-indexes.md"
+    title: "@happyvertical/smrt-core packages/core/agents/null-equal-indexes.md"
   - id: "agents-23"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/agents/object-runtime.md"
     title: "@happyvertical/smrt-core packages/core/agents/object-runtime.md"
@@ -135,17 +135,15 @@ sources:
 ## Documentation
 
 - `packages/core/AGENTS.md`
+- `packages/core/README.md`
 - `packages/core/agents/ai-usage.md`
-- `packages/core/agents/app-models.md`
 - `packages/core/agents/app-subclasses.md`
-- `packages/core/agents/app-tools.md`
 - `packages/core/agents/browser-entry.md`
 - `packages/core/agents/build-knowledge.md`
 - `packages/core/agents/change-feed.md`
 - `packages/core/agents/change-signals.md`
 - `packages/core/agents/collection-reads.md`
 - `packages/core/agents/cookbook-engine.md`
-- `packages/core/agents/cookbook-tools.md`
 - `packages/core/agents/cookbook.md`
 - `packages/core/agents/data-query.md`
 - `packages/core/agents/data-shape-rules.md`
@@ -154,8 +152,10 @@ sources:
 - `packages/core/agents/generators.md`
 - `packages/core/agents/http.md`
 - `packages/core/agents/inference.md`
+- `packages/core/agents/latest-related.md`
 - `packages/core/agents/memory.md`
 - `packages/core/agents/model-moves.md`
+- `packages/core/agents/null-equal-indexes.md`
 - `packages/core/agents/object-runtime.md`
 - `packages/core/agents/postgres-parity.md`
 - `packages/core/agents/query-bounds.md`
@@ -193,12 +193,11 @@ sources:
 - `./activation/generate`
 - `./api-actions`
 - `./app-engine`
-- `./app-models`
+- `./backfills`
 - `./byo-inference`
 - `./consumer-plugin`
 - `./cookbook`
 - `./cookbook/engine`
-- `./cookbook/tools`
 - `./cookbook/v1.schema.json`
 - `./filesystem`
 - `./generators`
@@ -217,6 +216,7 @@ sources:
 - `./manifest/discover-base-classes`
 - `./manifest/discover-smrt-packages`
 - `./mcp-serializer`
+- `./metadata`
 - `./migrations`
 - `./operation-surface`
 - `./prebuild`

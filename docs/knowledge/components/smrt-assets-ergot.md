@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-assets-ergot"
-description: "Ergot-backed processing, search, and workflow adapter for SMRT assets"
+description: "Ergot-backed processing, search, and workflow adapter for smrt assets"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2026-12-26T22:04:42Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:6d613b14471c71e62d1b2801bb4f58bd00c2156bad993a3faa77baa2dd5e362e"
+source_revision: "sha256:e8da3f27297a2e5edd5bf45a227600c67796efc3dc0018cb5d643bd962491b4e"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/assets-ergot/package.json"

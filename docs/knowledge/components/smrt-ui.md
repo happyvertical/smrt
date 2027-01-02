@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-ui"
-description: "Domain-agnostic Svelte 5 UI runtime for SMRT: primitives, i18n client, theme system, and module UI registry"
+description: "Domain-agnostic Svelte 5 UI runtime for smrt: primitives, i18n client, theme system, and module UI registry"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-31T21:35:47Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:c275073ab141953469be3001d96b5f9f8d9473b655dc3eb046398970b2ef171c"
+source_revision: "sha256:23c80d64776d9b4ece4f6fb3ec1bbd382f372238c91a61be17cc7de040f81f90"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ui/package.json"

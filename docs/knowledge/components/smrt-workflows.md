@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-workflows"
-description: "Durable workflow runs for SMRT: ordered host steps over registered prompts, tracked calls, checkpoints, repair, approval and budgets"
+description: "Durable workflow runs for smrt: ordered host steps over registered prompts, tracked calls, checkpoints, repair, approval and budgets"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-26T22:04:42Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:b1cea2dff0c2dffd04a1c7956d4817b41d95b0e17d5527cf1542e7478ae22ad4"
+source_revision: "sha256:33130c64945322873223a1588f7d464fb5e704bcadf6c37e7f7a0e74e68842c8"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/workflows/package.json"

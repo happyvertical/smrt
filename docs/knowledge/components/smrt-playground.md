@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-playground"
-description: "Shared playground discovery, runtime, and host components for SMRT UI packages"
+description: "Shared playground discovery, runtime, and host components for smrt UI packages"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-15T04:42:02Z"
+  at: "2026-12-26T22:04:42Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:ccf721867502e6bff12339585496a1af70a78c27e7492d17f2c7ac906c175540"
+source_revision: "sha256:fe65efa9991a0b87be930e3f5ccf80b4fd349e3973a33fce432ba06442e75549"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-playground/package.json"

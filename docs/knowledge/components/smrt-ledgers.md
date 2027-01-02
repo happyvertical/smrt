@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-ledgers"
-description: "Double-entry accounting ledger for the SMRT framework"
+description: "Double-entry accounting ledger for the smrt framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:05c0e6ba56d8bd327073a5cfb43cedbaeb3b8aa9c7fac8643c75ac059721808d"
+source_revision: "sha256:79c1d07117d452c39ea1458231fea1f38e2170f3108ba48ffaae1620825524c8"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/ledgers/package.json"
@@ -45,6 +45,7 @@ sources:
 - `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./smrt-knowledge.json`
 
 ## Models
 

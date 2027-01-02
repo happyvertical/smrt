@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-sales"
-description: "Modular sales for the SMRT framework: agreement execution, CRM, referral intake, neutral commissions, and reusable Svelte surfaces"
+description: "Modular sales for the smrt framework: agreement execution, CRM, referral intake, neutral commissions, and reusable Svelte surfaces"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:385da4b69737ce20df0cab511ad1dbdba49443ffc9cf43ca1b341be3f8d45329"
+source_revision: "sha256:585c3fbda7127b9b07e14f5740942d2d6499f951c3f3bcbdc93cca2f84ab13b5"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/sales/package.json"
@@ -75,6 +75,7 @@ sources:
 - `./manifest`
 - `./manifest.json`
 - `./referrals`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

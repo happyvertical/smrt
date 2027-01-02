@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-fields"
-description: "Layered field policy store and resolver (defaults, visibility tiers, help text) for SMRT objects"
+description: "Layered field policy store and resolver (defaults, visibility tiers, help text) for smrt objects"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T01:36:48Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:a896da2c8928c63fbe305171613e98f05422f587377e76491535335af78d153a"
+source_revision: "sha256:c28208fdf2ddc7d34fa23dddb7d5dffe25c4ca079e8d0365d7ada22aac80de96"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/fields/package.json"
@@ -58,6 +58,7 @@ sources:
 - `./manifest.json`
 - `./playground`
 - `./policy`
+- `./smrt-knowledge.json`
 - `./svelte`
 
 ## Models

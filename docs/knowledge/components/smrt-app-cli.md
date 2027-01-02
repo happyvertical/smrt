@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-app-cli"
-description: "Reusable CLI factory for SMRT apps — branded `<name> <resource> <command>` CLI + stdio MCP bridge with decorator-driven resource discovery"
+description: "Reusable CLI factory for smrt apps — branded `<name> <resource> <command>` CLI + stdio MCP bridge with decorator-driven resource discovery"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-13T10:19:59Z"
+  at: "2026-12-26T22:04:42Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:84d90a8c19ed9aa9bfa2998267feb315bd8d241422557e754e6ba80d1c0ad1ad"
+source_revision: "sha256:fbbd1ef8785bbdb9890f5e8aa95aefa45c804b15cd09022b3725dc120d8928eb"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-cli/package.json"
@@ -33,6 +33,7 @@ sources:
 
 ## Framework dependencies
 
+- [smrt-config](/components/smrt-config.md)
 - [smrt-core](/components/smrt-core.md)
 - [smrt-users](/components/smrt-users.md)
 

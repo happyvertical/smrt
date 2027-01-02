@@ -1,14 +1,14 @@
 ---
 type: "Component"
 title: "@happyvertical/smrt-workbench"
-description: "Shared SMRT package and project workbench"
+description: "Shared smrt package and project workbench"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-31T20:18:05Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:1c138999be4db80c4d579fa6585b112b08f35d9f409bce5f53ab7eaebfe7022e"
+source_revision: "sha256:a27fa8f81bd4a6778e64b3af9946d02aa039058bc1a656afcdf88247de7f3818"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-workbench/package.json"
