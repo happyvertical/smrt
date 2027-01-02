@@ -332,7 +332,7 @@ describe('Oppi tool-result helpers', () => {
     expect(interactive).toContain('ALLOWED');
   });
 
-  it('rejects credentialRef on first-party worker profiles', () => {
+  it('rejects credentialRef and unsafe maxToolOutputChars above serialized observation cap', () => {
     expect(() =>
       validateFirstPartyWorkerProfile({
         id: 'fp',
@@ -341,6 +341,16 @@ describe('Oppi tool-result helpers', () => {
         timeoutMs: 10_000,
         maxOutputBytes: 65_536,
         credentialRef: 'login/secret',
+      }),
+    ).toThrow();
+    expect(() =>
+      validateFirstPartyWorkerProfile({
+        id: 'fp',
+        imageRef: 'approved/node',
+        workspaceMode: 'read-write',
+        timeoutMs: 10_000,
+        maxOutputBytes: 65_536,
+        maxToolOutputChars: 20_000,
       }),
     ).toThrow();
   });
@@ -613,7 +623,8 @@ describe('createFirstPartyWorker', () => {
     expect(roRes.status).toBe('completed');
     expect(offeredTools[0]).toEqual(['bash', 'read']);
 
-    // When allowQuestions: true, emits needs-input and stops the sandbox container immediately.
+    // When allowQuestions: true, emits needs-input, preserves partial writable edits via collect, and stops the sandbox container.
+    let collectCalled = 0;
     const interactiveWorker = createFirstPartyWorker(
       { ...baseProfile, allowQuestions: true },
       {
@@ -633,7 +644,10 @@ describe('createFirstPartyWorker', () => {
             allowedTools: Object.values(FIRST_PARTY_SANDBOX_TOOL_SLUGS),
           },
         }),
-        collect: async () => [{ kind: 'code_change', ref: 'asset:diff-never' }],
+        collect: async () => {
+          collectCalled++;
+          return [{ kind: 'code_change', ref: 'asset:partial-checkpoint' }];
+        },
       },
     );
 
@@ -641,7 +655,94 @@ describe('createFirstPartyWorker', () => {
     expect(qRes).toMatchObject({
       status: 'needs-input',
       question: { id: 'q1', prompt: 'Should I proceed?' },
+      artifacts: [{ kind: 'code_change', ref: 'asset:partial-checkpoint' }],
     });
+    expect(collectCalled).toBe(1);
     expect(isStopped()).toBe(true);
+  });
+
+  it('preserves $& literal text in edit, rejects non-boolean replaceAll, and saves logs when serialized output exceeds chat cap', async () => {
+    const { dir, db, userId, tenantId } = await setupPrincipalDb();
+    const workspace = join(dir, 'ws');
+    await mkdir(workspace, { recursive: true });
+    await writeFile(
+      join(workspace, 'dollar.txt'),
+      'keep\nTOKEN\nkeep\nTOKEN\n',
+    );
+    const { backend } = makeRealSubprocessSandbox(workspace);
+
+    let step = 0;
+    const ai: AIInterface = {
+      chat: vi.fn(async (messages: AIMessage[]) => {
+        step++;
+        if (step === 1) {
+          // Non-boolean replaceAll ("false") must be rejected, not coerced to truthy!
+          return toolCall('edit', {
+            path: 'dollar.txt',
+            oldText: 'TOKEN',
+            newText: 'literal-$&-here',
+            replaceAll: 'false',
+          });
+        }
+        if (step === 2) {
+          const errObs = JSON.parse(String(messages.at(-1)?.content));
+          expect(errObs.kind).toBe('invalid_request');
+          expect(errObs.error).toContain('replaceAll must be a boolean');
+          // Exact single replacement must preserve literal "$&" instead of expanding it to "TOKEN".
+          return toolCall('edit', {
+            path: 'dollar.txt',
+            oldText: 'keep\nTOKEN\nkeep\nTOKEN',
+            newText: 'keep\nliteral-$&-and-$1\nkeep\nTOKEN',
+          });
+        }
+        if (step === 3) {
+          const editObs = JSON.parse(String(messages.at(-1)?.content));
+          expect(editObs.diff).toContain('+literal-$&-and-$1');
+          // Heavy escaping (9,500 newlines < 14,000 raw chars, > 15,500 serialized JSON chars) must trigger log save & fit!
+          return toolCall('bash', {
+            command: `${process.execPath} -e "process.stdout.write('HEAD_MARK\\n' + '\\n'.repeat(9500) + 'TAIL_MARK')"`,
+          });
+        }
+        const bashObs = JSON.parse(String(messages.at(-1)?.content));
+        expect(bashObs.truncated).toBe(true);
+        expect(bashObs.fullOutputPath).toContain('.harness-tool-logs/');
+        expect(bashObs.output).toContain('HEAD_MARK');
+        expect(bashObs.output).toContain('TAIL_MARK');
+        expect(JSON.stringify(bashObs).length).toBeLessThanOrEqual(15_500);
+        return {
+          content: 'Verified literal $& edit and escaped output bound.',
+          finishReason: 'stop',
+        };
+      }),
+    } as unknown as AIInterface;
+
+    const worker = createFirstPartyWorker(
+      { ...baseProfile, maxToolOutputChars: 14_000 },
+      {
+        backend,
+        authorize: async () => true,
+        prepare: async (inp, prof) => ({
+          scopeId: remoteScopeId(inp),
+          workspaceRef: 'ws-ref-esc',
+          imageRef: prof.imageRef,
+        }),
+        resolveTurn: async () => ({
+          ai,
+          db,
+          principal: {
+            runAsUserId: userId,
+            tenantId,
+            allowedTools: Object.values(FIRST_PARTY_SANDBOX_TOOL_SLUGS),
+          },
+        }),
+        collect: async () => [{ kind: 'code_change', ref: 'asset:diff-esc' }],
+      },
+    );
+
+    const res = await worker.run(makeInput(userId, tenantId));
+    expect(res.status).toBe('completed');
+    expect(await readFile(join(workspace, 'dollar.txt'), 'utf8')).toBe(
+      'keep\nliteral-$&-and-$1\nkeep\nTOKEN\n',
+    );
   });
 });

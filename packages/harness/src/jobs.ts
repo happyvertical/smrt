@@ -155,6 +155,11 @@ export function assertReviewerNotAuthor(
   metadata: WorkerMetadata | undefined,
   author: JobAuthor | undefined,
 ): void {
+  if (!author || (!author.worker && !author.profileId)) {
+    throw new Error(
+      'Writer-cannot-review guard: review jobs require author.worker or author.profileId',
+    );
+  }
   if (isAuthorWorker(workerId, metadata, author)) {
     throw new Error(
       `Writer-cannot-review guard: worker "${workerId}" authored the change under review`,
@@ -172,6 +177,9 @@ export function selectIndependentReviewer(input: {
   metadata?: ReadonlyMap<string, WorkerMetadata>;
 }): { eligible: string[]; preferred: string[] } {
   const { candidates, author, metadata } = input;
+  if (!author || (!author.worker && !author.profileId)) {
+    return { eligible: [], preferred: [] };
+  }
   const eligible = candidates.filter(
     (workerId) => !isAuthorWorker(workerId, metadata?.get(workerId), author),
   );

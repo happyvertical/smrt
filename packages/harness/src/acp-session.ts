@@ -222,6 +222,7 @@ export class AcpSession {
   private readonly connection: ClientConnection;
   private sessionId?: string;
   private capabilities?: AcpSessionCapabilities;
+  private pendingTurnUsage?: UsageMetrics;
 
   constructor(
     process: RemoteSandboxProcess,
@@ -250,7 +251,7 @@ export class AcpSession {
           : (update._meta as { usage?: unknown } | undefined)?.usage;
       const usage = extractUsageMetrics(rawUsage);
       if (usage) {
-        this.hooks.onUsage?.(usage);
+        this.pendingTurnUsage = usage;
       }
     };
     const app = client()
@@ -376,6 +377,7 @@ export class AcpSession {
   /** Throws `AcpTurnError` when the agent answered, so only the turn is over. */
   async prompt(text: string): Promise<StopReason> {
     if (!this.sessionId) throw new Error('ACP session not initialized');
+    this.pendingTurnUsage = undefined;
     let response: PromptResponse;
     try {
       response = await this.connection.agent.request(
@@ -395,9 +397,11 @@ export class AcpSession {
       usage?: unknown;
       _meta?: { usage?: unknown };
     };
-    const usage = extractUsageMetrics(raw.usage ?? raw._meta?.usage);
-    if (usage) {
-      this.hooks.onUsage?.(usage);
+    const responseUsage = extractUsageMetrics(raw.usage ?? raw._meta?.usage);
+    const turnUsage = responseUsage ?? this.pendingTurnUsage;
+    this.pendingTurnUsage = undefined;
+    if (turnUsage) {
+      this.hooks.onUsage?.(turnUsage);
     }
     return response.stopReason;
   }

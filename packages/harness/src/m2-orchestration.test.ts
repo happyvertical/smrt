@@ -11,6 +11,7 @@ import {
   type ArtifactReference,
   type AttemptReport,
   confirmDraftedAnswer,
+  createCliWorker,
   createFindingsPublisher,
   createInvestigationJobKind,
   createReportChecker,
@@ -856,5 +857,483 @@ describe('Milestone 2: non-code contract, review/investigation jobs, decisions &
       jobScope2,
     );
     expect(done.status).toBe('published');
+    // Outbound notice sequences must be strictly increasing across park and replan follow-up.
+    const seqs = h.notices
+      .filter((n) => n.scope.jobId === jobScope2.jobId)
+      .map((n) => n.sequence);
+    expect(seqs).toEqual(seqs.map((_, i) => i + 1));
+  });
+
+  it('rejects reviews without trusted author identity and excludes read-write cli-worker from read-only jobs', async () => {
+    const h = createHostHarness([
+      { worker: 'claude-code', instruction: 'Run review' },
+    ]);
+    const prepareSpy = vi.fn(async () => {
+      throw new Error('Must not prepare read-only job on cli-worker');
+    });
+    const cliWorker = createCliWorker('claude-code', {
+      prepare: prepareSpy,
+    });
+    expect(cliWorker.metadata?.workspaceModes).toEqual(['read-write']);
+
+    h.registry.workspaces.register({ id: 'worktree', validate: () => true });
+    h.registry.workers.register(cliWorker);
+    h.registry.checkers.register({
+      id: 'chk',
+      check: async () => ({
+        passed: true,
+        evidence: [{ kind: 'check', ref: 'asset:ok' }],
+      }),
+    });
+    h.registry.publishers.register({
+      id: 'pub',
+      publish: async () => ({ status: 'published', artifacts: [] }),
+    });
+    h.registry.kinds.register(
+      createReviewJobKind({
+        workers: ['claude-code'],
+        checker: 'chk',
+        publisher: 'pub',
+      }),
+    );
+
+    const orch = new HarnessOrchestrator({
+      registry: h.registry,
+      foreman: new FixedWorkerForeman('claude-code'),
+      runs: h.runs,
+      artifacts: h.artifacts,
+      transport: h.transport,
+      authorize: h.authorize,
+    });
+
+    // Missing author or only { harness, model } without worker/profileId is rejected at admission.
+    await expect(
+      orch.run({
+        scope,
+        kind: 'review',
+        workspace: { id: 'ws-no-author', kind: 'worktree', inputs: [] },
+        instruction: 'Review PR',
+      }),
+    ).rejects.toThrow('author.worker or author.profileId');
+
+    await expect(
+      orch.run({
+        scope: { ...scope, jobId: randomUUID() },
+        kind: 'review',
+        workspace: { id: 'ws-weak-author', kind: 'worktree', inputs: [] },
+        instruction: 'Review PR',
+        author: { harness: 'codex', model: 'gpt-5' },
+      }),
+    ).rejects.toThrow('author.worker or author.profileId');
+
+    // Valid author still cannot dispatch read-write cli-worker for a read-only review.
+    const reviewRes = await orch.run({
+      scope: { ...scope, jobId: randomUUID() },
+      kind: 'review',
+      workspace: { id: 'ws-cli-ro', kind: 'worktree', inputs: [] },
+      instruction: 'Review PR',
+      author: { worker: 'other-author' },
+    });
+    expect(reviewRes.status).toBe('failed');
+    expect(prepareSpy).not.toHaveBeenCalled();
+
+    // Direct call to cli-worker with read-only workspace fails closed.
+    await expect(
+      cliWorker.run({
+        job: {
+          scope,
+          kind: 'coding',
+          workspace: {
+            id: 'ws-direct-ro',
+            kind: 'worktree',
+            mode: 'read-only',
+            inputs: [],
+          },
+          instruction: 'Inspect',
+        },
+        sessionId: 's1',
+        attemptId: 'a1',
+        instruction: 'Inspect',
+        artifacts: [],
+        feedback: [],
+        signal: AbortSignal.timeout(5_000),
+        deadline: Date.now() + 5_000,
+      }),
+    ).rejects.toThrow('read-write workspace');
+  });
+
+  it('requires reconciliation and preserves first publisher receipts when a second publisher fails', async () => {
+    const h = createHostHarness([]);
+    h.registry.workspaces.register({ id: 'ws', validate: () => true });
+    h.registry.workers.register({
+      id: 'w1',
+      run: async () => ({
+        status: 'completed',
+        artifacts: [
+          { kind: 'a1', ref: 'asset:a1.txt' },
+          { kind: 'a2', ref: 'asset:a2.txt' },
+        ],
+      }),
+    });
+    h.registry.checkers.register({
+      id: 'chk',
+      check: async () => ({
+        passed: true,
+        evidence: [{ kind: 'check', ref: 'asset:ok' }],
+      }),
+    });
+    const receipt = { kind: 'pub1_out', ref: 'asset:pub1-receipt' };
+    h.registry.publishers
+      .register({
+        id: 'pub-1',
+        publish: async () => ({ status: 'published', artifacts: [receipt] }),
+      })
+      .register({
+        id: 'pub-2',
+        publish: async () => ({
+          status: 'failed',
+          evidence: [{ kind: 'check', ref: 'asset:pub2-err' }],
+        }),
+      });
+    h.registry.kinds.register({
+      id: 'multi-pub',
+      workspaceKind: 'ws',
+      workers: ['w1'],
+      checker: 'chk',
+      publisher: 'pub-1',
+      artifactKinds: ['a1', 'a2'],
+      artifactPublishers: { a1: 'pub-1', a2: 'pub-2' },
+      limits: {
+        maxSteps: 2,
+        maxRetries: 0,
+        timeoutMs: 10_000,
+        foremanToolSteps: 1,
+      },
+    });
+
+    const orch = new HarnessOrchestrator({
+      registry: h.registry,
+      foreman: new FixedWorkerForeman('w1'),
+      runs: h.runs,
+      artifacts: h.artifacts,
+      transport: h.transport,
+      authorize: h.authorize,
+    });
+    const res = await orch.run({
+      scope,
+      kind: 'multi-pub',
+      workspace: { id: 'ws-1', kind: 'ws', inputs: [] },
+      instruction: 'Publish both',
+    });
+
+    expect(res.status).toBe('reconciliation-required');
+    const finishedRef = h.notices.findLast(
+      (n) => n.kind === 'finished',
+    )?.artifact;
+    expect(finishedRef).toBeDefined();
+    const terminalReport = finishedRef
+      ? h.reports.get(finishedRef.ref)
+      : undefined;
+    expect(terminalReport?.reason).toBe('publish-unknown');
+    expect(terminalReport?.evidence).toEqual([
+      { kind: 'check', ref: 'asset:pub2-err' },
+      receipt,
+    ]);
+  });
+
+  it('allows question continuations with maxRetries=0, enforces maxSteps limit, and rejects disallowed answers', async () => {
+    const h = createHostHarness([]);
+    let stepCalls = 0;
+    h.registry.workspaces.register({ id: 'ws', validate: () => true });
+    h.registry.workers.register({
+      id: 'w1',
+      run: async () => {
+        stepCalls++;
+        if (stepCalls === 1) {
+          return {
+            status: 'needs-input',
+            question: {
+              id: 'q-choice',
+              prompt: 'Pick one',
+              options: ['opt-a', 'opt-b'],
+              allowOther: false,
+            },
+          };
+        }
+        return {
+          status: 'completed',
+          artifacts: [{ kind: 'code_change', ref: 'asset:diff' }],
+        };
+      },
+    });
+    h.registry.checkers.register({
+      id: 'chk',
+      check: async () => ({
+        passed: true,
+        evidence: [{ kind: 'check', ref: 'asset:ok' }],
+      }),
+    });
+    h.registry.publishers.register({
+      id: 'pub',
+      publish: async () => ({
+        status: 'published',
+        artifacts: [{ kind: 'pr', ref: 'asset:pr' }],
+      }),
+    });
+    h.registry.kinds.register({
+      id: 'bounded',
+      workspaceKind: 'ws',
+      workers: ['w1'],
+      checker: 'chk',
+      publisher: 'pub',
+      limits: {
+        maxSteps: 2,
+        maxRetries: 0,
+        timeoutMs: 10_000,
+        foremanToolSteps: 1,
+      },
+    });
+
+    // Auto-answer violating allowOther: false fails the attempt safely instead of dispatching unvalidated text.
+    const badAutoOrch = new HarnessOrchestrator({
+      registry: h.registry,
+      foreman: {
+        decide: async () => ({ worker: 'w1', instruction: 'Run' }),
+        evaluateQuestion: async () => ({
+          action: 'answer',
+          answer: 'invented-option',
+          source: 'foreman-policy',
+        }),
+      },
+      runs: h.runs,
+      artifacts: h.artifacts,
+      transport: h.transport,
+      authorize: h.authorize,
+    });
+    const badAutoRes = await badAutoOrch.run({
+      scope,
+      kind: 'bounded',
+      workspace: { id: 'ws-1', kind: 'ws', inputs: [] },
+      instruction: 'Go',
+    });
+    expect(badAutoRes.status).toBe('failed');
+    expect(stepCalls).toBe(1);
+
+    // Park and submitAnswer with maxRetries=0: rejects out-of-range answer, succeeds with valid option!
+    stepCalls = 0;
+    const jobScope2 = { ...scope, jobId: randomUUID() };
+    const parkOrch = new HarnessOrchestrator({
+      registry: h.registry,
+      foreman: {
+        decide: async () => ({ worker: 'w1', instruction: 'Run' }),
+      },
+      runs: h.runs,
+      artifacts: h.artifacts,
+      transport: h.transport,
+      authorize: h.authorize,
+    });
+    const parked = await parkOrch.run({
+      scope: jobScope2,
+      kind: 'bounded',
+      workspace: { id: 'ws-1', kind: 'ws', inputs: [] },
+      instruction: 'Go',
+    });
+    expect(parked.status).toBe('waiting-input');
+    if (!parked.pendingQuestion) throw new Error('Expected pendingQuestion');
+
+    await expect(
+      parkOrch.submitAnswer(
+        {
+          sessionId: parked.sessionId,
+          attemptId: parked.pendingQuestion.attemptId,
+          revision: parked.pendingQuestion.revision,
+          questionId: 'q-choice',
+          answer: 'opt-c',
+          isOther: true,
+        },
+        jobScope2,
+      ),
+    ).rejects.toThrow('Other answers are not permitted');
+
+    await expect(
+      parkOrch.submitAnswer(
+        {
+          sessionId: parked.sessionId,
+          attemptId: parked.pendingQuestion.attemptId,
+          revision: parked.pendingQuestion.revision,
+          questionId: 'q-choice',
+          answer: 'opt-c',
+        },
+        jobScope2,
+      ),
+    ).rejects.toThrow('Answer must match one of the offered options');
+
+    const completed = await parkOrch.submitAnswer(
+      {
+        sessionId: parked.sessionId,
+        attemptId: parked.pendingQuestion.attemptId,
+        revision: parked.pendingQuestion.revision,
+        questionId: 'q-choice',
+        answer: 'opt-b',
+      },
+      jobScope2,
+    );
+    expect(completed.status).toBe('published');
+    expect(stepCalls).toBe(2);
+
+    // Question arriving on final allowed step (maxSteps=1) cannot park and fails with limit.
+    h.registry.kinds.register({
+      id: 'one-step',
+      workspaceKind: 'ws',
+      workers: ['w1'],
+      checker: 'chk',
+      publisher: 'pub',
+      limits: {
+        maxSteps: 1,
+        maxRetries: 0,
+        timeoutMs: 10_000,
+        foremanToolSteps: 1,
+      },
+    });
+    stepCalls = 0;
+    const exhaustedScope = { ...scope, jobId: randomUUID() };
+    const exhausted = await parkOrch.run({
+      scope: exhaustedScope,
+      kind: 'one-step',
+      workspace: { id: 'ws-1', kind: 'ws', inputs: [] },
+      instruction: 'Go',
+    });
+    expect(exhausted.status).toBe('failed');
+    const exhaustedAttempt = h.notices.findLast(
+      (n) => n.scope.jobId === exhaustedScope.jobId && n.kind === 'attempt',
+    )?.artifact;
+    expect(exhaustedAttempt).toBeDefined();
+    expect(
+      exhaustedAttempt
+        ? h.reports.get(exhaustedAttempt.ref)?.reason
+        : undefined,
+    ).toBe('limit');
+  });
+
+  it('recovers submitAnswer after transient evaluateAnswer error without re-consuming answer and switches replanned worker', async () => {
+    const h = createHostHarness([]);
+    const w1 = {
+      id: 'w1',
+      run: vi.fn(async () => ({
+        status: 'needs-input' as const,
+        question: { id: 'q1', prompt: 'Need direction' },
+      })),
+    };
+    const w2 = {
+      id: 'w2',
+      run: vi.fn(async (input: WorkerInput) => {
+        expect(input.instruction).toBe('Replanned onto w2');
+        expect(input.job.instruction).toBe('Replanned onto w2');
+        return {
+          status: 'completed' as const,
+          artifacts: [{ kind: 'code_change', ref: 'asset:w2-diff' }],
+        };
+      }),
+    };
+    h.registry.workspaces.register({ id: 'ws', validate: () => true });
+    h.registry.workers.register(w1).register(w2);
+    h.registry.checkers.register({
+      id: 'chk',
+      check: async () => ({
+        passed: true,
+        evidence: [{ kind: 'check', ref: 'asset:ok' }],
+      }),
+    });
+    h.registry.publishers.register({
+      id: 'pub',
+      publish: async () => ({
+        status: 'published',
+        artifacts: [{ kind: 'pr', ref: 'asset:pr-w2' }],
+      }),
+    });
+    h.registry.kinds.register({
+      id: 'coding',
+      workspaceKind: 'ws',
+      workers: ['w1', 'w2'],
+      checker: 'chk',
+      publisher: 'pub',
+      limits: {
+        maxSteps: 4,
+        maxRetries: 1,
+        timeoutMs: 10_000,
+        foremanToolSteps: 1,
+      },
+    });
+
+    let evalCalls = 0;
+    let answerCount = 0;
+    const baseRuns = h.runs;
+    const orch = new HarnessOrchestrator({
+      registry: h.registry,
+      foreman: {
+        decide: async () => ({ worker: 'w1', instruction: 'Initial' }),
+        evaluateAnswer: async () => {
+          evalCalls++;
+          if (evalCalls === 1) {
+            throw new Error('transient foreman outage');
+          }
+          return {
+            action: 'replan',
+            worker: 'w2',
+            instruction: 'Replanned onto w2',
+            taskUpdate: 'Switched to w2',
+          };
+        },
+      },
+      runs: {
+        ...baseRuns,
+      },
+      artifacts: h.artifacts,
+      transport: h.transport,
+      authorize: h.authorize,
+    });
+
+    // Wrap artifacts.saveReport to count how many times the answer report was saved.
+    const origSave = h.artifacts.saveReport;
+    h.artifacts.saveReport = async (ctx, rep) => {
+      if (rep.question?.prompt.includes('\nAnswer: ')) {
+        answerCount++;
+      }
+      return origSave(ctx, rep);
+    };
+
+    const parked = await orch.run({
+      scope,
+      kind: 'coding',
+      workspace: { id: 'ws-1', kind: 'ws', inputs: [] },
+      instruction: 'Initial',
+    });
+    expect(parked.status).toBe('waiting-input');
+    if (!parked.pendingQuestion) throw new Error('Expected pendingQuestion');
+
+    const submission = {
+      sessionId: parked.sessionId,
+      attemptId: parked.pendingQuestion.attemptId,
+      revision: parked.pendingQuestion.revision,
+      questionId: 'q1',
+      answer: 'Use w2 instead',
+    };
+
+    // First submitAnswer commits runs.answer(), then fails transiently in evaluateAnswer.
+    await expect(orch.submitAnswer(submission, scope)).rejects.toThrow(
+      'transient foreman outage',
+    );
+    expect(answerCount).toBe(1);
+
+    // Different answer text must be refused now that answer was committed.
+    await expect(
+      orch.submitAnswer({ ...submission, answer: 'Different answer' }, scope),
+    ).rejects.toThrow('Stale or already answered');
+
+    // Retrying the exact same submission succeeds WITHOUT calling runs.answer() / saving answer twice!
+    const resumed = await orch.submitAnswer(submission, scope);
+    expect(resumed.status).toBe('published');
+    expect(answerCount).toBe(1);
+    expect(w2.run).toHaveBeenCalledOnce();
   });
 });

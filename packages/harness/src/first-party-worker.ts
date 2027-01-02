@@ -142,6 +142,9 @@ export class ToolArgumentError extends Error {
 
 const DEFAULT_MAX_STEPS = 24;
 const DEFAULT_MAX_TOOL_OUTPUT_CHARS = 12_000;
+// Must stay below smrt-chat's 16,000-char MAX_SERVER_TOOL_OBSERVATION_CHARS
+// after JSON envelope fields so truncation + fullOutputPath never get cut off.
+const MAX_SAFE_TOOL_OUTPUT_CHARS = 14_000;
 const DEFAULT_COMMAND_TIMEOUT_MS = 30_000;
 const DEFAULT_READ_LINE_LIMIT = 250;
 const DEFAULT_SHELL = '/bin/sh';
@@ -182,7 +185,10 @@ export function validateFirstPartyWorkerProfile(
     (value.maxSteps !== undefined &&
       !boundedPositiveInt(value.maxSteps, 256)) ||
     (value.maxToolOutputChars !== undefined &&
-      !boundedPositiveInt(value.maxToolOutputChars, 512 * 1024)) ||
+      !boundedPositiveInt(
+        value.maxToolOutputChars,
+        MAX_SAFE_TOOL_OUTPUT_CHARS,
+      )) ||
     (value.commandTimeoutMs !== undefined &&
       !boundedPositiveInt(value.commandTimeoutMs, maxSandboxTimeoutMs)) ||
     (value.shellExecutable !== undefined &&
@@ -681,9 +687,11 @@ export function createFirstPartyWorker(
             turnConfig.allowQuestions ??
             effectiveProfile.allowQuestions ??
             false;
-          const maxToolOutputChars =
+          const maxToolOutputChars = Math.min(
             effectiveProfile.maxToolOutputChars ??
-            DEFAULT_MAX_TOOL_OUTPUT_CHARS;
+              DEFAULT_MAX_TOOL_OUTPUT_CHARS,
+            MAX_SAFE_TOOL_OUTPUT_CHARS,
+          );
           const defaultCommandTimeoutMs =
             effectiveProfile.commandTimeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS;
           const shellExecutable =
@@ -809,8 +817,25 @@ export function createFirstPartyWorker(
                   : '',
               ].join('');
               const cleaned = collapseCarriageReturns(combined);
+              const makePayload = (
+                output: string,
+                isTruncated: boolean,
+                logPath?: string,
+              ) => ({
+                exitCode: result.exitCode,
+                durationMs: result.durationMs,
+                timedOut,
+                truncated: isTruncated,
+                ...(logPath ? { fullOutputPath: logPath } : {}),
+                output,
+              });
+              const maxSerializedChars = 15_500;
+              const needsTruncation =
+                cleaned.length > maxToolOutputChars ||
+                JSON.stringify(makePayload(cleaned, false)).length >
+                  maxSerializedChars;
               let savedLogPath: string | undefined;
-              if (cleaned.length > maxToolOutputChars) {
+              if (needsTruncation) {
                 const candidatePath = `${logDir}/bash-${scopedInput.attemptId}-${seq}.log`;
                 try {
                   await host.backend.writeFile(
@@ -823,19 +848,28 @@ export function createFirstPartyWorker(
                   // Read-only workspace cannot store full log file inside workspace.
                 }
               }
-              const truncated = truncateToolOutput(
-                cleaned,
-                maxToolOutputChars,
+              let budget = maxToolOutputChars;
+              let truncated = needsTruncation
+                ? truncateToolOutput(cleaned, budget, savedLogPath)
+                : { text: cleaned, truncated: false, omittedChars: 0 };
+              let payload = makePayload(
+                truncated.text,
+                truncated.truncated,
                 savedLogPath,
               );
-              return {
-                exitCode: result.exitCode,
-                durationMs: result.durationMs,
-                timedOut,
-                truncated: truncated.truncated,
-                ...(savedLogPath ? { fullOutputPath: savedLogPath } : {}),
-                output: truncated.text,
-              };
+              while (
+                JSON.stringify(payload).length > maxSerializedChars &&
+                budget > 200
+              ) {
+                budget = Math.max(200, Math.floor(budget * 0.65));
+                truncated = truncateToolOutput(cleaned, budget, savedLogPath);
+                payload = makePayload(
+                  truncated.text,
+                  truncated.truncated,
+                  savedLogPath,
+                );
+              }
+              return payload;
             },
           };
 
@@ -1085,9 +1119,17 @@ export function createFirstPartyWorker(
                   expected,
                 );
               }
-              const replaceAll = Boolean(
-                args.replaceAll ?? args.replace_all ?? false,
-              );
+              const rawReplaceAll = args.replaceAll ?? args.replace_all;
+              if (
+                rawReplaceAll !== undefined &&
+                typeof rawReplaceAll !== 'boolean'
+              ) {
+                throw new ToolArgumentError(
+                  `edit: replaceAll must be a boolean. Expected: ${expected.join(', ')}.`,
+                  expected,
+                );
+              }
+              const replaceAll = rawReplaceAll ?? false;
               const beforeBytes = await host.backend.readFile(
                 handle,
                 path,
@@ -1109,7 +1151,7 @@ export function createFirstPartyWorker(
               }
               const after = replaceAll
                 ? before.split(oldText).join(newText)
-                : before.replace(oldText, newText);
+                : before.replace(oldText, () => newText);
               await host.backend.writeFile(
                 handle,
                 path,
@@ -1193,7 +1235,27 @@ export function createFirstPartyWorker(
           if (allowQuestions) {
             const question = parseQuestionResponse(result.content);
             if (question) {
-              return { status: 'needs-input', question, usage };
+              let partialArtifacts: readonly ArtifactReference[] | undefined;
+              if (!readOnly) {
+                try {
+                  const collected = await host.collect(
+                    scopedInput,
+                    effectiveProfile,
+                    handle,
+                  );
+                  if (artifactReferences(collected) && collected.length > 0) {
+                    partialArtifacts = structuredClone(collected);
+                  }
+                } catch {
+                  // Partial workspace collection before question park is best-effort.
+                }
+              }
+              return {
+                status: 'needs-input',
+                question,
+                ...(partialArtifacts ? { artifacts: partialArtifacts } : {}),
+                usage,
+              };
             }
           }
 

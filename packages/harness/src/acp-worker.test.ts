@@ -671,6 +671,8 @@ describe('configured ACP worker', () => {
         resumed: false,
       },
     ]);
+    // Notification + prompt response for the same turn reconcile into a single onUsage invocation.
+    expect(usages).toHaveLength(2);
     // Partial usage leaves totalTokens and costUsd as null (never 0) and costKnown=false.
     expect(usages[0]).toMatchObject({
       inputTokens: 120,
@@ -683,13 +685,47 @@ describe('configured ACP worker', () => {
       runId: input.attemptId,
     });
     // Full usage includes totalTokens and costUsd with costKnown=true.
-    expect(usages.at(-1)).toMatchObject({
+    expect(usages[1]).toMatchObject({
       inputTokens: 200,
       outputTokens: 80,
       totalTokens: 280,
       costUsd: 0.012,
       costKnown: true,
       scope: 'exclusive',
+    });
+    // Attempt total aggregates turns while preserving unknown totalTokens/costUsd as null.
+    expect(res).toMatchObject({
+      status: 'completed',
+      usage: {
+        inputTokens: 320,
+        outputTokens: 125,
+        totalTokens: null,
+        costUsd: null,
+        costKnown: false,
+        scope: 'exclusive',
+      },
+    });
+  });
+
+  it('handles async onUsage rejection without unhandled rejection and fails closed', async () => {
+    const { input, host, run, waitEvent, command } = testHost({
+      onUsage: async () => {
+        throw new Error('usage ledger unavailable');
+      },
+    });
+    const opened = await waitEvent('opened');
+    await waitEvent('completed', opened.turnId);
+    await host.router.receive(
+      command(opened, 1, 'prompt', 'u1', 'usage-full'),
+      input.job.scope,
+    );
+    await waitEvent('completed', 'u1');
+    await host.router
+      .receive(command(opened, 2, 'finish', 'fin'), input.job.scope)
+      .catch(() => {});
+    await expect(run).resolves.toMatchObject({
+      status: 'failed',
+      detail: 'event-delivery-failed',
     });
   });
 

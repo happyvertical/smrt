@@ -89,6 +89,51 @@ const authorityPollMs = 500;
 const cancelGraceMs = 60_000;
 const eventDeliveryTimeoutMs = 5_000;
 
+function addUsageField(
+  left: number | null | undefined,
+  right: number | null | undefined,
+): number | null {
+  return typeof left === 'number' && typeof right === 'number'
+    ? left + right
+    : null;
+}
+
+function accumulateUsage(
+  current: UsageMetrics | undefined,
+  next: UsageMetrics,
+): UsageMetrics {
+  if (!current) return { ...next };
+  const costUsd = addUsageField(current.costUsd, next.costUsd);
+  return {
+    inputTokens: addUsageField(current.inputTokens, next.inputTokens),
+    outputTokens: addUsageField(current.outputTokens, next.outputTokens),
+    totalTokens: addUsageField(current.totalTokens, next.totalTokens),
+    cacheReadTokens: addUsageField(
+      current.cacheReadTokens,
+      next.cacheReadTokens,
+    ),
+    cacheWriteTokens: addUsageField(
+      current.cacheWriteTokens,
+      next.cacheWriteTokens,
+    ),
+    reasoningTokens: addUsageField(
+      current.reasoningTokens,
+      next.reasoningTokens,
+    ),
+    costUsd,
+    costKnown: current.costKnown && next.costKnown && costUsd !== null,
+    ...((next.model ?? current.model)
+      ? { model: next.model ?? current.model }
+      : {}),
+    ...((next.provider ?? current.provider)
+      ? { provider: next.provider ?? current.provider }
+      : {}),
+    scope: 'exclusive',
+    ...(next.parentRunId ? { parentRunId: next.parentRunId } : {}),
+    ...(next.runId ? { runId: next.runId } : {}),
+  };
+}
+
 async function runSession(
   input: WorkerInput,
   profile: RemoteSandboxProfile,
@@ -129,7 +174,9 @@ async function runSession(
   let processStopped = false;
   let pollingAuthority = false;
   const binding = sessionBinding(input, randomUUID());
-  let lastUsage: UsageMetrics | undefined;
+  let aggregatedUsage: UsageMetrics | undefined;
+  let usageDelivery = Promise.resolve();
+  let usageFailed = false;
   const turns = new Set([initialTurn]);
   let settledTurn: string | undefined;
   let detail: WorkerFailureDetail | undefined;
@@ -348,8 +395,15 @@ async function runSession(
             parentRunId: input.sessionId,
             runId: input.attemptId,
           };
-          lastUsage = attributed;
-          void host.onUsage?.(input, attributed);
+          aggregatedUsage = accumulateUsage(aggregatedUsage, attributed);
+          if (host.onUsage) {
+            usageDelivery = usageDelivery
+              .then(() => host.onUsage?.(input, attributed))
+              .catch(() => {
+                usageFailed = true;
+                fail('failed', 'event-delivery-failed');
+              });
+          }
         },
       },
     );
@@ -377,8 +431,10 @@ async function runSession(
     const result = await outcome;
     if (result.kind === 'finish') {
       await whileActive(signal, () => events);
+      await whileActive(signal, () => usageDelivery);
       signal.throwIfAborted();
-      if (deliveryFailed) throw new Error('ACP event delivery failed');
+      if (deliveryFailed || usageFailed)
+        throw new Error('ACP event delivery failed');
       // The Nomad backend cancels by stopping the allocation. Finish via EOF
       // and await clean process exit while the live claim still authorizes it.
       await whileActive(signal, () => process.closeInput());
@@ -411,7 +467,7 @@ async function runSession(
       return {
         status: 'completed',
         artifacts,
-        ...(lastUsage ? { usage: lastUsage } : {}),
+        ...(aggregatedUsage ? { usage: aggregatedUsage } : {}),
       };
     }
     await terminal(result.kind);

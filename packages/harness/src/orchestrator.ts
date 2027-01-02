@@ -104,9 +104,48 @@ interface ParkedAttempt {
   inbound: number;
   outbound: number;
   deadline: number;
-  nextStep: number;
-  maxAttempts: number;
+  stepsUsed: number;
+  failedAttempts: number;
   consumed: boolean;
+  committedAnswer?: {
+    submission: QuestionAnswerSubmission;
+    answerArtifact: ArtifactReference;
+  };
+}
+
+function validateAnswerAgainstQuestion(
+  question: WorkerQuestion,
+  answer: string,
+  isOther?: boolean,
+): void {
+  if (
+    question.options &&
+    question.options.length > 0 &&
+    question.allowOther === false
+  ) {
+    if (isOther) {
+      throw new Error('Other answers are not permitted for this question');
+    }
+    if (!question.options.includes(answer)) {
+      throw new Error('Answer must match one of the offered options');
+    }
+  }
+}
+
+function sameAnswerSubmission(
+  left: QuestionAnswerSubmission,
+  right: QuestionAnswerSubmission,
+): boolean {
+  return (
+    left.sessionId === right.sessionId &&
+    left.attemptId === right.attemptId &&
+    left.revision === right.revision &&
+    left.questionId === right.questionId &&
+    left.answer === right.answer &&
+    Boolean(left.isOther) === Boolean(right.isOther) &&
+    left.chatReference?.kind === right.chatReference?.kind &&
+    left.chatReference?.ref === right.chatReference?.ref
+  );
 }
 
 function validWorkerQuestion(value: unknown): value is WorkerQuestion {
@@ -324,6 +363,7 @@ export class HarnessOrchestrator {
   }
 
   private async publishArtifacts(
+    active: ActiveJob,
     context: AttemptContext,
     bundle: ResolvedKindBundle,
     artifacts: readonly ArtifactReference[],
@@ -353,22 +393,34 @@ export class HarnessOrchestrator {
     }
     const published: ArtifactReference[] = [];
     for (const { publisher, items } of groups.values()) {
-      const res = await publisher.publish(
-        { ...context, job: structuredClone(context.job) },
-        items,
-      );
-      if (
-        res.status === 'published' &&
-        exactKeys(res, ['status', 'artifacts'])
-      ) {
-        published.push(...res.artifacts);
-      } else if (
-        (res.status === 'failed' || res.status === 'unknown') &&
-        exactKeys(res, ['status', 'evidence'])
-      ) {
-        return res;
-      } else {
-        return { status: 'unknown', evidence: [] };
+      try {
+        await this.principal(active.job, 'publish');
+        this.assertActive(active);
+        const res = await publisher.publish(
+          { ...context, job: structuredClone(context.job) },
+          items,
+        );
+        if (
+          res.status === 'published' &&
+          exactKeys(res, ['status', 'artifacts'])
+        ) {
+          published.push(...res.artifacts);
+        } else if (
+          (res.status === 'failed' || res.status === 'unknown') &&
+          exactKeys(res, ['status', 'evidence'])
+        ) {
+          if (published.length > 0 || res.status === 'unknown') {
+            return {
+              status: 'unknown',
+              evidence: [...res.evidence, ...published],
+            };
+          }
+          return res;
+        } else {
+          return { status: 'unknown', evidence: published };
+        }
+      } catch {
+        return { status: 'unknown', evidence: published };
       }
     }
     return { status: 'published', artifacts: published };
@@ -425,9 +477,12 @@ export class HarnessOrchestrator {
       throw new Error('Question answer already in progress');
     }
     const parked = this.parked.get(submission.sessionId);
+    const matchesCommitted =
+      parked?.committedAnswer !== undefined &&
+      sameAnswerSubmission(parked.committedAnswer.submission, submission);
     if (
       !parked ||
-      parked.consumed ||
+      (parked.consumed && !matchesCommitted) ||
       !sameScope(parked.job.scope, authenticatedScope) ||
       parked.attemptId !== submission.attemptId ||
       parked.question.id !== submission.questionId ||
@@ -435,6 +490,11 @@ export class HarnessOrchestrator {
     ) {
       throw new Error('Stale or already answered question');
     }
+    validateAnswerAgainstQuestion(
+      parked.question,
+      submission.answer,
+      submission.isOther,
+    );
 
     this.answering.add(submission.sessionId);
     this.busy = true;
@@ -445,7 +505,7 @@ export class HarnessOrchestrator {
       }
       const signal = AbortSignal.timeout(remaining);
       const active: ActiveJob = {
-        job: parked.job,
+        job: structuredClone(parked.job),
         sessionId: parked.sessionId,
         signal,
         deadline: parked.deadline,
@@ -461,26 +521,34 @@ export class HarnessOrchestrator {
       if (submission.chatReference) {
         await this.validateArtifacts(context, [submission.chatReference]);
       }
-      const answerArtifact = await this.options.artifacts.saveReport(context, {
-        worker: this.options.runs.supervisorId,
-        status: 'completed',
-        artifacts: submission.chatReference ? [submission.chatReference] : [],
-        evidence: [],
-        question: {
-          ...parked.question,
-          prompt: `${parked.question.prompt}\nAnswer: ${submission.answer}`,
-        },
-      });
-      await this.validateArtifacts(context, [answerArtifact]);
 
-      if (parked.consumed) {
-        throw new Error('Stale or already answered question');
-      }
-      parked.consumed = true;
-      this.parked.delete(submission.sessionId);
+      let answerArtifact: ArtifactReference;
+      if (parked.committedAnswer) {
+        answerArtifact = parked.committedAnswer.answerArtifact;
+      } else {
+        answerArtifact = await this.options.artifacts.saveReport(context, {
+          worker: this.options.runs.supervisorId,
+          status: 'completed',
+          artifacts: submission.chatReference ? [submission.chatReference] : [],
+          evidence: [],
+          question: {
+            ...structuredClone(parked.question),
+            prompt: `${parked.question.prompt}\nAnswer: ${submission.answer}`,
+          },
+        });
+        await this.validateArtifacts(context, [answerArtifact]);
 
-      if (parked.runs.answer) {
-        await parked.runs.answer(context, answerArtifact, parked.revision);
+        if (parked.consumed) {
+          throw new Error('Stale or already answered question');
+        }
+        parked.consumed = true;
+        if (parked.runs.answer) {
+          await parked.runs.answer(context, answerArtifact, parked.revision);
+        }
+        parked.committedAnswer = {
+          submission: structuredClone(submission),
+          answerArtifact,
+        };
       }
 
       const workerIds = [...parked.bundle.workers.keys()];
@@ -509,15 +577,29 @@ export class HarnessOrchestrator {
         };
       }
 
+      // Evaluation succeeded; retire the consumed parked entry before continuing.
+      this.parked.delete(submission.sessionId);
+
+      const nextWorkerId = evaluation.worker ?? parked.workerId;
+      const nextJob: Job =
+        evaluation.action === 'replan'
+          ? {
+              ...structuredClone(parked.job),
+              instruction: evaluation.instruction,
+            }
+          : structuredClone(parked.job);
+      active.job = nextJob;
+
       if (evaluation.action === 'replan') {
         await this.notice(active, {
           kind: 'replanned',
           message: evaluation.taskUpdate,
           ...(evaluation.followUpQuestion
-            ? { question: evaluation.followUpQuestion }
+            ? { question: structuredClone(evaluation.followUpQuestion) }
             : {}),
         });
         if (evaluation.followUpQuestion) {
+          const followUpQuestion = structuredClone(evaluation.followUpQuestion);
           const followUpTarget = await parked.runs.start(
             parked.sessionId,
             this.options.runs.supervisorId,
@@ -536,7 +618,7 @@ export class HarnessOrchestrator {
             reason: 'needs-input',
             artifacts: [...parked.artifacts],
             evidence: [answerArtifact],
-            question: evaluation.followUpQuestion,
+            question: structuredClone(followUpQuestion),
           };
           const recorded = await this.record(
             parked.runs,
@@ -544,24 +626,28 @@ export class HarnessOrchestrator {
             followUpReport,
             followUpTarget.revision,
           );
+          await this.notice(active, {
+            kind: 'needs-input',
+            status: 'waiting-input',
+            artifact: recorded.reference,
+            question: structuredClone(followUpQuestion),
+          });
           const nextParked: ParkedAttempt = {
             ...parked,
+            job: structuredClone(nextJob),
+            workerId: nextWorkerId,
+            instruction: evaluation.instruction,
             attemptId: followUpTarget.attemptId,
             revision: recorded.revision,
-            question: evaluation.followUpQuestion,
+            question: structuredClone(followUpQuestion),
             outbound: active.outbound,
             inbound: active.inbound,
             messages: [...active.messages],
             feedback: [...parked.feedback, answerArtifact],
             consumed: false,
+            committedAnswer: undefined,
           };
           this.parked.set(parked.sessionId, nextParked);
-          await this.notice(active, {
-            kind: 'needs-input',
-            status: 'waiting-input',
-            artifact: recorded.reference,
-            question: evaluation.followUpQuestion,
-          });
           return {
             sessionId: parked.sessionId,
             status: 'waiting-input',
@@ -569,11 +655,10 @@ export class HarnessOrchestrator {
             pendingQuestion: {
               attemptId: followUpTarget.attemptId,
               revision: recorded.revision,
-              question: evaluation.followUpQuestion,
+              question: structuredClone(followUpQuestion),
             },
           };
         }
-        parked.job = { ...parked.job, instruction: evaluation.instruction };
       } else {
         await this.notice(active, {
           kind: 'answered',
@@ -593,12 +678,12 @@ export class HarnessOrchestrator {
         bundle: parked.bundle,
         runs: parked.runs,
         hostOwned: parked.hostOwned,
-        startStep: parked.nextStep,
-        attempts: parked.maxAttempts,
+        stepsUsed: parked.stepsUsed,
+        failedAttempts: parked.failedAttempts,
         initialArtifacts: parked.artifacts,
         initialFeedback: nextFeedback,
         overrideDecision: {
-          worker: evaluation.worker ?? parked.workerId,
+          worker: nextWorkerId,
           instruction: evaluation.instruction,
         },
         resumeRef: parked.question.resumeRef,
@@ -640,6 +725,15 @@ export class HarnessOrchestrator {
     }
     if (isReadOnlyJob(job, kind) && job.workspace.mode === undefined) {
       job.workspace = { ...job.workspace, mode: 'read-only' };
+    }
+    if (
+      isReviewJob(job, kind) &&
+      (!job.author ||
+        (!identifier(job.author.worker) && !identifier(job.author.profileId)))
+    ) {
+      throw new Error(
+        'Review job requires author.worker or author.profileId for writer-cannot-review guard',
+      );
     }
     if (
       job.workspace.kind !== kind.workspaceKind ||
@@ -705,14 +799,13 @@ export class HarnessOrchestrator {
       publisher,
       artifactPublishers,
     };
-    const attempts = Math.min(kind.limits.maxSteps, kind.limits.maxRetries + 1);
     return this.executeLoop({
       active,
       bundle,
       runs,
       hostOwned,
-      startStep: 0,
-      attempts,
+      stepsUsed: 0,
+      failedAttempts: 0,
       initialArtifacts: [],
       initialFeedback: [],
     });
@@ -723,8 +816,8 @@ export class HarnessOrchestrator {
     bundle: ResolvedKindBundle;
     runs: HarnessRunAuthority;
     hostOwned: boolean;
-    startStep: number;
-    attempts: number;
+    stepsUsed: number;
+    failedAttempts: number;
     initialArtifacts: readonly ArtifactReference[];
     initialFeedback: readonly ArtifactReference[];
     overrideDecision?: { worker: string; instruction: string };
@@ -743,8 +836,14 @@ export class HarnessOrchestrator {
       | undefined;
     let overrideDecision = params.overrideDecision;
     let nextResumeRef = params.resumeRef;
+    let stepsUsed = params.stepsUsed;
+    let failedAttempts = params.failedAttempts;
+    const readOnly = isReadOnlyJob(job, kind);
 
-    for (let step = params.startStep; step < params.attempts; step++) {
+    while (
+      stepsUsed < kind.limits.maxSteps &&
+      failedAttempts <= kind.limits.maxRetries
+    ) {
       let decision: { worker: string; instruction: string };
       try {
         this.assertActive(active);
@@ -764,13 +863,23 @@ export class HarnessOrchestrator {
           active.messages,
         );
         this.assertActive(active);
+        const candidateIds = [...workers.keys()].filter(
+          (id) =>
+            !readOnly ||
+            Boolean(
+              workers.get(id)?.metadata?.workspaceModes?.includes('read-only'),
+            ),
+        );
+        if (candidateIds.length === 0) {
+          throw new Error('No eligible worker for workspace mode');
+        }
         if (overrideDecision) {
           decision = overrideDecision;
           overrideDecision = undefined;
         } else {
           decision = await this.options.foreman.decide({
             job: structuredClone(job),
-            workers: [...workers.keys()],
+            workers: candidateIds,
             workerMetadata,
             jobKind: kind,
             artifacts: structuredClone(artifacts),
@@ -805,13 +914,10 @@ export class HarnessOrchestrator {
       }
       const worker = workers.get(decision.worker);
       if (!worker) break;
-      if (
-        isReadOnlyJob(job, kind) &&
-        worker.metadata?.workspaceModes &&
-        !worker.metadata.workspaceModes.includes('read-only')
-      ) {
+      if (readOnly && !worker.metadata?.workspaceModes?.includes('read-only')) {
         break;
       }
+      stepsUsed++;
       const target = await runs.start(sessionId, worker.id);
       if (hostOwned) {
         this.validateHostTarget(target);
@@ -858,6 +964,7 @@ export class HarnessOrchestrator {
             ...(detail ? { detail } : {}),
             evidence: feedback,
           };
+          failedAttempts++;
         } else if (
           result.status === 'needs-input' &&
           hasAllowedKeys(
@@ -868,123 +975,136 @@ export class HarnessOrchestrator {
           validWorkerQuestion(result.question)
         ) {
           await worker.stop?.();
-          const question = structuredClone(result.question);
-          if (question.artifact) {
-            await this.validateArtifacts(context, [question.artifact]);
-          }
-          const partialArtifacts = result.artifacts
-            ? await this.validateArtifacts(context, result.artifacts, kind)
-            : artifacts;
-          const principal = await this.principal(job, 'plan');
-          const resolution = this.options.foreman.evaluateQuestion
-            ? await this.options.foreman.evaluateQuestion({
-                job: structuredClone(job),
-                question,
-                artifacts: structuredClone(partialArtifacts),
-                feedback: structuredClone(feedback),
-                context: structuredClone(active.messages),
-                principal,
-                limits: kind.limits,
-                deadline,
-                signal,
-              })
-            : { action: 'park' as const };
-
-          if (resolution.action === 'answer') {
-            const answerArtifact = await this.options.artifacts.saveReport(
-              context,
-              {
-                worker: runOptions.supervisorId,
-                status: 'completed',
-                artifacts: [],
-                evidence: question.artifact ? [question.artifact] : [],
-                question: {
-                  ...question,
-                  prompt: `${question.prompt}\nAuto-answer: ${resolution.answer}`,
-                },
-              },
-            );
-            await this.validateArtifacts(context, [answerArtifact]);
+          if (stepsUsed >= kind.limits.maxSteps) {
+            // Cannot resume without exceeding maxSteps; fail bounded instead of parking.
             report = {
               worker: worker.id,
-              status: 'completed',
-              artifacts: partialArtifacts,
-              evidence: [answerArtifact],
-              question,
+              status: 'failed',
+              reason: 'limit',
+              artifacts: [],
+              evidence: [],
             };
-            const recorded = await this.record(
-              runs,
-              context,
-              report,
-              target.revision,
-            );
-            await this.notice(active, {
-              kind: 'answered',
-              artifact: recorded.reference,
-              question,
-              message: resolution.answer,
-            });
-            artifacts = partialArtifacts;
-            feedback = [...feedback, answerArtifact];
-            overrideDecision = {
-              worker: worker.id,
-              instruction: `${decision.instruction}\n\nForeman answer to "${question.prompt}": ${resolution.answer}`,
-            };
-            nextResumeRef = question.resumeRef;
-            autoAnswered = true;
+            failedAttempts++;
           } else {
-            report = {
-              worker: worker.id,
-              status: 'waiting-input',
-              reason: 'needs-input',
-              artifacts: partialArtifacts,
-              evidence: question.artifact ? [question.artifact] : [],
-              question,
-            };
-            const recorded = await this.record(
-              runs,
-              context,
-              report,
-              target.revision,
-            );
-            this.parked.set(sessionId, {
-              job: structuredClone(job),
-              bundle,
-              runs,
-              hostOwned,
-              sessionId,
-              attemptId: target.attemptId,
-              revision: recorded.revision,
-              question,
-              workerId: worker.id,
-              instruction: decision.instruction,
-              artifacts: partialArtifacts,
-              feedback,
-              messages: [...active.messages],
-              inbound: active.inbound,
-              outbound: active.outbound,
-              deadline,
-              nextStep: step + 1,
-              maxAttempts: params.attempts,
-              consumed: false,
-            });
-            await this.notice(active, {
-              kind: 'needs-input',
-              status: 'waiting-input',
-              artifact: recorded.reference,
-              question,
-              ...(resolution.reason ? { message: resolution.reason } : {}),
-            });
-            return {
-              sessionId,
-              status: 'waiting-input',
-              artifacts: partialArtifacts,
-              pendingQuestion: {
+            const question = structuredClone(result.question);
+            if (question.artifact) {
+              await this.validateArtifacts(context, [question.artifact]);
+            }
+            const partialArtifacts = result.artifacts
+              ? await this.validateArtifacts(context, result.artifacts, kind)
+              : artifacts;
+            const principal = await this.principal(job, 'plan');
+            const resolution = this.options.foreman.evaluateQuestion
+              ? await this.options.foreman.evaluateQuestion({
+                  job: structuredClone(job),
+                  question: structuredClone(question),
+                  artifacts: structuredClone(partialArtifacts),
+                  feedback: structuredClone(feedback),
+                  context: structuredClone(active.messages),
+                  principal,
+                  limits: kind.limits,
+                  deadline,
+                  signal,
+                })
+              : { action: 'park' as const };
+
+            if (resolution.action === 'answer') {
+              validateAnswerAgainstQuestion(question, resolution.answer, false);
+              const answerArtifact = await this.options.artifacts.saveReport(
+                context,
+                {
+                  worker: runOptions.supervisorId,
+                  status: 'completed',
+                  artifacts: [],
+                  evidence: question.artifact ? [question.artifact] : [],
+                  question: {
+                    ...structuredClone(question),
+                    prompt: `${question.prompt}\nAuto-answer: ${resolution.answer}`,
+                  },
+                },
+              );
+              await this.validateArtifacts(context, [answerArtifact]);
+              report = {
+                worker: worker.id,
+                status: 'completed',
+                artifacts: partialArtifacts,
+                evidence: [answerArtifact],
+                question: structuredClone(question),
+              };
+              const recorded = await this.record(
+                runs,
+                context,
+                report,
+                target.revision,
+              );
+              await this.notice(active, {
+                kind: 'answered',
+                artifact: recorded.reference,
+                question: structuredClone(question),
+                message: resolution.answer,
+              });
+              artifacts = partialArtifacts;
+              feedback = [...feedback, answerArtifact];
+              overrideDecision = {
+                worker: worker.id,
+                instruction: `${decision.instruction}\n\nForeman answer to "${question.prompt}": ${resolution.answer}`,
+              };
+              nextResumeRef = question.resumeRef;
+              autoAnswered = true;
+            } else {
+              report = {
+                worker: worker.id,
+                status: 'waiting-input',
+                reason: 'needs-input',
+                artifacts: partialArtifacts,
+                evidence: question.artifact ? [question.artifact] : [],
+                question: structuredClone(question),
+              };
+              const recorded = await this.record(
+                runs,
+                context,
+                report,
+                target.revision,
+              );
+              await this.notice(active, {
+                kind: 'needs-input',
+                status: 'waiting-input',
+                artifact: recorded.reference,
+                question: structuredClone(question),
+                ...(resolution.reason ? { message: resolution.reason } : {}),
+              });
+              this.parked.set(sessionId, {
+                job: structuredClone(job),
+                bundle,
+                runs,
+                hostOwned,
+                sessionId,
                 attemptId: target.attemptId,
                 revision: recorded.revision,
-                question,
-              },
-            };
+                question: structuredClone(question),
+                workerId: worker.id,
+                instruction: decision.instruction,
+                artifacts: partialArtifacts,
+                feedback,
+                messages: [...active.messages],
+                inbound: active.inbound,
+                outbound: active.outbound,
+                deadline,
+                stepsUsed,
+                failedAttempts,
+                consumed: false,
+              });
+              return {
+                sessionId,
+                status: 'waiting-input',
+                artifacts: partialArtifacts,
+                pendingQuestion: {
+                  attemptId: target.attemptId,
+                  revision: recorded.revision,
+                  question: structuredClone(question),
+                },
+              };
+            }
           }
         } else if (
           result.status === 'completed' &&
@@ -1010,6 +1130,7 @@ export class HarnessOrchestrator {
           }
           feedback = await this.validateArtifacts(context, check.evidence);
           checked = check.passed;
+          if (!checked) failedAttempts++;
           report = {
             worker: worker.id,
             status: checked ? 'completed' : 'failed',
@@ -1017,12 +1138,15 @@ export class HarnessOrchestrator {
             artifacts,
             evidence: feedback,
           };
+        } else {
+          failedAttempts++;
         }
       } catch {
         // An untrusted result or failed adapter cannot authorize publication.
         checked = false;
         artifacts = [];
         feedback = [];
+        failedAttempts++;
       }
       if (autoAnswered) continue;
       const recorded = await this.record(
@@ -1073,6 +1197,7 @@ export class HarnessOrchestrator {
     if (authorized) {
       try {
         const publication = await this.publishArtifacts(
+          active,
           this.context(active, terminal.attemptId),
           bundle,
           artifacts,
