@@ -16,6 +16,37 @@ ticket, retrying a connection and forgetting the computer.
 
 The standalone [embedded Node simulator diagnostic](LocalRuntimeFixture/README.md) checks the native app-private storage boundary. It verifies secure SQLite restart with a compatible SDK and explicit refusal with the earlier SDK. Standalone distribution still requires the matching app runtime and physical-device qualification.
 
+## Native barcode, speech and text generation
+
+Use these SwiftPM APIs from native controls. They expose no JavaScript bridge
+to hosted or paired pages. The [consumer fixture](Tests/ModeConsumer.swift)
+shows the public imports and calls. None of these APIs require KMP.
+
+- **Barcode** comes with `SmrtIos` and shares the VisionKit scanner used by
+  pairing. Add `NSCameraUsageDescription`, check `NativeBarcodeScanner.isSupported`
+  and present `NativeBarcodeScanner(formats: [.ean13, .code128])` from a user
+  action. Dismiss after the first result or to cancel. Omitting the filter
+  accepts all supported formats. An explicit empty set fails before camera
+  access. Pairing accepts QR only.
+- **Speech** requires the separate `SmrtIosSpeech` product and both
+  `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`.
+  Retain a `NativeSpeechTranscriber` and call `try await transcriber.transcribe(locale:onPartial:)`.
+  Use `finish()` to end microphone input and await the final text, or cancel
+  the task to discard it. The adapter manages a recording audio session.
+  Cancel when leaving the capture screen. Unsupported on-device locales
+  fail without sending audio to a server.
+- **Text generation** requires the separate `SmrtIosFoundationModels` product.
+  Check `NativeLanguageModel.availability` and call
+  `try await NativeLanguageModel.generate(prompt:)`. Each request uses a fresh
+  local session on eligible devices with iOS 26+ and Apple Intelligence
+  enabled. Earlier SDKs and OS versions report unavailable. The app owns
+  prompts, output interpretation and any decision to offer a remote service.
+
+The Swift tests exercise filtering, permission refusal, teardown, cancellation
+and model outcomes. The simulator build checks public linkage. Test real
+camera, microphone, supported locales and model readiness on eligible hardware
+before relying on them in a release.
+
 ## Migration
 
 Replace the former `SmrtCloudBrowser` SwiftPM product and module import with

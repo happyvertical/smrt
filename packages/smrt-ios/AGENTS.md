@@ -11,6 +11,10 @@ persisted storage namespace. Cloud WKWebView stays bridge-free.
   location. Capture uses a scene-owned presenter and copies selected bytes
   into the app's private directory before the picker releases them. Keep
   location separate from the photo bytes.
+- [Native barcode, speech and text generation](README.md#native-barcode-speech-and-text-generation)
+  stay native-only. Preserve pairing’s QR filter and the separate opt-in
+  `SmrtIosSpeech` and `SmrtIosFoundationModels` products. Check their public
+  surface through `Tests/ModeConsumer.swift` against the simulator fixture.
 - [Packaged client](PACKAGED-CLIENT.md) runs trusted installed assets without
   Node. Keep its store and device port separate from hosted and paired pages.
   Exercise the WebKit outbox consumer when changing this boundary.

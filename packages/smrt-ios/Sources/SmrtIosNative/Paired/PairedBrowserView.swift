@@ -1,7 +1,5 @@
 #if os(iOS)
-import AVFoundation
 import SwiftUI
-import VisionKit
 import WebKit
 
 /// Native controls stay outside the computer's page. Retain the session for
@@ -89,15 +87,9 @@ public struct PairedBrowserView: View {
                     case .failed: Text("Pairing failed. Try a new code.")
                     }
                 }
-                if canScan {
+                if NativeBarcodeScanner.isSupported {
                     Button("Scan QR code", systemImage: "qrcode.viewfinder") {
-                        Task {
-                            if await AVCaptureDevice.requestAccess(for: .video) {
-                                scanning = true
-                            } else {
-                                scannerUnavailable = true
-                            }
-                        }
+                        scanning = true
                     }
                 }
                 if scannerUnavailable { Text("Camera unavailable. Paste the code instead.") }
@@ -118,9 +110,9 @@ public struct PairedBrowserView: View {
         }
         .sheet(isPresented: $scanning) {
             NavigationStack {
-                PairingScanner { code in
+                NativeBarcodeScanner(formats: [.qrCode]) { result in
                     scanning = false
-                    if let code { ticket = code } else { scannerUnavailable = true }
+                    if case .success(let code) = result { ticket = code.value } else { scannerUnavailable = true }
                 }
                 .navigationTitle("Scan pairing code")
                 .toolbar {
@@ -131,62 +123,11 @@ public struct PairedBrowserView: View {
             }
         }
     }
-
-    private var canScan: Bool {
-        guard let reason = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String,
-              !reason.isEmpty else { return false }
-        return DataScannerViewController.isSupported && DataScannerViewController.isAvailable
-    }
 }
 
 private struct ComputerPage: UIViewRepresentable {
     let page: WKWebView
     func makeUIView(context: Context) -> WKWebView { page }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
-}
-
-private struct PairingScanner: UIViewControllerRepresentable {
-    let complete: (String?) -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(complete) }
-
-    func makeUIViewController(context: Context) -> DataScannerViewController {
-        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])])
-        scanner.delegate = context.coordinator
-        do { try scanner.startScanning() } catch {
-            Task { @MainActor in context.coordinator.finish(nil) }
-        }
-        return scanner
-    }
-
-    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {}
-
-    static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
-        scanner.delegate = nil
-        scanner.stopScanning()
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        private var complete: ((String?) -> Void)?
-        init(_ complete: @escaping (String?) -> Void) { self.complete = complete }
-
-        func finish(_ code: String?) {
-            let action = complete
-            complete = nil
-            action?(code)
-        }
-
-        func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem],
-                         allItems: [RecognizedItem]) {
-            for case let .barcode(barcode) in items {
-                if let value = barcode.payloadStringValue { finish(value); return }
-            }
-        }
-
-        func dataScanner(_ scanner: DataScannerViewController,
-                         becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
-            finish(nil)
-        }
-    }
 }
 #endif
