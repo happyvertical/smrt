@@ -12,7 +12,11 @@ val product = Properties().apply {
 val client = product.getProperty("client", "false").toBooleanStrict()
 val server = product.getProperty("server", "true").toBooleanStrict()
 val cloud = product.getProperty("cloud", "false").toBooleanStrict()
-val scanner = !client || product.getProperty("computer", "false").toBooleanStrict()
+// Exercise all native adapters in the repository. Staged builds opt in separately.
+val checkout = !rootProject.file("product.properties").exists()
+val scanner = checkout || product.getProperty("computer", "false").toBooleanStrict()
+val adapters = if (checkout) listOf("barcode", "speech", "nano")
+    else product.getProperty("adapters", "").split(",").filter { it.isNotEmpty() }
 
 android {
     buildFeatures { buildConfig = true }
@@ -21,8 +25,13 @@ android {
     val scannerSources = if (scanner) "src/scanner/kotlin" else "src/noScanner/kotlin"
     sourceSets.getByName("main").kotlin.directories.add(file(scannerSources).absolutePath)
 
+    for (adapter in adapters) {
+        sourceSets.getByName("main").kotlin.directories.add(file("src/$adapter/kotlin").absolutePath)
+        sourceSets.getByName("test").kotlin.directories.add(file("src/$adapter/test").absolutePath)
+    }
+
     // Only the source checkout has the cross-platform conformance tests.
-    if (!rootProject.file("product.properties").exists()) {
+    if (checkout) {
         val parity = rootProject.file("../../smrt-mobile/test/parity")
         sourceSets.getByName("test") {
             kotlin.directories.add(rootProject.file("../test/parity/host").absolutePath)
@@ -46,7 +55,7 @@ android {
         if (cloud) {
             manifestPlaceholders["cloudHost"] = product.getProperty("cloudHost")
             manifestPlaceholders["cloudPath"] = product.getProperty("cloudPath")
-            for (field in listOf("CLOUD_HOME", "CLOUD_SIGN_IN", "CLOUD_AUTHORIZATION", "CLOUD_CALLBACK")) {
+            for (field in listOf("CLOUD_HOME", "CLOUD_SIGN_IN", "CLOUD_AUTHORIZATION", "CLOUD_CALLBACK", "CLOUD_EMAIL_SIGN_IN")) {
                 buildConfigField("String", field, "\"${product.getProperty(field)}\"")
             }
             buildConfigField("int", "CLOUD_LIFETIME_SECONDS", product.getProperty("CLOUD_LIFETIME_SECONDS"))
@@ -76,9 +85,9 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.webkit:webkit:1.14.0")
-    // Only for scanning a computer's code: the versions of packages/smrt-android.
+    // Pairing and native barcode analysis share one copy of the camera stack.
     // AndroidX is Apache-2.0. ML Kit is under Google's own terms.
-    if (scanner) {
+    if (scanner || "barcode" in adapters) {
         implementation("androidx.annotation:annotation-experimental:1.4.1")
         implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
         implementation("androidx.camera:camera-camera2:1.6.2")
@@ -86,6 +95,8 @@ dependencies {
         implementation("androidx.camera:camera-view:1.6.2")
         implementation("com.google.mlkit:barcode-scanning:17.3.0")
     }
+    if ("speech" in adapters) implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    if ("nano" in adapters) implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }

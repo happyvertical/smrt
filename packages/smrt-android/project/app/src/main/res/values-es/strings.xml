@@ -48,4 +48,5 @@
     <string name="forget_body">Este teléfono dejará de mostrarla. Sus datos siguen en la computadora. Para quitar también este teléfono de su lista, abra Acceso desde el teléfono en la computadora y revóquelo.</string>
     <string name="forget">Olvidar</string>
     <string name="use_phone">Usar este teléfono</string>
+    <string name="confirm_share">¿Compartir con otra aplicación?</string>
 </resources>

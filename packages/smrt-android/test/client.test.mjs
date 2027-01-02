@@ -45,6 +45,12 @@ describe('trusted packaged client', () => {
       assert.throws(() => parseConfig({ ...product, client }, dir), /client/);
     for (const redirectUrl of [cloud.callback, cloud.callback + '/', cloud.signIn])
       assert.throws(() => parseConfig({ ...product, auth: { ...auth, redirectUrl } }, dir), /distinct/);
+    for (const emailSignIn of [auth.redirectUrl, auth.redirectUrl + '/', 'https://app.example.org/native']) {
+      const native = emailSignIn.endsWith('/native') ? { ...auth, tokenUrl: emailSignIn } : auth;
+      assert.throws(() => parseConfig({
+        ...product, auth: native, cloud: { ...cloud, emailSignIn },
+      }, dir), /distinct/);
+    }
     const alternatePort = Object.fromEntries(Object.entries(cloud).map(
       ([key, url]) => [key, url.replace('app.example.org', 'app.example.org:8443')],
     ));
@@ -59,6 +65,27 @@ describe('trusted packaged client', () => {
     ]) assert.throws(() => parseConfig({ ...product, ...change }, dir), /reserved/);
   });
 
+  it('stages only requested native adapters and their distinct permissions', async () => {
+    for (const adapters of [null, 'speech', ['nano', 'nano'], ['other'], ['barcode,speech']])
+      assert.throws(() => parseConfig({ ...product, adapters }, dir), /adapters/);
+    const { client, auth, media, ...hosted } = product;
+    assert.throws(() => parseConfig({ ...hosted, adapters: ['speech'] }, dir), /cloud/);
+
+    for (const name of ['speech', 'barcode', 'nano', undefined]) {
+      const config = parseConfig({ ...product, media: false, adapters: name && [name] }, dir);
+      const { project } = await stageHost({ config, work: join(dir, 'work') });
+      const settings = await readFile(join(project, 'product.properties'), 'utf8');
+      assert.ok(settings.split('\n').includes('adapters=' + (name ?? '')));
+      const manifest = (variant) => readFile(join(project, 'app/src', variant, 'AndroidManifest.xml'), 'utf8');
+      const release = await manifest('release');
+      assert.equal(await manifest('debug'), release);
+      assert.equal(release.includes('android.permission.CAMERA'), name === 'barcode');
+      assert.equal(release.includes('android.permission.RECORD_AUDIO'), name === 'speech');
+      assert.equal(release.includes('android.speech.RecognitionService'), name === 'speech');
+      assert.doesNotMatch(release, /\.photos/);
+    }
+  });
+
   it('stages a separate hosted process, packaged client and native grants without Node', async () => {
     const work = join(dir, 'work');
     const project = join(work, 'project');
@@ -66,7 +93,8 @@ describe('trusted packaged client', () => {
     await mkdir(join(main, 'assets'), { recursive: true });
     await writeFile(join(main, 'assets/server.zip'), 'stale');
     const stage = (data) => stageHost({ config: parseConfig(data, dir), work });
-    const result = await stage(product);
+    const emailSignIn = 'https://app.example.org/login/email';
+    const result = await stage({ ...product, cloud: { ...cloud, emailSignIn } });
     assert.equal(result.version, '1.2.3');
     assert.equal(result.server, undefined);
     const props = await readFile(join(project, 'product.properties'), 'utf8');
@@ -85,6 +113,8 @@ describe('trusted packaged client', () => {
     assert.match(manifest, /android:process=":cloud"/);
     assert.match(manifest, /<activity android:name="\.OfflineActivity"\s+android:exported="false"/);
     assert.match(manifest, /android:path="\/login\/return"/);
+    assert.match(manifest, /android:path="\/login\/email"/);
+    assert.ok(props.includes(`CLOUD_EMAIL_SIGN_IN=${emailSignIn}\n`));
     assert.match(manifest, /android:path="\/mobile\/return"/);
     assert.doesNotMatch(manifest, /LAUNCHER/);
     const cloudSource = 'kotlin/com/happyvertical/smrt/androidcloud/CloudActivity.kt';

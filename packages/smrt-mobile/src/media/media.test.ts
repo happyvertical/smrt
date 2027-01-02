@@ -98,6 +98,37 @@ test('packaged clients can correlate replies without secure-context randomUUID',
   assert.equal(requests.length, 3);
 });
 
+test('shares opaque handles through the native chooser and reports denial', async () => {
+  const payload = { fileId: id, text: 'Notes', url: 'https://app.example/' };
+  const requests: unknown[] = [];
+  const media = createDeviceMedia(
+    async (method, params) => {
+      requests.push({ method, params });
+      return true;
+    },
+    { origin },
+  );
+  await media.share(payload);
+  for (const invalid of [
+    {},
+    { title: 'Only a title' },
+    { fileId: '../private' },
+    { fileId: 'content://other/file' },
+    { text: 'x'.repeat(16_001) },
+  ]) {
+    await assert.rejects(media.share(invalid), { code: 'invalid' });
+  }
+  assert.deepEqual(requests, [{ method: 'share', params: payload }]);
+  await assert.rejects(
+    createDeviceMedia(async () => false, { origin }).share(payload),
+    { code: 'invalid_response' },
+  );
+  await assert.rejects(
+    createDeviceMedia(connectNativeDevice().request, { origin }).share(payload),
+    { code: 'unsupported' },
+  );
+});
+
 test('opens bytes as a restricted stream using a durable handle', async () => {
   const url = `${origin}/__smrt/device-file/${id}`;
   let requests = 0;

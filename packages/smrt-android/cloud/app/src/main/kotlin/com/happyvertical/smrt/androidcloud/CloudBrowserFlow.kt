@@ -6,6 +6,19 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
+internal fun File.saveAtomically(contents: String) {
+    val temporary = File(parentFile, "${name}.tmp")
+    try {
+        FileOutputStream(temporary).use {
+            it.write(contents.toByteArray())
+            it.fd.sync()
+        }
+        Files.move(temporary.toPath(), toPath(), StandardCopyOption.ATOMIC_MOVE)
+    } finally {
+        temporary.delete()
+    }
+}
+
 internal data class BrowserReturn(
     val configuration: String,
     val issuedAt: Long,
@@ -30,16 +43,7 @@ internal class FileBrowserReturnStore(private val file: File) : BrowserReturnSto
 
     override fun save(record: BrowserReturn) {
         val contents = with(record) { listOf(configuration, issuedAt, handoffAt, stateDigest).joinToString("\n") }
-        val temporary = File(file.parentFile, "${file.name}.tmp")
-        try {
-            FileOutputStream(temporary).use {
-                it.write(contents.toByteArray())
-                it.fd.sync()
-            }
-            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
-        } finally {
-            temporary.delete()
-        }
+        file.saveAtomically(contents)
     }
 
     override fun revoke() {

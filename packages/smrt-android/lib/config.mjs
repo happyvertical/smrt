@@ -9,7 +9,7 @@ const APPLICATION_ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const LOCAL_KEYS = ['location', 'computer', 'media', 'files', 'auth', 'updates', 'uploads'];
+const LOCAL_KEYS = ['adapters', 'location', 'computer', 'media', 'files', 'share', 'auth', 'updates', 'uploads'];
 const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'cloud', 'client', 'clientOrigin', ...LOCAL_KEYS]);
 
 export class ConfigError extends Error {}
@@ -38,7 +38,7 @@ function cloudEndpoint(input, field) {
 }
 
 function parseCloud(cloud) {
-  const keys = ['home', 'signIn', 'authorization', 'callback', 'lifetimeSeconds'];
+  const keys = ['home', 'signIn', 'authorization', 'callback', 'emailSignIn', 'lifetimeSeconds'];
   check(
     cloud && typeof cloud === 'object' && !Array.isArray(cloud) &&
       Object.keys(cloud).every((key) => keys.includes(key)),
@@ -52,8 +52,14 @@ function parseCloud(cloud) {
     home.origin === signIn.origin && home.origin === callback.origin,
     'cloud home, signIn and callback must share an origin',
   );
+  const endpoints = [home, signIn, callback, authorization];
+  if (cloud.emailSignIn !== undefined) {
+    const email = cloudEndpoint(cloud.emailSignIn, 'emailSignIn');
+    check(email.origin === home.origin, 'cloud.emailSignIn must share the cloud origin');
+    endpoints.push(email);
+  }
   check(
-    new Set([home, signIn, callback, authorization].map((url) => url.href.replace(/\/$/, ''))).size === 4,
+    new Set(endpoints.map((url) => url.href.replace(/\/$/, ''))).size === endpoints.length,
     'cloud endpoints must be distinct',
   );
   const { lifetimeSeconds = 300 } = cloud;
@@ -79,10 +85,11 @@ function checkClientEndpoints({ cloud, clientOrigin }, { auth, updates }) {
     const { hostname, pathname } = new URL(endpoint);
     return hostname + pathname.replace(/\/$/, '');
   };
+  const returns = [cloud.callback, cloud.emailSignIn].filter(Boolean).map(route);
   check(
-    ![cloud.home, cloud.signIn, cloud.authorization, cloud.callback].some(
+    ![cloud.home, cloud.signIn, cloud.authorization, cloud.callback, cloud.emailSignIn].filter(Boolean).some(
       (url) => route(url) === route(auth.redirectUrl),
-    ) && ![auth.authorizeUrl, auth.tokenUrl].some((url) => route(url) === route(cloud.callback)),
+    ) && ![auth.authorizeUrl, auth.tokenUrl].some((url) => returns.includes(route(url))),
     'cloud and native callback routes must be distinct',
   );
 }
@@ -142,20 +149,30 @@ export function parseConfig(value, directory) {
       return Object.freeze(product);
     }
   }
-  for (const capability of ['location', 'computer', 'media', 'files'])
+  for (const capability of ['location', 'computer', 'media', 'files', 'share'])
     check(
       value[capability] === undefined || typeof value[capability] === 'boolean',
       `${capability} must be true or false`,
     );
+  if (value.adapters !== undefined) {
+    check(
+      Array.isArray(value.adapters) &&
+        value.adapters.every((name) => ['barcode', 'speech', 'nano'].includes(name)) &&
+        new Set(value.adapters).size === value.adapters.length,
+      'adapters must be a list of distinct names from barcode, speech and nano',
+    );
+  }
   const session = parseNativeSessionConfig(value);
   if (product.clientDir) checkClientEndpoints(product, session);
   const uploads = parseUploadConfig(value.uploads, session.auth?.upload);
   check(!uploads || value.media === true || value.files === true, 'uploads require media or files');
   return Object.freeze({
     ...product,
+    ...(value.adapters ? { adapters: Object.freeze([...value.adapters]) } : {}),
     location: value.location === true,
     media: value.media === true,
     files: value.files === true,
+    share: value.share === true,
     computer: value.computer === true,
     ...session,
     ...(uploads ? { uploads } : {}),

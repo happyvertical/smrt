@@ -43,6 +43,7 @@ describe('smrt-android.json', () => {
       location: false,
       media: false,
       files: false,
+      share: false,
       computer: false,
     });
     assert.equal(parseConfig({ ...valid, location: true }, '/repo').location, true);
@@ -60,6 +61,7 @@ describe('smrt-android.json', () => {
       { iconBackground: 'red' },
       { location: 'true' },
       { computer: 'true' },
+      { share: 'true' },
     ])
       assert.throws(() => parseConfig({ ...valid, ...change }, '/'), /smrt-android\.json/);
   });
@@ -79,6 +81,18 @@ describe('smrt-android.json', () => {
     assert.match(location, /ACCESS_COARSE_LOCATION/);
     assert.match(location, /ACCESS_FINE_LOCATION/);
     assert.doesNotMatch(location, /CAMERA/);
+  });
+
+  it('requires separate sharing and file grants for the private provider', () => {
+    const manifest = (fields) => nativeManifest(parseConfig({ ...valid, ...fields }, '/repo'));
+    assert.doesNotMatch(manifest({ files: true }), /DeviceShareProvider|android\.share/);
+    assert.match(manifest({ share: true }), /smrt\.android\.share/);
+    assert.doesNotMatch(manifest({ share: true }), /DeviceShareProvider/);
+    const files = manifest({ share: true, files: true });
+    assert.match(files, /DeviceShareProvider/);
+    assert.match(files, /android:authorities="\$\{applicationId\}\.share" android:exported="false" android:grantUriPermissions="true"/);
+    assert.doesNotMatch(files, /READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|CAMERA/);
+    assert.match(manifest({ share: true, media: true }), /DeviceShareProvider/);
   });
 
   it('adds browser callbacks and installer access only for declared endpoints', () => {

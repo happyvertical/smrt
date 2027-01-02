@@ -78,6 +78,7 @@ internal class DeviceBridge(
             }
             if (method == "auth.start" || method == "auth.signOut") {
                 observedUpload = null
+                DeviceShares.clear()
                 streams.clear()
             }
             dispatch(method, params as? JSONObject ?: JSONObject(), reply)
@@ -86,6 +87,7 @@ internal class DeviceBridge(
 
     fun navigate() {
         generation++
+        DeviceShares.clear()
         observedUpload = null
         streams.clear()
     }

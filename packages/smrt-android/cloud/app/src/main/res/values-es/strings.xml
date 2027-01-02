@@ -7,4 +7,5 @@
     <string name="cloud_retry">Volver a cargar</string>
     <string name="cloud_unavailable">Página no disponible.</string>
     <string name="cloud_device">Sin conexión</string>
+    <string name="cloud_email_confirm">¿Abrir este enlace de inicio de sesión? Continúa solo si solicitaste este correo.</string>
 </resources>

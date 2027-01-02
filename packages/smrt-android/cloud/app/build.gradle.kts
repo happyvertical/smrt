@@ -37,7 +37,7 @@ android {
         buildConfigField("boolean", "SMRT_CLIENT", "false")
         manifestPlaceholders["cloudHost"] = product.getProperty("cloudHost")
         manifestPlaceholders["cloudPath"] = product.getProperty("cloudPath")
-        for (field in listOf("CLOUD_HOME", "CLOUD_SIGN_IN", "CLOUD_AUTHORIZATION", "CLOUD_CALLBACK")) {
+        for (field in listOf("CLOUD_HOME", "CLOUD_SIGN_IN", "CLOUD_AUTHORIZATION", "CLOUD_CALLBACK", "CLOUD_EMAIL_SIGN_IN")) {
             buildConfigField("String", field, "\"${product.getProperty(field)}\"")
         }
         buildConfigField("int", "CLOUD_LIFETIME_SECONDS", product.getProperty("CLOUD_LIFETIME_SECONDS"))
