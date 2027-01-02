@@ -289,8 +289,8 @@ export class InvoiceCollection extends SmrtCollection<Invoice> {
    * @returns Number of invoices
    */
   async countForYear(year: number): Promise<number> {
-    const startDate = new Date(year, 0, 1).toISOString();
-    const endDate = new Date(year + 1, 0, 1).toISOString();
+    const startDate = new Date(Date.UTC(year, 0, 1)).toISOString();
+    const endDate = new Date(Date.UTC(year + 1, 0, 1)).toISOString();
 
     const invoices = await this.list({
       where: {
@@ -330,7 +330,7 @@ export class InvoiceCollection extends SmrtCollection<Invoice> {
     const prefix = options.prefix || 'INV';
     const format = options.format || 'prefix-year-seq';
 
-    const year = new Date().getFullYear();
+    const year = new Date().getUTCFullYear();
 
     if (format === 'prefix-year-seq') {
       const count = await this.countForYear(year);
