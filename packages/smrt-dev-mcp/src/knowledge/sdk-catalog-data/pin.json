@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "requestedVersion": "0.124.3",
+  "requestedVersion": "0.124.5",
   "packageName": "@happyvertical/sdk-mcp",
-  "releaseVersion": "0.124.3",
-  "revision": "84a95bdf36dcd9f63d019d2add6a9e940282d1be",
-  "archiveUrl": "https://npm.happyvertical.com/@happyvertical/sdk-mcp/-/sdk-mcp-0.124.3.tgz",
-  "archiveIntegrity": "sha512-cc3KUKvU1soAo+f4baCE8cJOYVLk4rfO+FK59dcOakXPwBL3m7hSnbv2jsIEH8PhHaOzO42bQzkTAooItu8CkA==",
-  "contentSha256": "b0fc0e9a5ca82b5a8c3cdf3f7a9e6e530d7462bc12d6cb8f044af0b9054ea988",
-  "catalogDigest": "sha256:ac9651591a5a63a36c6a932cd444af5d9dfec0ea41d87aa38e744289b9076024"
+  "releaseVersion": "0.124.5",
+  "revision": "c1f49062f709d131828ec6c9e05f2aa32d20399b",
+  "archiveUrl": "https://npm.happyvertical.com/@happyvertical/sdk-mcp/-/sdk-mcp-0.124.5.tgz",
+  "archiveIntegrity": "sha512-a05vWZbIsPt+DETQoaInVJu++nXU641TOve+pTba6FNHrqOF7/CDwNaRy7Ge9/253jtZGPo3C1o9TtNps4Wtmw==",
+  "contentSha256": "1f1374ef3087d8d450edafe75369c2e5e538230c2fe8410e0ad33c3495b22c7a",
+  "catalogDigest": "sha256:b484e976adbc7ca4fd6be60107a40834c98c137e327f3df4a867170a53a5bba5"
 }
