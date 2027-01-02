@@ -30,4 +30,8 @@ export const M = defineMessages({
   'playground.host.inputs': 'Inputs & controls',
   'playground.host.feedback': 'Feedback & overlays',
   'playground.host.collections': 'Collections & data',
+  'playground.host.width': 'Preview width',
+  'playground.host.width_full': 'Full width',
+  'playground.host.width_phone': 'Phone (375 px)',
+  'playground.host.frame_title': '{title}, phone preview',
 });

@@ -29,4 +29,8 @@ export const spanishMessages = {
   'playground.host.inputs': 'Entradas y controles',
   'playground.host.feedback': 'Mensajes y paneles superpuestos',
   'playground.host.collections': 'Colecciones y datos',
+  'playground.host.width': 'Ancho de la vista previa',
+  'playground.host.width_full': 'Ancho completo',
+  'playground.host.width_phone': 'Teléfono (375 px)',
+  'playground.host.frame_title': '{title}, vista previa en teléfono',
 };

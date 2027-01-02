@@ -43,9 +43,25 @@ export default [
 export function createAppPlaygroundRouteTemplate(): string {
   return `<script lang="ts">
 import { PlaygroundHost } from '@happyvertical/smrt-playground/svelte';
+import { onMount } from 'svelte';
 import { playgroundModules } from 'virtual:smrt-playground/modules';
+
+// The phone preview frames this same route with ?preview=1. The query is read
+// after mount so the route can still be prerendered.
+let query = $state(new URLSearchParams());
+onMount(() => {
+  query = new URLSearchParams(window.location.search);
+});
+const previewOnly = $derived(query.has('preview'));
 </script>
 
-<PlaygroundHost modules={playgroundModules} />
+<PlaygroundHost
+  modules={playgroundModules}
+  {previewOnly}
+  previewMode={query.get('mode')}
+  selectedEntryId={previewOnly ? query.get('entry') : null}
+  previewFrameHref={({ qualifiedId, mode }) =>
+    \`?\${new URLSearchParams({ preview: '1', entry: qualifiedId, mode })}\`}
+/>
 `;
 }

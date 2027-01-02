@@ -1,4 +1,5 @@
 <script lang="ts">
+import { SegmentedControl } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   ColorSchemeToggle,
@@ -9,6 +10,7 @@ import {
 import type { Component } from 'svelte';
 import { onMount, untrack } from 'svelte';
 import { M } from './i18n.js';
+import PreviewFrame from './PreviewFrame.svelte';
 import {
   localizePlaygroundModules,
   mergePlaygroundModules,
@@ -36,6 +38,26 @@ export interface Props {
   selectedEntryId?: string | null;
   /** Hides the entry list when true. */
   hideEntryList?: boolean;
+  /**
+   * Renders only the preview of the entry named by `selectedEntryId`: no
+   * header, entry list, search, or mode and theme controls. For use inside the
+   * frame addressed by `previewFrameHref`.
+   */
+  previewOnly?: boolean;
+  /**
+   * Mode to show when `previewOnly` is set, if the entry offers it; otherwise
+   * the entry's first mode. Accepts a raw URL parameter.
+   */
+  previewMode?: string | null;
+  /**
+   * Address of a document in the embedding app that renders this entry with
+   * `previewOnly`. When given, the preview gains a width control that can show
+   * the entry in a 375 px wide frame.
+   */
+  previewFrameHref?: (preview: {
+    qualifiedId: string;
+    mode: SmrtPlaygroundMode;
+  }) => string;
 }
 
 let {
@@ -45,6 +67,9 @@ let {
   embedded = false,
   selectedEntryId: controlledSelectedEntryId = null,
   hideEntryList = false,
+  previewOnly = false,
+  previewMode = null,
+  previewFrameHref,
 }: Props = $props();
 
 const foundationPackageName = '@happyvertical/smrt-ui';
@@ -59,6 +84,7 @@ let selectedModuleName = $state<string | null>(null);
 let selectedEntryId = $state<string | null>(null);
 let selectedMode = $state<SmrtPlaygroundMode>('mock');
 let isHydrated = $state(false);
+let previewWidth = $state<string | number>('full');
 let previousControlledSelectedEntryId: string | null = null;
 const inheritedThemeContext = tryGetThemeContext();
 
@@ -247,14 +273,32 @@ const selectedModule = $derived(
     orderedModules[0] ??
     null,
 );
-const selectedEntry = $derived(
-  selectedModule?.entries.find(
-    (entry) =>
-      entry.qualifiedId === (controlledSelectedEntryId ?? selectedEntryId),
-  ) ?? (hideEntryList ? (selectedModule?.entries[0] ?? null) : null),
-);
+const selectedEntry = $derived.by(() => {
+  // The preview-only document shows exactly the addressed entry, from the
+  // first (server) render on.
+  if (previewOnly) {
+    return (
+      orderedModules
+        .flatMap((module) => module.entries)
+        .find((entry) => entry.qualifiedId === controlledSelectedEntryId) ??
+      null
+    );
+  }
+
+  return (
+    selectedModule?.entries.find(
+      (entry) =>
+        entry.qualifiedId === (controlledSelectedEntryId ?? selectedEntryId),
+    ) ?? (hideEntryList ? (selectedModule?.entries[0] ?? null) : null)
+  );
+});
+const activeMode = $derived.by<SmrtPlaygroundMode>(() => {
+  if (!previewOnly) return selectedMode;
+  const offered = selectedEntry?.availableModes ?? [];
+  return offered.find((mode) => mode === previewMode) ?? offered[0] ?? 'mock';
+});
 const selectedModeConfig = $derived(
-  selectedEntry ? (selectedEntry.modes[selectedMode] ?? null) : null,
+  selectedEntry ? (selectedEntry.modes[activeMode] ?? null) : null,
 );
 const selectedProps = $derived(
   selectedEntry
@@ -380,6 +424,35 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
   </button>
 {/snippet}
 
+{#snippet previewContent(entry: ResolvedSmrtPlaygroundEntry | null)}
+  {#if entry && PreviewComponent && previewComponentEntryId === entry.qualifiedId}
+    <PreviewComponent {...selectedProps} />
+  {:else if entry && previewIsLoading}
+    <div class="smrt-playground-host__preview-state" data-smrt-part="status">
+      <span class="smrt-playground-host__loader" data-smrt-part="progress" aria-hidden="true"></span>
+      <p>{t(M['playground.host.loading'], { title: entry.title })}</p>
+    </div>
+  {:else}
+    <div class="smrt-playground-host__preview-state" data-smrt-part="status">
+      <strong>{t(M['playground.host.unavailable'])}</strong>
+      <p>{t(M[previewLoadError === 'playground.host.no_component' ? 'playground.host.no_component' : previewLoadError === 'playground.host.load_error' ? 'playground.host.load_error' : 'playground.host.select'])}</p>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet previewDocument()}
+  <svelte:element
+    this={embedded ? 'div' : 'main'}
+    class="smrt-playground-host__root smrt-playground-host__preview-only"
+    class:smrt-playground-host__root-embedded={embedded}
+    data-hydrated={isHydrated ? 'true' : 'false'}
+    data-smrt-component="PlaygroundHost"
+    data-testid="playground-preview-stage"
+  >
+    {@render previewContent(selectedEntry)}
+  </svelte:element>
+{/snippet}
+
 {#snippet playgroundShell()}
   <div
     class="smrt-playground-host__root"
@@ -476,13 +549,27 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
             <strong>{selectedEntry?.title ?? t(M['playground.host.overview'])}</strong>
           </div>
 
+          {#if selectedEntry && previewFrameHref}
+            <div class="smrt-playground-host__width-control" data-smrt-part="control">
+              <SegmentedControl
+                bind:value={previewWidth}
+                label={t(M['playground.host.width'])}
+                options={[
+                  { value: 'full', label: t(M['playground.host.width_full']) },
+                  { value: 'phone', label: t(M['playground.host.width_phone']) },
+                ]}
+                interaction={false}
+              />
+            </div>
+          {/if}
+
           {#if selectedEntry && selectedEntry.availableModes.length > 1}
             <div class="smrt-playground-host__mode-control" data-smrt-part="control" role="group" aria-label={t(M['playground.host.mode'])}>
               {#each selectedEntry.availableModes as mode}
                 <button
                   type="button"
-                  class:smrt-playground-host__active={mode === selectedMode}
-                  aria-pressed={mode === selectedMode}
+                  class:smrt-playground-host__active={mode === activeMode}
+                  aria-pressed={mode === activeMode}
                   data-playground-mode={mode}
                   onclick={() => (selectedMode = mode)} data-smrt-part="trigger"
                 >
@@ -507,18 +594,13 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
 
           <section class="smrt-playground-host__preview-panel" data-smrt-part="panel" data-testid="playground-preview-panel">
             <div class="smrt-playground-host__preview-stage" data-smrt-part="panel" data-testid="playground-preview-stage">
-              {#if PreviewComponent && previewComponentEntryId === selectedEntry.qualifiedId}
-                <PreviewComponent {...selectedProps} />
-              {:else if previewIsLoading}
-                <div class="smrt-playground-host__preview-state" data-smrt-part="status">
-                  <span class="smrt-playground-host__loader" data-smrt-part="progress" aria-hidden="true"></span>
-                  <p>{t(M['playground.host.loading'], { title: selectedEntry.title })}</p>
-                </div>
+              {#if previewFrameHref && previewWidth === 'phone'}
+                <PreviewFrame
+                  src={previewFrameHref({ qualifiedId: selectedEntry.qualifiedId, mode: activeMode })}
+                  title={t(M['playground.host.frame_title'], { title: selectedEntry.title })}
+                />
               {:else}
-                <div class="smrt-playground-host__preview-state" data-smrt-part="status">
-                  <strong>{t(M['playground.host.unavailable'])}</strong>
-                  <p>{t(M[previewLoadError === 'playground.host.no_component' ? 'playground.host.no_component' : previewLoadError === 'playground.host.load_error' ? 'playground.host.load_error' : 'playground.host.select'])}</p>
-                </div>
+                {@render previewContent(selectedEntry)}
               {/if}
             </div>
           </section>
@@ -562,11 +644,19 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
   </div>
 {/snippet}
 
+{#snippet presentation()}
+  {#if previewOnly}
+    {@render previewDocument()}
+  {:else}
+    {@render playgroundShell()}
+  {/if}
+{/snippet}
+
 {#if inheritedThemeContext}
-  {@render playgroundShell()}
+  {@render presentation()}
 {:else}
   <ThemeProvider colorScheme="system" persist={true}>
-    {@render playgroundShell()}
+    {@render presentation()}
   </ThemeProvider>
 {/if}
 
@@ -588,6 +678,13 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
   .smrt-playground-host__root-embedded {
     grid-template-columns: 1fr;
     min-height: 0;
+  }
+  .smrt-playground-host__preview-only {
+    display: block;
+    min-width: 0;
+  }
+  .smrt-playground-host__width-control {
+    margin-inline-start: auto;
   }
   .smrt-playground-host__catalog-nav {
     position: sticky;
@@ -719,6 +816,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
   .smrt-playground-host__workspace-header {
     display: flex;
     min-height: 2.75rem;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;

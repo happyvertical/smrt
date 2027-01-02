@@ -13,4 +13,8 @@ import { playgroundModules } from 'virtual:smrt-playground/modules';
   subtitle="Workspace packages publish their own previews; this host simply discovers and renders them."
   modules={playgroundModules}
   selectedEntryId={page.url.searchParams.get('entry')}
+  previewOnly={page.url.searchParams.has('preview')}
+  previewMode={page.url.searchParams.get('mode')}
+  previewFrameHref={({ qualifiedId, mode }) =>
+    `?${new URLSearchParams({ preview: '1', entry: qualifiedId, mode })}`}
 />
