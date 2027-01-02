@@ -31,16 +31,12 @@ const FIXED_RELEASE_GROUPS = Array.isArray(CHANGESET_CONFIG.fixed)
   ? CHANGESET_CONFIG.fixed
   : [];
 
-// Non-TypeScript packages (Kotlin Multiplatform/Gradle — ADR 0001, see
-// docs/content/standards.md §1 "Non-TypeScript packages"). Exempt from every
-// TS-shape check: vitest config, typecheck script, dist in files. Phase 6
-// adds smrt-ios here. smrt-capacitor-session is a native Capacitor Android
-// plugin with no TypeScript source (#5077). smrt-android publishes the app template and platform client.
-const NON_TYPESCRIPT_PACKAGES = new Set([
+// Native targets and private mobile support have platform-specific builds,
+// tests and artifact layouts. See docs/content/standards.md for their gates.
+const NATIVE_PLATFORM_PACKAGES = new Set([
   'smrt-mobile',
   'smrt-android',
   'smrt-ios',
-  'smrt-capacitor-session',
 ]);
 
 // Exemption tables — packages that have a documented reason to skip a check.
@@ -204,7 +200,6 @@ const BIOME_USE_NAMING_CONVENTION_EXEMPT_CEILING = new Set([
   'scanner',
   'secrets',
   'smrt-app-mcp',
-  'smrt-capacitor-app',
   'smrt-connection-ticket',
   'smrt-desktop',
   'smrt-dev-mcp',
@@ -422,7 +417,7 @@ function checkPackage(name) {
       if (
         !json.files.includes('dist') &&
         !EXEMPTIONS.noDistInFiles.has(name) &&
-        !NON_TYPESCRIPT_PACKAGES.has(name)
+        !NATIVE_PLATFORM_PACKAGES.has(name)
       ) {
         violations.push('files allowlist missing "dist"');
       }
@@ -476,7 +471,7 @@ function checkPackage(name) {
 
   // 6. vitest.config.ts presence + smrtVitestPlugin usage + *.test.ts/*.spec.ts discovery (#6633)
   const vitestConfig = join(PKGS, name, 'vitest.config.ts');
-  if (!EXEMPTIONS.noVitestConfig.has(name) && !NON_TYPESCRIPT_PACKAGES.has(name)) {
+  if (!EXEMPTIONS.noVitestConfig.has(name) && !NATIVE_PLATFORM_PACKAGES.has(name)) {
     if (!existsSync(vitestConfig)) {
       violations.push('missing vitest.config.ts');
     } else {
@@ -520,8 +515,8 @@ function checkPackage(name) {
   // 8. typecheck script presence. Every package must ship a `typecheck`
   //    script so `turbo typecheck` is a meaningful, repo-wide gate. See
   //    EXEMPTIONS.noTypecheckScript for documented carve-outs (templates);
-  //    non-TypeScript packages typecheck via the Kotlin compiler instead.
-  if (!EXEMPTIONS.noTypecheckScript.has(name) && !NON_TYPESCRIPT_PACKAGES.has(name)) {
+  //    native targets also run their platform compilers and shared checks.
+  if (!EXEMPTIONS.noTypecheckScript.has(name) && !NATIVE_PLATFORM_PACKAGES.has(name)) {
     if (!json.scripts || typeof json.scripts.typecheck !== 'string') {
       violations.push(
         'scripts.typecheck is missing — add "tsc --noEmit -p tsconfig.typecheck.json" ' +

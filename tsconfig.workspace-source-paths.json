@@ -214,36 +214,6 @@
       "@happyvertical/smrt-budgets/i18n/catalogs": [
         "./packages/budgets/src/i18n/catalogs.ts"
       ],
-      "@happyvertical/smrt-capacitor-app": [
-        "./packages/smrt-capacitor-app/src/index.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/bundle": [
-        "./packages/smrt-capacitor-app/src/bundle.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/config": [
-        "./packages/smrt-capacitor-app/src/config.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/desktop": [
-        "./packages/smrt-capacitor-app/src/desktop.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/device": [
-        "./packages/smrt-capacitor-app/src/device.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/local": [
-        "./packages/smrt-capacitor-app/src/local.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/release": [
-        "./packages/smrt-capacitor-app/src/release.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/sqlite": [
-        "./packages/smrt-capacitor-app/src/sqlite.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/storage": [
-        "./packages/smrt-capacitor-app/src/storage.ts"
-      ],
-      "@happyvertical/smrt-capacitor-app/validate": [
-        "./packages/smrt-capacitor-app/src/validate.ts"
-      ],
       "@happyvertical/smrt-chat": [
         "./packages/chat/src/index.ts"
       ],

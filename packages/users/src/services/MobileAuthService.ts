@@ -21,8 +21,8 @@
  * nonce, provider, and creation time, plus an HMAC-SHA256 signature when a
  * secret is available (`stateSecret` option, defaulting to the provider's
  * `clientSecret` — the same fallback the web transaction cookie uses). The
- * client treats `state` as opaque; `MobileSessionManager` just compares the
- * redirect's `state` to the persisted one and echoes it back.
+ * client compares the opaque `state` from the redirect to the one it saved
+ * and echoes it back.
  *
  * The `codeVerifier` deliberately NEVER rides inside the state token: state
  * appears in the authorization URL (browser history, proxy logs), and a

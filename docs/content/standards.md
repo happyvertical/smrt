@@ -66,15 +66,13 @@ packages/<name>/
 | `bin/` | Package exposes a CLI binary |
 | `e2e/` and `playwright.config.ts` | Package has Playwright end-to-end tests |
 
-### Non-TypeScript packages
+### Native platform packages
 
-`packages/smrt-mobile` combines internal mobile contracts with the legacy
-Kotlin Multiplatform foundation. `packages/smrt-ios` provides a SwiftPM
-platform product and the legacy XcodeGen sample. Their npm workspaces are
-private. `packages/smrt-android` publishes its Android build tool, app template,
-and browser client. `packages/smrt-capacitor-session` publishes a native Java
-plugin. These native-toolchain packages qualify for the test and configuration
-exceptions in `NON_TYPESCRIPT_PACKAGES` in `scripts/check-standards.mjs`.
+`packages/smrt-mobile` shares private clients and conformance tests across
+the native hosts. `packages/smrt-ios` provides the SwiftPM products. Both
+npm workspaces are private. `packages/smrt-android` publishes the Android
+build tool, templates and browser client. See `NATIVE_PLATFORM_PACKAGES` in
+`scripts/check-standards.mjs` for their configuration and test exceptions.
 The structural validators run on the normal build path. Android also builds
 its client declarations and runs Vitest with a T2 line floor for its Node
 tooling. Native builds, lint and unit tests run through
@@ -887,7 +885,7 @@ The `model` scan is shared with `check-direct-model-construction.mjs`
 
 Apply [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md) to new packages and extensions of existing ones. Start with the product. A reusable module can remain in the app or its published SDK indefinitely. Consumer count alone never establishes framework ownership.
 
-Only the [six platform packages](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md#platform-packages) own platform integration. Reject competing public hosts, new uses of retiring packages and new Capacitor dependencies in platform targets. Keep `smrt-mobile` internal to Android and iOS and `smrt-desktop` internal to Windows, macOS and Linux. Applications target a platform directly. Downstream migration does not gate removal.
+Only the [six platform packages](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md#platform-packages) own platform integration. Reject competing public hosts, dependencies on retired packages and new Capacitor dependencies in platform targets. Keep `smrt-mobile` internal to Android and iOS and `smrt-desktop` internal to Windows, macOS and Linux. Applications target a platform directly. Downstream migration does not gate removal.
 
 Record the independent framework or domain contract and why an application or its SDK cannot own it. For a new package put that evidence in `graduation.frameworkReason`, separate from the reason for declining the nearest existing package. This is required even with a consumer exemption.
 
@@ -965,7 +963,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 | Advisory range-scoped overrides & non-expired `audit-policy.json` records for `ignoreGhsas` | **Enforced** | `scripts/check-audit-policy.mjs` (`pnpm audit:policy`), CI `pnpm audit --audit-level=high` |
 | Shipped server library logging via `@happyvertical/logger` (`noConsole: "error"`) | **Enforced** | `biome.json` (`noConsole: "error"` with explicit keep-console overrides) |
 | Complete workspace coverage classification & per-tier touched-package line coverage (**T1 80% / T2 70% / T3 50%**) | **Enforced** (policy) / **Progressive ratchet** (floors) | `scripts/coverage-policy.json`, `scripts/check-coverage-policy.mjs`, `scripts/check-coverage.mjs` |
-| `noExplicitAny: "error"` (98/100 packages), `noUnusedVariables: "error"` (79/100 packages), and `useNamingConvention` (32/100 packages) with shrinking legacy exemption lists | **Progressive ratchet (Enforced ceiling)** | `biome.json` + `scripts/check-standards.mjs` ratchet ceiling (new packages admit at `"error"`, exemptions may only shrink) |
+| `noExplicitAny: "error"`, `noUnusedVariables: "error"`, and `useNamingConvention` with shrinking legacy exemption lists | **Progressive ratchet (Enforced ceiling)** | `biome.json` + `scripts/check-standards.mjs` ratchet ceiling (new packages admit at `"error"`, exemptions may only shrink) |
 
 ### B. Downstream application contracts (`template-sveltekit` & consumer apps)
 
@@ -996,7 +994,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 Current baseline as of the `0.81.x` standards ratification (#6619):
 
 - **Toolchain floor**: Node `>=26.0.0`, pnpm `>=11.13.1` (`pnpm@11.25.0`), TypeScript `6.0.3`, Vite `8.3.x` (`oxc.decorator` with `legacy: true` and `emitDecoratorMetadata: true`), Vitest `4.1.x`, Svelte `5` (uniform UI peer floor `^5.57.0`), SvelteKit `3.x`, Biome `2.5.3`.
-- **Workspace inventory** covers 102 members. The 100 top-level packages include 96 coordinated npm packages and four private workspaces (`bundle-gate`, `mcp-conformance-fixture`, `smrt-ios`, and `smrt-mobile`). Three of the npm packages ship deployable hosts or services (`vault-relay`, `smrt-playground`, and `smrt-workbench`). The remaining two members are the nested Playground and Workbench host workspaces.
+- **Workspace inventory** covers 100 members. The 98 top-level packages include 94 coordinated npm packages and four private workspaces (`bundle-gate`, `mcp-conformance-fixture`, `smrt-ios`, and `smrt-mobile`). Three of the npm packages ship deployable hosts or services (`vault-relay`, `smrt-playground`, and `smrt-workbench`). The remaining two members are the nested Playground and Workbench host workspaces.
 - **Structural gates active on `main`**: `check:standards`, `check:readmes`, `check:package-dag`, `check:no-smrt-peers`, `check:new-surface` (`surface-ledger.json` + graduation gate on new packages), `check-coverage-policy.mjs` + `check:coverage` (`scripts/coverage-policy.json`), `check:node-roots`, `check:agents-chain` (32 KiB cap per chain), `audit:policy` (`audit-policy.json`), `svelte-check-a11y.mjs`, token/layer checks, `check-required-reasons.mjs`, `check-hand-written-ddl.mjs`, `check-generated-knowledge-untouched.mjs`, and `knowledge:check --strict`.
 - **Tracked progressive ratchets**:
   - Per-tier line-coverage `pending` / `interimFloor` uplift in `scripts/coverage-policy.json` (`scripts/check-coverage-policy.mjs`) and [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md);

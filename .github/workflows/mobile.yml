@@ -1,27 +1,5 @@
-# =============================================================================
-# Mobile (KMP) — CI lanes (b) and (c) from the ADR 0001 Phase 0 decisions
-# =============================================================================
-# Lane (a) — the SDK-free structural gates (`validate:shell` for smrt-mobile,
-# `validate:android` for smrt-android) — run on every PR via the turbo Build
-# job (they are the packages' `build` scripts).
-#
-# Lane (b) — this workflow's `gradle-linux` job: a REAL Gradle compile + KMP
-# unit tests (androidTarget + jvm), plus `gradle-android` for the
-# smrt-android library + sample app; path-filtered to run only when the
-# mobile packages change. GitHub-hosted ubuntu runners ship a JDK and the
-# Android SDK; iOS targets are skipped off-macOS by the Kotlin plugin.
-# smrt-android consumes smrt-mobile via includeBuild, so its job also runs
-# on smrt-mobile changes (shared path filter).
-#
-# Lane (c) — `gradle-macos`: the full lane including iOS-target compilation
-# (Kotlin/Native requires a macOS host), nightly and on-demand only.
-#
-# Lane (c, on-PR) — `xcode-ios`: builds the smrt-ios package (exports the
-# SmrtMobile framework from Gradle, then XcodeGen + a simulator build + XCTest)
-# on macos-latest. Unlike gradle-macos it runs on every PR touching the mobile
-# packages; the every-PR gate stays SDK-free (validate:ios structural, lane a).
-# =============================================================================
-
+# Native hosts consume the same mode fixtures. Keep each platform's tests
+# and its installed or public consumer check in the same job.
 name: Mobile
 
 on:
@@ -45,69 +23,14 @@ permissions:
 
 concurrency:
   group: mobile-${{ github.ref }}
-  # Cancel superseded pull-request runs only. The nightly `schedule` lane and a
-  # `workflow_dispatch` both resolve to refs/heads/main, so they share one
-  # group; an unconditional `true` let a manual dispatch cancel an in-flight
-  # nightly full lane (the long macOS Kotlin/Native + Xcode run). Only
-  # pull-request runs have a newer run worth deferring to.
+  # A manual run must not cancel the nightly run on main.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  gradle-linux:
-    name: Gradle build + KMP unit tests
-    runs-on: ubuntu-latest
-    # Deliberately below the 45-minute standard: this measured Gradle workload
-    # is bounded, and the value acts as a hang guard.
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Build and test (androidTarget + jvm)
-        working-directory: packages/smrt-mobile
-        run: ./gradlew build --stacktrace
-
-  gradle-android:
-    name: smrt-android library + sample
-    runs-on: ubuntu-latest
-    # Deliberately below the 45-minute standard; see `gradle-linux`.
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Build and test (library + sample + unit tests + lint)
-        working-directory: packages/smrt-android
-        run: ./gradlew build --stacktrace
-
   gradle-android-app:
     name: smrt-android app
     runs-on: ubuntu-latest
-    # Deliberately below the 45-minute standard; see `gradle-linux`.
+    # Keep the measured Android workload bounded on GitHub-hosted runners.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -199,7 +122,8 @@ jobs:
       - name: Test platform tooling and shared device contracts
         run: |
           pnpm --filter @happyvertical/smrt-android test
-          node --test packages/smrt-mobile/src/media/media.test.ts packages/smrt-ios/Tests/local-launch.test.mjs
+          pnpm --filter @happyvertical/smrt-mobile test
+          node --test packages/smrt-ios/Tests/local-launch.test.mjs
 
       # The published package is not the checkout: file modes differ (#6474).
       - name: Verify debug and unsigned release APKs with the packed tool
@@ -208,33 +132,8 @@ jobs:
           node test/packed.mjs
           node test/packed-release.mjs
 
-  gradle-macos:
-    name: Full lane incl. iOS targets (macOS)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Build and test (all targets incl. iOS)
-        working-directory: packages/smrt-mobile
-        run: ./gradlew build --stacktrace
-
   xcode-ios:
-    name: smrt-ios (XcodeGen + simulator build)
+    name: smrt-ios (SwiftPM + simulator build)
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -260,24 +159,3 @@ jobs:
           -target "$(uname -m)-apple-ios17.0-simulator"
           -I "$RUNNER_TEMP/smrt-ios/Build/Products/Debug-iphonesimulator"
           packages/smrt-ios/Tests/ModeConsumer.swift
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      # Exports SmrtMobile.framework (Gradle) → XcodeGen → simulator build + XCTest.
-      # macos-latest ships Xcode + the Android SDK (ANDROID_HOME); setup-java sets JAVA_HOME.
-      - name: Build and test (framework + XcodeGen + simulator)
-        working-directory: packages/smrt-ios
-        run: node scripts/validate-ios.mjs --native

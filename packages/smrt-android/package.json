@@ -23,9 +23,7 @@
   "scripts": {
     "build": "node --check bin/smrt-android.mjs && node scripts/validate-android.mjs && npm run build:device && npm run build:computer",
     "validate:android": "node scripts/validate-android.mjs",
-    "build:gradle": "./gradlew build",
-    "test:gradle": "./gradlew test",
-    "clean": "rm -rf build library/build sample/build .gradle .kotlin dist",
+    "clean": "rm -rf dist project/app/build project/build project/.gradle project/.kotlin cloud/app/build cloud/build cloud/.gradle cloud/.kotlin",
     "test": "vitest run",
     "test:connected": "vitest run test/computer.test.mjs",
     "test:packed": "node test/packed.mjs",

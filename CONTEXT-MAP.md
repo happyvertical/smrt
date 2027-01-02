@@ -1,6 +1,6 @@
 # SMRT context map
 
-SMRT is a multi-context monorepo (`100` workspace packages under `packages/*`, plus `2` internal host workspaces). Use this map to find the package-level contracts and any domain glossaries relevant to a change. Context-specific `CONTEXT.md` files and ADR directories are added lazily as terminology and decisions are resolved.
+SMRT is a multi-context monorepo (`98` workspace packages under `packages/*`, plus `2` internal host workspaces). Use this map to find the package-level contracts and any domain glossaries relevant to a change. Context-specific `CONTEXT.md` files and ADR directories are added lazily as terminology and decisions are resolved.
 
 | Context | Packages | Domain sources |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ SMRT is a multi-context monorepo (`100` workspace packages under `packages/*`, p
 | Business capabilities | `bookings`, `commerce`, `sales`, `affiliates` (Deprecated shim over `sales`, `1.0.0` removal `#6532`), `expenses`, `budgets` (90-day Experimental triage), `timesheets`, `human-resources`, `projects`, `support`, `products`, `inventory`, `manufacturing`, `education`, `marketing`, `ads`, `ledgers`, `analytics` (web analytics connectors), `reports`, `spreadsheets`, `subscriptions` | Package `AGENTS.md` files |
 | Domain capabilities | `events`, `places`, `facts`, `sites`, `properties`, `tags`, `roadmaps` (90-day Experimental triage) | Package `AGENTS.md` files |
 | Education | `education`, `education-ui` | [Question records](packages/education/agents/question-records.md), [activity views](packages/education-ui/README.md) (primary @willgriffin, secondary @happyvertical/maintainers) |
-| Mobile & native bridges | `smrt-mobile`, `smrt-android`, `smrt-ios`, `smrt-capacitor-app`, `smrt-capacitor-session`, `smrt-mobile-contract`, `smrt-connection-ticket` | Package `AGENTS.md` files |
+| Mobile & native bridges | `smrt-mobile`, `smrt-android`, `smrt-ios`, `smrt-mobile-contract`, `smrt-connection-ticket` | Package `AGENTS.md` files |
 | Product kit | `smrt-product-kit`, `smrt-support-contract`, `smrt-manual` | Package `AGENTS.md` files |
 | Desktop | `smrt-windows`, `smrt-macos`, `smrt-linux`, `smrt-desktop` (shared implementation), `access-relay` | [Windows](packages/smrt-windows/README.md), [macOS](packages/smrt-macos/README.md), [Linux](packages/smrt-linux/README.md), [desktop runtime](packages/smrt-desktop/README.md), [phone relay](packages/access-relay/README.md) |
 | Web and application tooling | `smrt-web`, `smrt-svelte`, `attention`, `preferences`, `smrt-ui`, `app-cli`, `smrt-dev-mcp`, `smrt-app-mcp`, `mcp-apps`, `mcp-openai`, `planner`, `smrt-playground` (+ `smrt-playground/host`), `smrt-workbench` (+ `smrt-workbench/host`), `template-sveltekit`, `template-site-static-json` | Package `AGENTS.md` files, [`docs/content/architecture/mcp-apps-integration.md`](docs/content/architecture/mcp-apps-integration.md), [`docs/adr/0003-smrt-add-declarative-package-install.md`](docs/adr/0003-smrt-add-declarative-package-install.md) |

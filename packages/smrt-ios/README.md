@@ -20,7 +20,7 @@ The standalone [embedded Node simulator diagnostic](LocalRuntimeFixture/README.m
 
 Use these SwiftPM APIs from native controls. They expose no JavaScript bridge
 to hosted or paired pages. The [consumer fixture](Tests/ModeConsumer.swift)
-shows the public imports and calls. None of these APIs require KMP.
+shows the public imports and calls.
 
 - **Barcode** comes with `SmrtIos` and shares the VisionKit scanner used by
   pairing. Add `NSCameraUsageDescription`, check `NativeBarcodeScanner.isSupported`
@@ -53,47 +53,14 @@ Replace the former `SmrtCloudBrowser` SwiftPM product and module import with
 `SmrtIos` from the repository root. Reuse your existing WebKit storage
 namespace and browser-return configuration.
 
-## Legacy KMP sample
+Applications that used the former SwiftUI sample should own their navigation,
+screens and storage policy. Link the SwiftPM products above directly. Choose
+the hosted, standalone or paired host for each connection and keep the same
+private storage namespace when upgrading an existing installation.
 
-The SwiftUI half of the smrt mobile foundation (ADR 0001, epic #1745, Phase 6
-issue #1743): `MobileTheme` design tokens, a tab shell scaffold bound to
-smrt-mobile's shared `MobileShellState`, a SwiftUI observation bridge for
-shared KMP presenters, and native platform adapters -- all **consuming the
-exported `SmrtMobile` KMP framework** from
-`packages/smrt-mobile`.
+## Validation
 
-## Consuming (local filesystem, per the Phase 0 decision)
-
-Distribution is deferred; the framework is consumed locally through XcodeGen.
-`scripts/validate-ios.mjs --native` builds `SmrtMobile.framework` from
-`packages/smrt-mobile` and stages it into `Frameworks/`, and `project.yml`
-references it via `FRAMEWORK_SEARCH_PATHS`. Remote SPM would need an XCFramework
-release (git-source SPM cannot target a monorepo subdirectory) — a distribution
-follow-up.
-
-The reusable foundation is `Sources/SmrtIos` (Swift module `SmrtIos`); apps
-`import SmrtMobile` (shared logic) and `import SmrtIos` (theme/shell/adapters).
-Wrap a presenter's exported `MobileStateHolder` in
-`MobileObservableState(holder:)`, retain it as a SwiftUI `@StateObject`, and
-render its published `value`.
-
-Use `FoundationEvidenceByteSource` when converting a queued
-`EvidenceMultipartUpload` at flush time. It resolves app-private files and
-bulk-copies `Data` into Kotlin memory through `SmrtMobileIos`, avoiding an
-element-by-element Swift bridge.
-
-## Development
-
-```bash
-pnpm build                 # structural, SDK-free (no Xcode/Gradle needed)
-pnpm validate:ios:native   # real build: Gradle framework → XcodeGen → xcodebuild + tests
-```
-
-`validate:ios:native` requires macOS with Xcode + XcodeGen, and `JAVA_HOME`
-(JDK 21) + `ANDROID_HOME` for the smrt-mobile Gradle framework build. The sample
-app (`Sample/SmrtIosSample`) is the on-device/simulator acceptance surface — it
-drives the durable pack store, the write-queue, the barcode scanner, and the
-device/LLM adapters against real shared logic (no `.sample` stubs).
-
-Design record and decisions: see `AGENTS.md` here, ADR 0001 (+ extraction plan)
-in `docs/content/adr/`, and the locked Phase 6 design record on issue #1743.
+From the repository root, run `pnpm --filter @happyvertical/smrt-ios build`
+for structural and launch tests. On macOS run `swift test` and use the
+[mobile workflow](../../.github/workflows/mobile.yml) to compile the unsigned
+simulator fixture and typecheck the public hosts and optional products.

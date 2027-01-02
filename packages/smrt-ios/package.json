@@ -13,8 +13,7 @@
   "scripts": {
     "build": "node scripts/validate-ios.mjs",
     "validate:ios": "node scripts/validate-ios.mjs",
-    "validate:ios:native": "node scripts/validate-ios.mjs --native",
-    "clean": "rm -rf build DerivedData SmrtIos.xcodeproj"
+    "clean": "rm -rf build DerivedData"
   },
   "repository": {
     "type": "git",

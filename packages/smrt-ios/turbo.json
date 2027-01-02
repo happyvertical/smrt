@@ -6,7 +6,8 @@
       "dependsOn": ["^build"],
       "inputs": [
         "Sources/**",
-        "Sample/**",
+        "$TURBO_ROOT$/Package.swift",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/ios/**",
         "CloudFixture/**",
         "LocalRuntimeFixture/**",
         "CLOUD-SESSION.md",
@@ -14,7 +15,6 @@
         "PAIRING.md",
         "PACKAGED-CLIENT.md",
         "Tests/**",
-        "project.yml",
         "scripts/**",
         "AGENTS.md",
         "CLAUDE.md",

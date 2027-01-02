@@ -1,11 +1,11 @@
 /**
  * @happyvertical/smrt-web — the durable offline outbox capability (#1762).
  *
- * The web twin of the KMP mobile write queue: mutations against opted-in
- * collections are captured in a durable browser-side outbox (IndexedDB) that
- * survives reloads and crashes, then replayed FIFO against the idempotent
- * sync-apply batch contract when connectivity returns, with exponential-backoff
- * retries. Because items carry client-generated UUIDs and the endpoint is
+ * Mutations against opted-in collections go to a durable browser-side
+ * outbox (IndexedDB) that survives reloads and crashes. When connectivity
+ * returns, the outbox replays mutations FIFO against the idempotent
+ * sync-apply batch contract with exponential-backoff retries. Because
+ * items carry client-generated UUIDs and the endpoint is
  * idempotent (`_insertOnly` create + no-op re-apply), blind retries after an
  * ambiguous failure (request sent, response lost) can never duplicate rows — see
  * the "Idempotency" section of docs/content/architecture/sync-apply-contract.md.
@@ -41,11 +41,8 @@
  *
  * Per-mutation sync state — `pending → uploading → synced` (and `→ failed` /
  * conflict) — is delivered through {@link OfflineOutboxConfig.onSyncStateChange}
- * and {@link OfflineOutboxConfig.onConflict}, PUSH callbacks matching the KMP
- * foundation's `pending/uploading/synced/failed` state machine. This is
- * deliberately not a subscribable store: smrt-svelte wraps it into a reactive
- * binding in a later slice. Programmatic access to the durable queue is via
- * {@link getOutboxHandle} (a bridge like `getEngineCollection`).
+ * and {@link OfflineOutboxConfig.onConflict}. Use {@link getOutboxHandle}
+ * for programmatic access to the durable queue.
  *
  * ## Known gap (this slice's scope)
  *

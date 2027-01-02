@@ -1,4 +1,0 @@
-<paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only durable captured/imported media files are shared; never cacheDir or full filesDir. -->
-    <files-path name="smrt_media" path="smrt-media/" />
-</paths>
