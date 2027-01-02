@@ -38,7 +38,7 @@ import {
   generationSnapshotRead,
   listReadGate,
 } from './execution-internal.js';
-import { extractAnalysis } from './extraction.js';
+import { type ExtractionResult, extractAnalysis } from './extraction.js';
 import { extractWithProviders } from './extraction-providers.js';
 import {
   assertFailureCapture,
@@ -3430,6 +3430,57 @@ export class IngestionService {
       configuration,
       evidence,
       result,
+    });
+  }
+  /** Safe categories and page numbers only, from the current failed extraction. */
+  async getExtractionFailures(
+    itemId: string,
+  ): Promise<Array<{ category: IntakeFailure; page?: number }>> {
+    return this.tx(async (db) => {
+      await this.lock(db, itemId);
+      const item = await this.item(itemId, 'read', db);
+      if (
+        !['failed', 'needs_attention'].includes(String(item.processing_state))
+      )
+        return [];
+      const [analysis] = await this.rows(
+        db,
+        'intake_analyses',
+        'item_id=? AND revision=?',
+        [itemId, item.analysis_revision],
+      );
+      if (!analysis?.current_attempt_id) return [];
+      const [attempt] = await this.rows(
+        db,
+        'intake_analysis_attempts',
+        'item_id=? AND analysis_id=? AND id=?',
+        [itemId, analysis.id, analysis.current_attempt_id],
+      );
+      if (
+        !attempt ||
+        !['failed', 'needs_attention'].includes(String(attempt.state))
+      )
+        return [];
+      const data = object(attempt.data);
+      const results = (
+        data.output as { results?: ExtractionResult[] } | undefined
+      )?.results;
+      const errors: Array<{ category: IntakeFailure; page?: number }> = [];
+      for (const result of results ?? []) {
+        for (const { category, location } of result.errors ?? []) {
+          if (!failures.has(category)) continue;
+          if (
+            location?.kind === 'page' &&
+            Number.isSafeInteger(location.page) &&
+            location.page > 0
+          )
+            errors.push({ category, page: location.page });
+          else errors.push({ category });
+        }
+      }
+      if (!errors.length && failures.has(String(attempt.safe_error)))
+        errors.push({ category: String(attempt.safe_error) as IntakeFailure });
+      return errors;
     });
   }
   /** Detached successful current revision; always current-scope/process authorized. */
