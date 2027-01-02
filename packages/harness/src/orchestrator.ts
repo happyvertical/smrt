@@ -111,6 +111,12 @@ interface ParkedAttempt {
     submission: QuestionAnswerSubmission;
     answerArtifact: ArtifactReference;
   };
+  committedEvaluation?: AnswerEvaluation;
+  answerNoticeSent?: boolean;
+  followUpTarget?: {
+    attemptId: string;
+    revision: number;
+  };
 }
 
 function validateAnswerAgainstQuestion(
@@ -551,10 +557,11 @@ export class HarnessOrchestrator {
         if (parked.consumed) {
           throw new Error('Stale or already answered question');
         }
-        parked.consumed = true;
         if (parked.runs.answer) {
           await parked.runs.answer(context, answerArtifact, parked.revision);
         }
+        // Only lock consumption once the authoritative run store has confirmed.
+        parked.consumed = true;
         parked.committedAnswer = {
           submission: structuredClone(submission),
           answerArtifact,
@@ -563,7 +570,9 @@ export class HarnessOrchestrator {
 
       const workerIds = [...parked.bundle.workers.keys()];
       let evaluation: AnswerEvaluation;
-      if (this.options.foreman.evaluateAnswer) {
+      if (parked.committedEvaluation) {
+        evaluation = structuredClone(parked.committedEvaluation);
+      } else if (this.options.foreman.evaluateAnswer) {
         evaluation = await this.options.foreman.evaluateAnswer({
           job: structuredClone(parked.job),
           question: structuredClone(parked.question),
@@ -579,16 +588,15 @@ export class HarnessOrchestrator {
           deadline: parked.deadline,
           signal,
         });
+        parked.committedEvaluation = structuredClone(evaluation);
       } else {
         evaluation = {
           action: 'resume',
           worker: parked.workerId,
           instruction: `${parked.instruction}\n\nOwner answer to "${parked.question.prompt}": ${submission.answer}`,
         };
+        parked.committedEvaluation = structuredClone(evaluation);
       }
-
-      // Evaluation succeeded; retire the consumed parked entry before continuing.
-      this.parked.delete(submission.sessionId);
 
       const nextWorkerId = evaluation.worker ?? parked.workerId;
       const nextJob: Job =
@@ -601,22 +609,32 @@ export class HarnessOrchestrator {
       active.job = nextJob;
 
       if (evaluation.action === 'replan') {
-        await this.notice(active, {
-          kind: 'replanned',
-          message: evaluation.taskUpdate,
-          ...(evaluation.followUpQuestion
-            ? { question: structuredClone(evaluation.followUpQuestion) }
-            : {}),
-        });
+        if (!parked.answerNoticeSent) {
+          await this.notice(active, {
+            kind: 'replanned',
+            message: evaluation.taskUpdate,
+            ...(evaluation.followUpQuestion
+              ? { question: structuredClone(evaluation.followUpQuestion) }
+              : {}),
+          });
+          parked.outbound = active.outbound;
+          parked.answerNoticeSent = true;
+        }
         if (evaluation.followUpQuestion) {
           const followUpQuestion = structuredClone(evaluation.followUpQuestion);
-          const followUpTarget = await parked.runs.start(
-            parked.sessionId,
-            this.options.runs.supervisorId,
-          );
+          const followUpTarget =
+            parked.followUpTarget ??
+            (await parked.runs.start(
+              parked.sessionId,
+              this.options.runs.supervisorId,
+            ));
           if (parked.hostOwned) {
             this.validateHostTarget(followUpTarget);
           }
+          parked.followUpTarget = {
+            attemptId: followUpTarget.attemptId,
+            revision: followUpTarget.revision,
+          };
           active.attemptId = followUpTarget.attemptId;
           const followUpContext = this.context(
             active,
@@ -656,6 +674,9 @@ export class HarnessOrchestrator {
             feedback: [...parked.feedback, answerArtifact],
             consumed: false,
             committedAnswer: undefined,
+            committedEvaluation: undefined,
+            answerNoticeSent: undefined,
+            followUpTarget: undefined,
           };
           this.parked.set(parked.sessionId, nextParked);
           return {
@@ -669,13 +690,18 @@ export class HarnessOrchestrator {
             },
           };
         }
-      } else {
+      } else if (!parked.answerNoticeSent) {
         await this.notice(active, {
           kind: 'answered',
           message: submission.answer,
           artifact: answerArtifact,
         });
+        parked.outbound = active.outbound;
+        parked.answerNoticeSent = true;
       }
+
+      // Transition succeeded; retire the consumed parked entry before continuing.
+      this.parked.delete(submission.sessionId);
 
       const nextFeedback = [
         ...parked.feedback,

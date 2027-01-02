@@ -37,7 +37,11 @@ for await (const line of input) {
   } else if (method === 'session/new' || method === 'session/load') {
     if (!params.cwd.startsWith('/') || params.mcpServers.length) process.exit(43);
     session = method === 'session/load' ? params.sessionId : 'fixture-session';
-    if (method === 'session/load') { update('provider history should not replay'); result(id, {}); }
+    if (method === 'session/load') {
+      update('provider history should not replay');
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 500, size: 1000, cost: { amount: 0.05, currency: 'USD' } } } });
+      result(id, {});
+    }
     else result(id, { sessionId: session });
   } else if (method === 'session/prompt') {
     if (params.sessionId !== session || active || params.prompt.length !== 1) process.exit(44);
@@ -64,6 +68,21 @@ for await (const line of input) {
     if (text === 'usage-split') {
       send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 60, size: 1000, cost: { amount: 0.004, currency: 'USD' } } } });
       result(id, { stopReason: 'end_turn', _meta: { usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 } } });
+      continue;
+    }
+    if (text === 'usage-cum-1') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 100, size: 1000, cost: { amount: 0.01, currency: 'USD' }, _meta: { usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 } } } } });
+      result(id, { stopReason: 'end_turn' });
+      continue;
+    }
+    if (text === 'usage-cum-2') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 200, size: 1000, cost: { amount: 0.03, currency: 'USD' }, _meta: { usage: { inputTokens: 70, outputTokens: 30, totalTokens: 100 } } } } });
+      result(id, { stopReason: 'end_turn' });
+      continue;
+    }
+    if (text === 'usage-loaded-delta') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 550, size: 1000, cost: { amount: 0.065, currency: 'USD' }, _meta: { usage: { inputTokens: 40, outputTokens: 10, totalTokens: 50 } } } } });
+      result(id, { stopReason: 'end_turn' });
       continue;
     }
     if (text === 'usage-full') {

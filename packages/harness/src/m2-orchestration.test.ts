@@ -1417,4 +1417,156 @@ describe('Milestone 2: non-code contract, review/investigation jobs, decisions &
     expect(answerCount).toBe(1);
     expect(w2.run).toHaveBeenCalledOnce();
   });
+
+  it('preserves answer retryability when runs.answer() or post-commit notice fails transiently', async () => {
+    const h = createHostHarness([]);
+    let workerRuns = 0;
+    const w1 = {
+      id: 'w1',
+      run: vi.fn(async () => {
+        workerRuns++;
+        if (workerRuns === 1) {
+          return {
+            status: 'needs-input' as const,
+            question: { id: 'q1', prompt: 'Pick path' },
+          };
+        }
+        return {
+          status: 'completed' as const,
+          artifacts: [{ kind: 'code_change', ref: 'asset:ok-diff' }],
+        };
+      }),
+    };
+    h.registry.workspaces.register({ id: 'ws', validate: () => true });
+    h.registry.workers.register(w1);
+    h.registry.checkers.register({
+      id: 'chk',
+      check: async () => ({
+        passed: true,
+        evidence: [{ kind: 'check', ref: 'asset:ok' }],
+      }),
+    });
+    h.registry.publishers.register({
+      id: 'pub',
+      publish: async () => ({
+        status: 'published',
+        artifacts: [{ kind: 'pr', ref: 'asset:pr-ok' }],
+      }),
+    });
+    h.registry.kinds.register({
+      id: 'coding',
+      workspaceKind: 'ws',
+      workers: ['w1'],
+      checker: 'chk',
+      publisher: 'pub',
+      limits: {
+        maxSteps: 4,
+        maxRetries: 1,
+        timeoutMs: 10_000,
+        foremanToolSteps: 1,
+      },
+    });
+
+    let answerFail = true;
+    let noticeFail = true;
+    let evalCalls = 0;
+    let runAnswerCalls = 0;
+    let rev = 1;
+
+    const orch = new HarnessOrchestrator({
+      registry: h.registry,
+      foreman: {
+        decide: async () => ({ worker: 'w1', instruction: 'Start' }),
+        evaluateAnswer: async () => {
+          evalCalls++;
+          return {
+            action: 'resume',
+            worker: 'w1',
+            instruction: 'Continue with selected path',
+          };
+        },
+      },
+      runs: {
+        mode: 'host',
+        supervisorId: 'host',
+        create: () => ({
+          open: async () => 'sess-retry',
+          start: async () => ({ attemptId: 'att-1', revision: rev }),
+          report: async () => ++rev,
+          answer: async () => {
+            runAnswerCalls++;
+            if (answerFail) {
+              answerFail = false;
+              throw new Error('DB temporarily unavailable');
+            }
+            rev++;
+          },
+          close: async () => {},
+        }),
+      },
+      artifacts: h.artifacts,
+      transport: {
+        send: async (notice) => {
+          if (notice.kind === 'answered' && noticeFail) {
+            noticeFail = false;
+            throw new Error('transport blip');
+          }
+          h.notices.push(notice);
+        },
+      },
+      authorize: h.authorize,
+    });
+    // Override limits.maxRetries to 0 as required by host mode.
+    h.registry.kinds.register({
+      id: 'coding-host',
+      workspaceKind: 'ws',
+      workers: ['w1'],
+      checker: 'chk',
+      publisher: 'pub',
+      limits: {
+        maxSteps: 4,
+        maxRetries: 0,
+        timeoutMs: 10_000,
+        foremanToolSteps: 1,
+      },
+    });
+
+    const parked = await orch.run({
+      scope,
+      kind: 'coding-host',
+      workspace: { id: 'ws-1', kind: 'ws', inputs: [] },
+      instruction: 'Start',
+    });
+    expect(parked.status).toBe('waiting-input');
+    if (!parked.pendingQuestion) throw new Error('Expected pendingQuestion');
+
+    const submission = {
+      sessionId: parked.sessionId,
+      attemptId: parked.pendingQuestion.attemptId,
+      revision: parked.pendingQuestion.revision,
+      questionId: 'q1',
+      answer: 'Use path A',
+    };
+
+    // 1. runs.answer() fails transiently -> parked remains retryable!
+    await expect(orch.submitAnswer(submission, scope)).rejects.toThrow(
+      'DB temporarily unavailable',
+    );
+    expect(runAnswerCalls).toBe(1);
+    expect(evalCalls).toBe(0);
+
+    // 2. Retry commits runs.answer() and evaluates, then transport.send('answered') fails transiently -> continuation retained!
+    await expect(orch.submitAnswer(submission, scope)).rejects.toThrow(
+      'transport blip',
+    );
+    expect(runAnswerCalls).toBe(2);
+    expect(evalCalls).toBe(1);
+
+    // 3. Final retry skips runs.answer() & evaluateAnswer(), delivers notice once, and completes!
+    const done = await orch.submitAnswer(submission, scope);
+    expect(done.status).toBe('published');
+    expect(runAnswerCalls).toBe(2);
+    expect(evalCalls).toBe(1);
+    expect(h.notices.filter((n) => n.kind === 'answered')).toHaveLength(1);
+  });
 });

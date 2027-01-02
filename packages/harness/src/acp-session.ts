@@ -258,8 +258,13 @@ export class AcpTurnError extends Error {
 export class AcpSession {
   private readonly connection: ClientConnection;
   private sessionId?: string;
+  private loadSessionTargetId?: string;
+  private loadingSession = false;
   private capabilities?: AcpSessionCapabilities;
   private pendingTurnUsage?: UsageMetrics;
+  private cumulativeSessionCostUsd = 0;
+  private hasCumulativeCostBaseline = true;
+  private turnStartCostUsd = 0;
 
   constructor(
     process: RemoteSandboxProcess,
@@ -269,11 +274,42 @@ export class AcpSession {
     private readonly hooks: AcpSessionHooks = {},
   ) {
     const notifications = ({ params }: { params: SessionNotification }) => {
+      const update = params.update as unknown as Record<string, unknown>;
+      const updateCost =
+        update.sessionUpdate === 'usage_update' &&
+        update.cost &&
+        typeof update.cost === 'object'
+          ? (update.cost as { amount?: unknown; currency?: unknown })
+          : undefined;
+      const usdAmount =
+        updateCost &&
+        typeof updateCost.amount === 'number' &&
+        Number.isFinite(updateCost.amount) &&
+        updateCost.amount >= 0 &&
+        (updateCost.currency === undefined ||
+          String(updateCost.currency).toUpperCase() === 'USD')
+          ? updateCost.amount
+          : undefined;
+
+      // Capture historical cumulative spend during session/load replay without
+      // emitting or importing replay history into the new run attempt.
+      if (this.loadingSession) {
+        if (
+          this.loadSessionTargetId &&
+          params.sessionId === this.loadSessionTargetId &&
+          usdAmount !== undefined &&
+          usdAmount >= this.cumulativeSessionCostUsd
+        ) {
+          this.cumulativeSessionCostUsd = usdAmount;
+          this.hasCumulativeCostBaseline = true;
+        }
+        return;
+      }
+
       // Initialization and session/load can send unassociated metadata and
       // replay history. Work owns replay; do not import agent-side history.
       if (!this.sessionId) return;
       if (params.sessionId !== this.sessionId) return onFailure();
-      const update = params.update as unknown as Record<string, unknown>;
       if (
         update.sessionUpdate === 'agent_message_chunk' &&
         (update.content as { type?: unknown } | undefined)?.type === 'text'
@@ -284,21 +320,24 @@ export class AcpSession {
       }
       const metaUsage = (update._meta as { usage?: unknown } | undefined)
         ?.usage;
-      const updateCost =
-        update.sessionUpdate === 'usage_update' &&
-        update.cost &&
-        typeof update.cost === 'object'
-          ? (update.cost as { amount?: unknown; currency?: unknown })
-          : undefined;
-      const costFromUpdate =
-        updateCost &&
-        typeof updateCost.amount === 'number' &&
-        Number.isFinite(updateCost.amount) &&
-        updateCost.amount >= 0 &&
-        (updateCost.currency === undefined ||
-          String(updateCost.currency).toUpperCase() === 'USD')
-          ? { costUsd: updateCost.amount }
-          : undefined;
+      let costFromUpdate: { costUsd: number } | undefined;
+      if (usdAmount !== undefined) {
+        if (!this.hasCumulativeCostBaseline) {
+          // Establish baseline on first update after load when replay gave none.
+          this.cumulativeSessionCostUsd = usdAmount;
+          this.turnStartCostUsd = usdAmount;
+          this.hasCumulativeCostBaseline = true;
+        } else if (usdAmount >= this.cumulativeSessionCostUsd) {
+          this.cumulativeSessionCostUsd = usdAmount;
+          costFromUpdate = {
+            costUsd: Number(
+              (this.cumulativeSessionCostUsd - this.turnStartCostUsd).toFixed(
+                12,
+              ),
+            ),
+          };
+        }
+      }
       const usageFromMeta = extractUsageMetrics(
         update.sessionUpdate === 'usage_update'
           ? (update.usage ?? metaUsage ?? update)
@@ -405,10 +444,17 @@ export class AcpSession {
     const session = { cwd: target.cwd, mcpServers: [] };
     if (target.loadSessionId !== undefined) {
       if (!loadSession) throw new Error('ACP session load unsupported');
-      await agent.request(AGENT_METHODS.session_load, {
-        ...session,
-        sessionId: target.loadSessionId,
-      });
+      this.loadSessionTargetId = target.loadSessionId;
+      this.hasCumulativeCostBaseline = false;
+      this.loadingSession = true;
+      try {
+        await agent.request(AGENT_METHODS.session_load, {
+          ...session,
+          sessionId: target.loadSessionId,
+        });
+      } finally {
+        this.loadingSession = false;
+      }
       this.sessionId = target.loadSessionId;
     } else {
       const result = await agent.request<NewSessionResponse>(
@@ -436,6 +482,7 @@ export class AcpSession {
   async prompt(text: string): Promise<StopReason> {
     if (!this.sessionId) throw new Error('ACP session not initialized');
     this.pendingTurnUsage = undefined;
+    this.turnStartCostUsd = this.cumulativeSessionCostUsd;
     let response: PromptResponse;
     try {
       response = await this.connection.agent.request(

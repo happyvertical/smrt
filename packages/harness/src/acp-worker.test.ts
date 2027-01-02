@@ -747,6 +747,57 @@ describe('configured ACP worker', () => {
     expect(usages).toHaveLength(1);
   });
 
+  it('converts cumulative ACP cost.amount into per-turn deltas and excludes resumed session replay cost', async () => {
+    const freshUsages: unknown[] = [];
+    const fresh = await started({
+      onUsage: (_inp, usage) => {
+        freshUsages.push(usage);
+      },
+    });
+    await fresh.send('prompt', 'c1', 'usage-cum-1');
+    await fresh.waitEvent('completed', 'c1');
+    await fresh.send('prompt', 'c2', 'usage-cum-2');
+    await fresh.waitEvent('completed', 'c2');
+    await fresh.send('finish', 'fin');
+    const freshRes = await fresh.run;
+    expect(freshUsages[0]).toMatchObject({ costUsd: 0.01, costKnown: true });
+    expect(freshUsages[1]).toMatchObject({ costUsd: 0.02, costKnown: true });
+    expect(freshRes).toMatchObject({
+      status: 'completed',
+      usage: {
+        inputTokens: 150,
+        outputTokens: 50,
+        totalTokens: 200,
+        costUsd: 0.03,
+        costKnown: true,
+      },
+    });
+
+    const resumedUsages: unknown[] = [];
+    const resumed = await started({
+      loadSessionId: 'loaded-cost-session',
+      onUsage: (_inp, usage) => {
+        resumedUsages.push(usage);
+      },
+    });
+    await resumed.send('prompt', 'r1', 'usage-loaded-delta');
+    await resumed.waitEvent('completed', 'r1');
+    await resumed.send('finish', 'fin-r');
+    const resumedRes = await resumed.run;
+    expect(resumedUsages).toHaveLength(1);
+    expect(resumedUsages[0]).toMatchObject({
+      costUsd: 0.015,
+      costKnown: true,
+      inputTokens: 40,
+      outputTokens: 10,
+      totalTokens: 50,
+    });
+    expect(resumedRes).toMatchObject({
+      status: 'completed',
+      usage: { costUsd: 0.015, costKnown: true },
+    });
+  });
+
   it('handles async onUsage rejection without unhandled rejection and fails closed', async () => {
     const { input, host, run, waitEvent, command } = testHost({
       onUsage: async () => {
