@@ -36,6 +36,7 @@ import {
 import { getTenantId, withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { IntakeLimits } from '../dto.js';
+import { ResolveSnapshotStaleError } from '../execution-internal.js';
 import type { InboxEntry, InboxState, ItemReviewView } from '../review-dto.js';
 import {
   type AnalysisLease,
@@ -836,8 +837,7 @@ export function createLocalIntake(options: LocalIntakeOptions) {
     /**
      * Close an item as handled, with no action. Bound to the `etag` the owner
      * last saw: a changed item (re-extracted, already resolved) is refused.
-     * Ingestion's resolve call carries no revision of its own, so the check
-     * and the call are two steps; see the host's own notes.
+     * The service checks the snapshot again under the disposition's item lock.
      */
     async resolve(
       verified: OwnerSession,
@@ -868,15 +868,20 @@ export function createLocalIntake(options: LocalIntakeOptions) {
           throw new IntakeError('invalid', 'That reason is too long.');
         const svc = await ownerService(principal);
         const item = await svc.getItem(input.itemId);
-        if (itemEtag(item) !== input.etag)
+        if (item.disposition || itemEtag(item) !== input.etag)
           throw new IntakeError('stale', 'This document changed.');
-        await svc.resolveItem({
-          itemId: input.itemId,
-          disposition: 'resolve_no_action',
-          requestId: input.requestId,
-          ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
-        });
+        await svc.resolveItem(
+          {
+            itemId: input.itemId,
+            disposition: 'resolve_no_action',
+            requestId: input.requestId,
+            ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
+          },
+          item,
+        );
       } catch (error) {
+        if (error instanceof ResolveSnapshotStaleError)
+          throw new IntakeError('stale', 'This document changed.');
         throw failure(error);
       }
     },

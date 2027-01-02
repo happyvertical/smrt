@@ -8,6 +8,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyExtraction } from '../extraction-providers.js';
 import * as models from '../models.js';
+import { IngestionService } from '../server.js';
 import { INTAKE_MAX_UPLOAD_BYTES } from '../svelte/local-intake-client.js';
 import { createDocumentTools } from './document-tools.js';
 import {
@@ -130,6 +131,42 @@ describe('local intake', () => {
     await expect(intake.session(owner)).rejects.toMatchObject({
       code: 'forbidden',
     });
+  });
+
+  it('rejects a close when extraction finishes after the ETag check', async () => {
+    const session = await intake.session(owner);
+    const { id } = await intake.owner.upload(session, pdf);
+    const { etag } = await intake.owner.load(session, id);
+    const resolve = IngestionService.prototype.resolveItem;
+    const race = vi.spyOn(IngestionService.prototype, 'resolveItem');
+    race.mockImplementationOnce(async function (
+      this: IngestionService,
+      input,
+      expected,
+    ) {
+      await withTenant(owner, () => intake.run({ itemId: id, revision: 1 }));
+      return resolve.call(this, input, expected);
+    });
+    const input = { itemId: id, requestId: 'close', etag };
+    try {
+      await expect(intake.owner.resolve(session, input)).rejects.toMatchObject({
+        code: 'stale',
+      });
+    } finally {
+      race.mockRestore();
+    }
+    const current = await intake.owner.load(session, id);
+    expect(current.etag).not.toBe(etag);
+    expect(current.reason).toBe('no_text');
+    expect(current.view.disposition).toBeUndefined();
+    expect(
+      (await db.query('SELECT id FROM intake_dispositions WHERE item_id=?', id))
+        .rows,
+    ).toEqual([]);
+    await intake.owner.resolve(session, { ...input, etag: current.etag });
+    expect(
+      (await intake.owner.load(session, id)).view.disposition,
+    ).toMatchObject({ kind: 'resolved_no_action' });
   });
 
   it('checks the owner before returning grants and consent again after reading text', async () => {

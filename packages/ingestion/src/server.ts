@@ -37,6 +37,7 @@ import {
   completeWithFailureCapture,
   generationSnapshotRead,
   listReadGate,
+  type ResolveSnapshot,
 } from './execution-internal.js';
 import { type ExtractionResult, extractAnalysis } from './extraction.js';
 import { extractWithProviders } from './extraction-providers.js';
@@ -645,8 +646,8 @@ export class IngestionService {
     return (await this.execution()).startAction(input);
   }
   /** Terminal "handled, no action" disposition; distinct from rejecting a proposal. */
-  async resolveItem(input: ResolveItemInput) {
-    return (await this.execution()).resolveItem(input);
+  async resolveItem(input: ResolveItemInput, expected?: ResolveSnapshot) {
+    return (await this.execution()).resolveItem(input, expected);
   }
   /** Reviewer and reason of a resolved item; requires reviewer authority. */
   async getItemDisposition(itemId: string) {

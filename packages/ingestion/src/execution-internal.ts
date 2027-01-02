@@ -1,5 +1,19 @@
 import type { DatabaseInterface } from '@happyvertical/sql';
+import type { IntakeItemDTO } from './dto.js';
 import type { HandlerContext } from './execution-contracts.js';
+
+/** The open item the reviewer saw before submitting a terminal disposition. */
+export type ResolveSnapshot = Pick<
+  IntakeItemDTO,
+  'analysisRevision' | 'processingState'
+>;
+
+export class ResolveSnapshotStaleError extends Error {
+  constructor() {
+    super('Item changed before resolution');
+    this.name = 'ResolveSnapshotStaleError';
+  }
+}
 
 // Package-internal transaction bridge. Neither symbol is a public package export.
 export const discoveryTransaction = Symbol('ingestion.discoveryTransaction');
