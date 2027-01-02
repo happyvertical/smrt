@@ -237,6 +237,24 @@ interface ChangesPageLike {
 export function createSmrtWebEventSubscriber(
   config: SmrtWebEventSubscriberConfig,
 ): SmrtWebEventSubscriber {
+  return createEventSubscriber(config);
+}
+
+interface ApplicationFeedObserver {
+  invalidateAll(): void;
+  onUnavailable(): void;
+  onDenied(): void;
+}
+
+function isCursor(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/** Internal application observer receives one notification per uncertain range. */
+export function createEventSubscriber(
+  config: SmrtWebEventSubscriberConfig,
+  observer?: ApplicationFeedObserver,
+): SmrtWebEventSubscriber {
   const {
     eventsUrl,
     changesUrl,
@@ -261,6 +279,7 @@ export function createSmrtWebEventSubscriber(
   let sseConnection: SseConnectionPhase = 'unopened';
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let closed = false;
+  let polling = false;
 
   const registeredTables = (): string[] =>
     [...tableInvalidators.keys()].sort((a, b) => a.localeCompare(b));
@@ -285,9 +304,9 @@ export function createSmrtWebEventSubscriber(
    * Report a fault without a logger dep (smrt-web is TanStack-only) — a
    * swallowed diagnostic in the package's fail-loud-in-the-console style.
    */
-  const warn = (message: string, error?: unknown): void => {
+  const warn = (message: string): void => {
     // biome-ignore lint/suspicious/noConsole: smrt-web has no logger dep (TanStack-only); live-subscriber faults surface via console.warn by design (#1763)
-    console.warn(`[smrt-web] live subscriber: ${message}`, error);
+    console.warn(`[smrt-web] live subscriber: ${message}`);
   };
 
   /**
@@ -295,15 +314,16 @@ export function createSmrtWebEventSubscriber(
    * an invalidator that unregisters mid-delivery can't mutate the set) — one
    * throwing invalidator never blocks its siblings.
    */
-  const fireAll = (invalidators: Set<() => void> | undefined): void => {
-    if (!invalidators || invalidators.size === 0) return;
-    for (const invalidate of [...invalidators]) {
-      try {
-        invalidate();
-      } catch (error) {
-        warn('an invalidator threw; ignoring', error);
-      }
+  const fire = (invalidate: () => void): void => {
+    try {
+      invalidate();
+    } catch {
+      warn('an invalidator threw; ignoring');
     }
+  };
+  const fireAll = (invalidators: Set<() => void> | undefined): void => {
+    if (!invalidators) return;
+    for (const invalidate of [...invalidators]) fire(invalidate);
   };
 
   /** Invalidate every collection registered for `table`. */
@@ -313,6 +333,10 @@ export function createSmrtWebEventSubscriber(
 
   /** Invalidate every registered collection across every table. */
   const invalidateAll = (): void => {
+    if (observer) {
+      fire(observer.invalidateAll);
+      return;
+    }
     for (const invalidators of tableInvalidators.values()) {
       fireAll(invalidators);
     }
@@ -330,22 +354,36 @@ export function createSmrtWebEventSubscriber(
    * EventSource message loop (a throw there would break subsequent delivery).
    */
   const onChange = (ev: { data: string; lastEventId: string }): void => {
-    if (closed) return;
+    if (closed || !eventSource) return;
     let table: string | undefined;
     try {
       const parsed = JSON.parse(ev.data) as { table?: unknown };
       if (typeof parsed.table === 'string') table = parsed.table;
-    } catch (error) {
-      warn('dropping malformed change frame', error);
+    } catch {
+      warn('dropping malformed change frame');
+      if (observer) invalidateAll();
       return;
     }
     if (table === undefined) {
-      warn('dropping change frame with no table', ev.data);
+      warn('dropping change frame with no table');
+      if (observer) invalidateAll();
       return;
     }
-    // The browser mirrors the SSE `id:` field to lastEventId; keep it as the
-    // resume cursor (used only by the poll fallback), guarding a non-numeric id.
-    advanceLastSeqFromEventId(ev.lastEventId);
+    if (observer) {
+      const seq = Number(ev.lastEventId);
+      if (!/^\d+$/.test(ev.lastEventId) || !isCursor(seq) || seq === 0) {
+        invalidateAll();
+        return;
+      }
+      const gap = lastSeq !== null && (seq < lastSeq || seq > lastSeq + 1);
+      lastSeq = seq;
+      if (gap || !tableInvalidators.has(table)) {
+        invalidateAll();
+        return;
+      }
+    } else {
+      advanceLastSeqFromEventId(ev.lastEventId);
+    }
     invalidateTable(table);
   };
 
@@ -354,8 +392,13 @@ export function createSmrtWebEventSubscriber(
    * keep the server-provided horizon from `id:` for any later polling downgrade.
    */
   const onResync = (ev: { data: string; lastEventId: string }): void => {
-    if (closed) return;
-    advanceLastSeqFromEventId(ev.lastEventId);
+    if (closed || !eventSource) return;
+    if (
+      !observer ||
+      (/^\d+$/.test(ev.lastEventId) && isCursor(Number(ev.lastEventId)))
+    ) {
+      advanceLastSeqFromEventId(ev.lastEventId);
+    }
     invalidateAll();
   };
 
@@ -364,20 +407,75 @@ export function createSmrtWebEventSubscriber(
    * no user data; malformed frames are dropped like malformed change frames.
    */
   const onManifest = (ev: { data: string; lastEventId: string }): void => {
-    if (closed || manifestHash === undefined || !updateState) return;
+    if (
+      closed ||
+      !eventSource ||
+      (!observer && (manifestHash === undefined || !updateState))
+    )
+      return;
     try {
       const parsed = JSON.parse(ev.data) as { manifestHash?: unknown };
       const serverHash = parsed.manifestHash;
       if (typeof serverHash !== 'string' || serverHash.length === 0) {
-        warn('dropping manifest frame with no manifestHash', ev.data);
+        warn('dropping manifest frame with no manifestHash');
+        if (observer) invalidateAll();
         return;
       }
-      if (serverHash !== manifestHash) {
+      if (
+        manifestHash !== undefined &&
+        updateState &&
+        serverHash !== manifestHash
+      ) {
         updateState.notifyContractUpdated();
       }
-    } catch (error) {
-      warn('dropping malformed manifest frame', error);
+    } catch {
+      warn('dropping malformed manifest frame');
+      if (observer) invalidateAll();
     }
+  };
+
+  // Validate a complete page before firing any callbacks. A cursor may
+  // legitimately skip filtered entries, but the application cannot prove
+  // these are irrelevant, so it refreshes all dependencies on a gap.
+  const applyApplicationPage = (page: ChangesPageLike, since: number): void => {
+    if (page?.resyncRequired === true) {
+      lastSeq = isCursor(page.resyncCursor) ? page.resyncCursor : null;
+      invalidateAll();
+      return;
+    }
+    if (
+      !isCursor(page?.cursor) ||
+      page.cursor < since ||
+      !Array.isArray(page.changes) ||
+      (page.resyncRequired !== undefined && page.resyncRequired !== false)
+    ) {
+      invalidateAll();
+      return;
+    }
+    let previous = since;
+    let gap = false;
+    const tables = new Set<string>();
+    for (const change of page.changes) {
+      if (
+        !isCursor(change?.seq) ||
+        change.seq === 0 ||
+        change.seq < previous ||
+        change.seq > page.cursor ||
+        !tableInvalidators.has(change.table)
+      ) {
+        invalidateAll();
+        return;
+      }
+      if (change.seq > previous + 1) gap = true;
+      previous = change.seq;
+      tables.add(change.table);
+    }
+    lastSeq = page.cursor;
+    if (gap || previous !== page.cursor) {
+      invalidateAll();
+      return;
+    }
+    for (const table of tables) invalidateTable(table);
   };
 
   /**
@@ -389,16 +487,29 @@ export function createSmrtWebEventSubscriber(
    * (self-heals) — a path distinct from `resyncRequired`.
    */
   const poll = async (): Promise<void> => {
-    if (closed) return;
+    if (closed || (observer && polling)) return;
     const tables = registeredTables();
     if (tables.length === 0) return;
+    polling = true;
     try {
       const since = lastSeq ?? 0;
       const url = buildChangesUrl(since, tables);
       const response = await fetchFn(url, { credentials: 'include' });
       if (closed) return;
+      if (observer && (response.status === 401 || response.status === 403)) {
+        observer.onDenied();
+        return;
+      }
+      if (observer && !response.ok) {
+        fire(observer.onUnavailable);
+        return;
+      }
       const page = (await response.json()) as ChangesPageLike;
       if (closed) return;
+      if (observer) {
+        applyApplicationPage(page, since);
+        return;
+      }
       if (page.resyncRequired) {
         invalidateAll();
         if (isFiniteNumber(page.resyncCursor)) {
@@ -414,10 +525,14 @@ export function createSmrtWebEventSubscriber(
         if (typeof change.table === 'string') invalidateTable(change.table);
       }
       if (typeof page.cursor === 'number') lastSeq = page.cursor;
-    } catch (error) {
+    } catch {
       // A rejection (network down) or a bad body — logged; the interval keeps
       // ticking so the next poll self-heals.
-      warn('poll failed; will retry on the next interval', error);
+      if (closed) return;
+      warn('poll failed; will retry on the next interval');
+      if (observer) fire(observer.onUnavailable);
+    } finally {
+      polling = false;
     }
   };
 
@@ -447,15 +562,23 @@ export function createSmrtWebEventSubscriber(
     source.addEventListener('resync', onResync);
     source.addEventListener('manifest', onManifest);
     source.onopen = () => {
-      if (closed) return;
+      if (closed || !eventSource) return;
       const stale = opensStale(sseConnection);
       sseConnection = 'open';
       if (stale) invalidateAll();
     };
     source.onerror = () => {
-      if (closed) return;
-      // A connection that never opened leaves the next open the first.
-      if (sseConnection === 'open') sseConnection = 'dropped';
+      if (closed || !eventSource) return;
+      // Applications recheck on the first drop as well as on each reopen.
+      // Collection subscribers retain their reconnect-only behavior.
+      if (
+        sseConnection !== 'dropped' &&
+        (observer || sseConnection === 'open')
+      ) {
+        sseConnection = 'dropped';
+        if (observer) fire(observer.onUnavailable);
+        if (closed) return;
+      }
       // Only a fatal (CLOSED) error means SSE is unavailable for good — fall
       // back to polling. A transient drop (still CONNECTING/OPEN) is handled
       // natively by the browser's reconnect; do nothing.
@@ -475,7 +598,13 @@ export function createSmrtWebEventSubscriber(
 
   // Feature-detect ONCE. An EventSource we can construct → SSE; otherwise (or
   // if the factory yields nothing) → polling.
-  const initialSource = eventSourceFactory(eventsUrl, { withCredentials });
+  let initialSource: SmrtWebEventSource | null | undefined;
+  try {
+    initialSource = eventSourceFactory(eventsUrl, { withCredentials });
+  } catch (error) {
+    if (!observer) throw error;
+    warn('stream unavailable; falling back to polling');
+  }
   if (initialSource) {
     connectSse(initialSource);
   } else {

@@ -10,6 +10,12 @@ code in a project that depends on `@happyvertical/smrt-*` packages. The catalog
 identifies whether an installed or available upstream package already owns the
 capability.
 
+Apply [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md)
+before recommending a package. One platform shell hosts one app. The app
+owns composition, policy, UI and platform overrides. Cookbooks end at
+generation. Never recommend the legacy builder or live cookbook host as
+the default way to create an app.
+
 ## Workflow
 
 1. Read `.agents/smrt-knowledge/intents/index.md` (written by `smrt docs:agents`,
@@ -33,13 +39,13 @@ capability.
 
 ## Downstream module placement (`src/lib/modules/<domain>/`)
 
-- **App-specific vertical domain features** (used by this one application and
-  not owned by an upstream package) belong in `src/lib/modules/<domain>/` with
+- **Product features** can stay in the application or its SDK even when
+  reused by other apps. Follow the app's conventions. One option is
+  `src/lib/modules/<domain>/` with
   `models/`, `services/` (pure domain logic with zero `$app/*` or `$env/*`
   imports), optional `recipes.ts`, `svelte/`, `__tests__/`, and a single
-  `index.ts` barrel re-exported from `src/lib/objects/index.ts`. Modules
-  graduate upstream only after multi-consumer reuse per the Upstream Package
-  Graduation Standard (`docs/content/standards.md`).
+  `index.ts` barrel re-exported from `src/lib/objects/index.ts`. Reuse alone never qualifies a module
+  for SMRT.
 - **Upstream model tightening or customization** uses a same-name subclass
   (`@smrt({ replaceParent: true })` under `src/lib/objects/overrides/` or
   `harden-smrt-class`), never a forked copy of the upstream package.
@@ -66,8 +72,9 @@ granted with `smrt users:grant-installation-owner`, never over HTTP or MCP.
 
 ## When an existing upstream package lacks the behaviour
 
-The home package exists for cross-cutting framework infrastructure, but lacks
-the specific behaviour needed:
+Keep product-specific behavior downstream. Before proposing a framework
+change, explain why the app or its SDK cannot own the missing contract.
+Only for a gap in an existing framework responsibility, follow these steps.
 
 1. Draft an issue for `happyvertical/smrt` that cites the intent page and the
    component page, states the missing behaviour, and the use case. Show the

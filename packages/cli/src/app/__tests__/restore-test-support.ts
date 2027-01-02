@@ -45,7 +45,6 @@ import {
 } from '../snapshot-framing.js';
 import { collect } from './backup-test-support.js';
 import { writeV1Snapshot } from './hvsf-v1-support.js';
-import { loadTestEngine } from './user-app-test-support.js';
 
 export const APP_ID = 'restore-app';
 export const ACCOUNT = 'acct-family';
@@ -400,7 +399,12 @@ export async function harness() {
     data: string,
     deviceId: string,
     argv: string[] = [],
-    overrides: { keys?: SnapshotKeyProvider; timers?: VaultLeaseTimers } = {},
+    overrides: {
+      keys?: SnapshotKeyProvider;
+      timers?: VaultLeaseTimers;
+      verifyCandidate?: VaultRestoreProvider['verifyCandidate'];
+      verifyAdditionalData?: VaultRestoreProvider['verifyAdditionalData'];
+    } = {},
   ) => {
     use(data);
     const stdout: string[] = [];
@@ -415,8 +419,11 @@ export async function harness() {
         resolveRuntime: async () =>
           resolveApplicationRuntime({ profile: 'local' }) as never,
         snapshotKeys: overrides.keys ?? keys,
-        userAppEngine: async () => loadTestEngine(),
-        vaultRestore: relay.provider(deviceId, overrides.timers),
+        vaultRestore: {
+          ...relay.provider(deviceId, overrides.timers),
+          verifyCandidate: overrides.verifyCandidate,
+          verifyAdditionalData: overrides.verifyAdditionalData,
+        },
       },
     });
     return { code, stdout: stdout.join(''), stderr: stderr.join('') };

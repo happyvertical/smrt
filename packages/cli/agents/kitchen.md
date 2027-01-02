@@ -11,7 +11,7 @@ smrt kitchen [dir] [--planner <dir>] [--template <t>] [--no-open] [--no-install]
 smrt kitchen apply <url|file> [dir]     # = cookbook apply (any URL that returns cookbook JSON)
 ```
 
-`dir` must be absent, empty, or already hold `smrt.cookbook.json` (then it is updated).
+`dir` must be absent or empty. Edit an existing application in its own source.
 Checked before anything starts.
 
 ## Flow
@@ -121,7 +121,7 @@ client), `__tests__/kitchen-plugin.test.ts` (plugin files against the Agent Plug
   remain available within the running process; a restart clears them. Writes to
   a shared plans directory use a per-plan cross-process lock so stale revisions
   cannot both succeed. Otherwise plans live
-  in server memory (20 kept, oldest dropped). `smrt.cookbook.json` in the project
+  in server memory (20 kept, oldest dropped). The generated application source
   (written by apply) is the applied copy.
 - **Preview** binds to `127.0.0.1` and accepts only the configured loopback
   browser origin. The app shell and MCP tools call the same `KitchenSession`.

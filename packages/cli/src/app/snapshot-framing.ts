@@ -1132,6 +1132,36 @@ async function drain(
   }
 }
 
+/** Internal local transfer path. Never publish a decrypted file or parse a partial snapshot. */
+export async function readSealedExport(
+  options: OpenSnapshotOptions,
+  limit: number,
+): Promise<string> {
+  let bytes: Buffer | undefined;
+  let offset = 0;
+  try {
+    const chunks = openSnapshotChunks(
+      { ...options, expectedKind: 'export-bundle' },
+      ({ totalLength }) => {
+        if (totalLength > limit)
+          throw new EncryptedSnapshotError('Transfer exceeds size limit');
+        bytes = Buffer.alloc(totalLength);
+      },
+      () => undefined,
+    );
+    for await (const chunk of chunks) {
+      if (!bytes || offset + chunk.length > bytes.length)
+        throw new EncryptedSnapshotError('Invalid transfer length');
+      offset += chunk.copy(bytes, offset);
+    }
+    if (!bytes || offset !== bytes.length)
+      throw new EncryptedSnapshotError('Invalid transfer length');
+    return bytes.toString('utf8');
+  } finally {
+    bytes?.fill(0);
+  }
+}
+
 /** Authenticate a whole snapshot without writing any plaintext. */
 export async function verifySnapshot(
   options: OpenSnapshotOptions,

@@ -24,7 +24,7 @@ const BASELINE_PATH = 'scripts/permission-shortcuts-baseline.json';
 
 /** Server code outside a package's `src/`: what apps are generated from. */
 const TEMPLATE_DIRECTORIES = {
-  'packages/template-sveltekit': ['src', 'host', 'template', 'cookbook-template'],
+  'packages/template-sveltekit': ['src', 'template'],
   'packages/template-site-static-json': ['src', 'template'],
 };
 

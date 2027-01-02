@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "packageCount": 96,
   "catalogCount": 65,
-  "aggregateCount": 69,
-  "english": 21226,
-  "spanish": 21226,
+  "aggregateCount": 72,
+  "english": 21246,
+  "spanish": 21246,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -145,11 +145,6 @@
       "kind": "interface",
       "english": 206,
       "spanish": 206
-    },
-    "gnode": {
-      "kind": "framework",
-      "english": 0,
-      "spanish": 0
     },
     "human-resources": {
       "kind": "interface",
@@ -311,11 +306,6 @@
       "english": 0,
       "spanish": 0
     },
-    "smrt-android-host": {
-      "kind": "framework",
-      "english": 0,
-      "spanish": 0
-    },
     "smrt-app-mcp": {
       "kind": "interface",
       "english": 15,
@@ -346,7 +336,12 @@
       "english": 0,
       "spanish": 0
     },
-    "smrt-ios-cloud-session": {
+    "smrt-linux": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-macos": {
       "kind": "framework",
       "english": 0,
       "spanish": 0
@@ -378,15 +373,20 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1356,
-      "spanish": 1356
+      "english": 1361,
+      "spanish": 1361
     },
     "smrt-ui": {
       "kind": "interface",
-      "english": 674,
-      "spanish": 674
+      "english": 689,
+      "spanish": 689
     },
     "smrt-web": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-windows": {
       "kind": "framework",
       "english": 0,
       "spanish": 0

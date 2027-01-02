@@ -381,9 +381,10 @@ available it falls back to `@happyvertical/smrt-scanner`.
 
 Run an advisory downstream ecosystem review. The tool scans package manifests
 and source imports for missing HappyVertical dependencies, direct storage
-bypasses, custom HTTP shells, custom object manifest generation, local
-auth/tenancy/audit seams, UI shell drift, and hand-rolled equivalents of
-smrt packages. It returns deterministic findings
+bypasses, custom object manifest generation, local auth/tenancy/audit
+seams, and hand-rolled equivalents of smrt packages. Apps choose their
+own HTTP and UI stack. The package inventory reports Svelte dependencies
+without flagging their absence. The tool returns deterministic findings
 and suggested follow-up issue titles; it does not modify files.
 
 | Parameter | Type | Required | Description |

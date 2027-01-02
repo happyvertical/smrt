@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-commerce",
-  "version": "0.81.7",
+  "version": "0.83.4",
   "smrtJsdoc": "strict",
   "description": "Commerce models for the smrt framework - contracts, fulfillments, payments",
   "type": "module",

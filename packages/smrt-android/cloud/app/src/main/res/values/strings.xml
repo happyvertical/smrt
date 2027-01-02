@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_sign_in">Sign in</string>
+    <string name="cloud_cancel">Cancel</string>
+    <string name="cloud_restart">Sign-in stopped. Try again.</string>
+    <string name="cloud_storage">Cannot save sign-in. Check available storage.</string>
+    <string name="cloud_retry">Reload</string>
+    <string name="cloud_unavailable">Page unavailable.</string>
+    <string name="cloud_device">Offline</string>
+    <string name="cloud_email_confirm">Open this sign-in link? Continue only if you requested this email.</string>
+</resources>

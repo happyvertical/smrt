@@ -1,5 +1,61 @@
 # @happyvertical/smrt-desktop
 
+## 0.83.4
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.83.4
+  - @happyvertical/smrt-app-runtime@0.83.4
+  - @happyvertical/smrt-connection-ticket@0.83.4
+
+## 0.83.3
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.83.3
+  - @happyvertical/smrt-app-runtime@0.83.3
+  - @happyvertical/smrt-connection-ticket@0.83.3
+
+## 0.83.2
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.83.2
+  - @happyvertical/smrt-app-runtime@0.83.2
+  - @happyvertical/smrt-connection-ticket@0.83.2
+
+## 0.83.1
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.83.1
+  - @happyvertical/smrt-app-runtime@0.83.1
+  - @happyvertical/smrt-connection-ticket@0.83.1
+
+## 0.83.0
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.83.0
+  - @happyvertical/smrt-app-runtime@0.83.0
+  - @happyvertical/smrt-connection-ticket@0.83.0
+
+## 0.82.0
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.82.0
+  - @happyvertical/smrt-app-runtime@0.82.0
+  - @happyvertical/smrt-connection-ticket@0.82.0
+
+## 0.81.8
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.81.8
+  - @happyvertical/smrt-app-runtime@0.81.8
+  - @happyvertical/smrt-connection-ticket@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

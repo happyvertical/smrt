@@ -82,7 +82,7 @@ As documented in `@happyvertical/smrt-mcp-openai`: **no actual OpenAI host compa
 
 :::note Local ChatGPT connection preview (`createChatGPTModel`)
 
-`createChatGPTModel` and `createChatGPTPlanConnection` (`@happyvertical/smrt-inference/server`, wired with `ConnectAi` in `@happyvertical/smrt-app-shell`) are supported strictly as a **preview for local OSS apps**—never as a production server default or multi-tenant fallback.
+`createChatGPTModel` and `createChatGPTPlanConnection` (`@happyvertical/smrt-inference/server`) are supported strictly as a **preview for local OSS apps**—never as a production server default or multi-tenant fallback.
 
 :::
 

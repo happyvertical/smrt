@@ -28,8 +28,7 @@ if (!process.argv.includes('--child')) {
   console.log(JSON.stringify(rows, null, 2));
 } else {
   const { ObjectRegistry, SmrtObject, SmrtCollection, APIGenerator } = await import('../dist/index.js');
-  const { createCookbookEngine } = await import('../dist/cookbook/engine.js');
-  const { createCookbookRuntimeExposure, setRuntimeExposureGate } = await import('../dist/runtime-exposure.js');
+  const { setRuntimeExposureGate } = await import('../dist/runtime-exposure.js');
   const { migrateSmrtSchemas } = await import('../dist/migrations.js');
   const { getDatabase } = await import('@happyvertical/sql');
   ObjectRegistry.clear();
@@ -44,15 +43,10 @@ if (!process.argv.includes('--child')) {
   ObjectRegistry.registerCollection(CUSTOMER, Customers);
   ObjectRegistry.registerCollection(ESTIMATE, Estimates);
   const db = await getDatabase({ type: 'sqlite', url: ':memory:' });
-  let gate;
   try {
     await migrateSmrtSchemas({ db, packageName: '@fixture/app', engineHint: 'sqlite' });
     if (process.argv.includes('--gated')) {
-      const catalog = { models: [{ id: CUSTOMER, name: 'Customer', packageId: 'customers', exposed: true }, { id: ESTIMATE, name: 'Estimate', packageId: 'estimates', exposed: true }], recipes: [] };
-      const engine = createCookbookEngine({ catalog });
-      engine.run({ name: 'add_features', input: { ids: [CUSTOMER] } });
-      gate = createCookbookRuntimeExposure({ catalog, engineFor: () => engine });
-      setRuntimeExposureGate(gate);
+      setRuntimeExposureGate({ isEnabled: (model, context) => model.qualifiedName === CUSTOMER && context.tenantId === 'fixture' });
     }
     const handler = new APIGenerator({ basePath: '/api' }, { db, tenantId: 'fixture' }).generateHandler();
     const response = await handler(new Request('http://fixture/api/customers'));
@@ -61,5 +55,5 @@ if (!process.argv.includes('--child')) {
     const disabled = await handler(new Request('http://fixture/api/estimates'));
     const { rows: tables } = await db.query("SELECT name FROM sqlite_master WHERE type = 'table'");
     console.log(JSON.stringify({ tableCount: tables.length, applicationTableCount: tables.filter((row) => row.name.startsWith('fixture_')).length, rssMiB: Math.round(process.memoryUsage().rss / 1048576 * 100) / 100, estimateStatus: disabled.status }));
-  } finally { setRuntimeExposureGate(undefined); gate?.dispose(); await db.close?.(); }
+  } finally { setRuntimeExposureGate(undefined); await db.close?.(); }
 }

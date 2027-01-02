@@ -1,7 +1,7 @@
 # Packaging a normal built app
 
 The wrapper's `scripts/build-desktop-app.mjs` accepts `--app <directory>` beside
-its unchanged `generic` and `tricia` examples. Build the application's normal
+its `generic` and `cookbook` examples. Build the application's normal
 adapter-node output with `smrt app build` first (run its normal prebuild, if any).
 `--build-dir <directory>` selects output kept outside the checkout. Staging copies
 compiled output and declared runtime files only, never application source,
@@ -107,24 +107,14 @@ report. This is local test orchestration, never an app-supplied execution hook.
 The product uses it for runtime exposure, effective app STI creates, reference
 search/save and native approval persistence across the same two process starts.
 
-A bundle built with `"workerBundle": true` (its manifest sets
-`SMRT_APP_SHELL_WORKER=auto`) must report `workerMode.mode` = `bundle` in the
-health body; both smoke paths fail on a fallback (`assertWorkerMode`). A host
-that does not report it (the product's default profile is not the app shell)
-is verified by starting the packaged shell on its own (`verifyWorkerMode`,
-`probeShellWorker`; `--probe-shell` forces it): the bundle must never pass
-unproven (smrt#6349). The probe also signs in through the owner link and must
-reach a page that answers 200, because health stays 200 when the shell's own
-database cannot open (smrt#6484).
-
 ## Validation and reuse
 
 Use the desktop package's full build/test/typecheck, Node wrapper script suite,
 Cargo fmt/test/clippy, and the repository gates. In-process bundle fixtures prove
 app cwd, explicit runtime files, discovery metadata, missing/secret refusal and
 atomic output. The Rust real-supervisor fixture proves cwd and clean shutdown.
-Existing generic/Tricia tests remain unchanged except catalog expectations grow
-with the optional features. The actual product smoke is the runtime evidence.
+The platform conformance suite covers shared installer behavior. Run product
+smoke tests for the application runtime and its workers.
 
 Reuse discovery used smrt-dev-mcp review-smrt-project on desktop and the product,
 build-context's architecture lookup for built SvelteKit packaging/pruning and

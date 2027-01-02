@@ -52,6 +52,7 @@ export {
 // CSS generation
 export {
   generateAllThemesCSS,
+  generateCompactDensityCSS,
   generateThemeCSS,
   generateThemeVariables,
   variablesToStyleString,
@@ -136,6 +137,7 @@ export type {
   ThemeConfig,
   ThemeContext,
   ThemeDensity,
+  ThemeGeometry,
   ThemePreset,
   ThemeState,
   TypographyScale,

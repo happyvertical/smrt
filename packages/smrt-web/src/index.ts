@@ -39,6 +39,13 @@
 import { createCollection } from '@tanstack/db';
 import { QueryClient } from '@tanstack/query-core';
 import { queryCollectionOptions } from '@tanstack/query-db-collection';
+import {
+  type ApplicationData,
+  type ApplicationDataOptions,
+  type ApplicationDataScope,
+  type CollectionLifetime,
+  createApplicationDataOwner,
+} from './application-data.js';
 import type {
   SmrtWebCapability,
   SmrtWebCapabilityContext,
@@ -49,13 +56,110 @@ import {
   mutationTargetHydrators,
   persistedMutationResults,
 } from './internal.js';
+import {
+  type ShellConnectionOptions,
+  type ShellConnections,
+  shellConnections,
+} from './shell-connections.js';
+import { isDenied } from './view-registry.js';
 
+export {
+  type ApplicationCollectionHydration,
+  type ApplicationCollectionSeed,
+  createApplicationCollectionSeed,
+} from './application-collection.js';
 // Re-export the capability seam (#1755) and the shared durable-store foundation
 // through this single entry — the package ships one export subpath, so both are
 // reachable as `@happyvertical/smrt-web`. Kept in their own modules so each is
 // reviewable and testable on its own; surfaced here for consumers-to-be (the
 // offline outbox #1762, persistence #1764, and live SSE invalidation
 // #1763-client slices).
+export type {
+  ApplicationCollectionOptions,
+  ApplicationData,
+  ApplicationDataOptions,
+  ApplicationDataScope,
+  ApplicationPreload,
+  ApplicationView,
+  ApplicationViewHandle,
+  ApplicationViewSeed,
+  ApplicationViewState,
+} from './application-data.js';
+export { registerApplicationInspection } from './application-inspection.js';
+export type { ApplicationLiveOptions } from './application-live.js';
+export {
+  createLocalApplicationData,
+  type LocalApplicationIdentity,
+  type LocalApplicationService,
+} from './local-application-data.js';
+export {
+  viewSnapshotNamespace,
+  wipeViewSnapshots,
+} from './persistence/view-snapshots.js';
+export {
+  resolveShellCapabilities,
+  type ShellCapabilities,
+  type ShellConfiguration,
+  type ShellPreset,
+} from './shell-capabilities.js';
+export type {
+  ShellAdmission,
+  ShellConnection,
+  ShellConnectionOptions,
+  ShellConnectionState,
+  ShellConnections,
+} from './shell-connections.js';
+export {
+  createShellOutbox,
+  type ShellDraft,
+  type ShellOutbox,
+  type ShellOutboxOptions,
+  type ShellOutboxScope,
+  type ShellOutboxSummary,
+} from './shell-outbox.js';
+export {
+  createShellServerDiscovery,
+  type ShellServerOptions,
+  type ShellServerPin,
+} from './shell-server.js';
+export type { ApplicationDataDiagnostics } from './view-diagnostics.js';
+export { createApplicationViewSeed } from './view-registry.js';
+
+/** Bind one application data owner at a time to a host-verified connection. */
+export function createShellConnections(
+  options: ShellConnectionOptions,
+): ShellConnections {
+  return shellConnections(options, createApplicationData);
+}
+
+export function createApplicationData(
+  scope: ApplicationDataScope,
+  options: ApplicationDataOptions = {},
+): ApplicationData {
+  const client = createSmrtWebClient();
+  return createApplicationDataOwner(
+    scope,
+    {
+      create: (definition, options, lifetime) =>
+        createCollectionHandle(definition, { ...options, client }, lifetime),
+      clear: () => resolveQueryClient(client).clear(),
+      invalidate: (sources, recheck) => {
+        if (sources) invalidateSmrtWebCollections(client, sources);
+        else
+          void resolveQueryClient(client).invalidateQueries(
+            {},
+            { cancelRefetch: !recheck },
+          );
+      },
+    },
+    {
+      live: options.live,
+      offline: options.offline,
+      onDenied: options.onDenied,
+    },
+  );
+}
+
 export type {
   BearerAuthPauseReason,
   BearerFetch,
@@ -1331,6 +1435,14 @@ export function createSmrtCollection<TData extends object>(
   definition: SmrtWebCollectionDefinition<TData>,
   options: CreateSmrtCollectionOptions<TData>,
 ): SmrtWebCollection<TData> {
+  return createCollectionHandle(definition, options);
+}
+
+function createCollectionHandle<TData extends object>(
+  definition: SmrtWebCollectionDefinition<TData>,
+  options: CreateSmrtCollectionOptions<TData>,
+  owner?: CollectionLifetime,
+): SmrtWebCollection<TData> {
   type Row = SmrtWebRow<TData>;
 
   const { staleTimeMs = 30_000, retry = false, scope, initialData } = options;
@@ -1470,6 +1582,26 @@ export function createSmrtCollection<TData extends object>(
   // SHARED query cache after teardown (which could suppress the next collection's
   // real fetch on the same client/key) nor preloads the dead engine.
   let disposed = false;
+  const closed = () => owner && (disposed || owner.isClosed());
+  const unavailable = () => closed() || owner?.isSuspended();
+  function checkLifetime(): void {
+    if (unavailable()) throw new Error('Application collection is unavailable');
+  }
+  async function authorized<T>(
+    run: () => Promise<T>,
+    write = false,
+  ): Promise<T> {
+    checkLifetime();
+    try {
+      const result = await run();
+      if (closed()) throw new Error('Application collection is disposed');
+      if (!write) checkLifetime();
+      return result;
+    } catch (error) {
+      if (owner && !closed() && isDenied(error)) owner.onDenied();
+      throw error;
+    }
+  }
   // Resolve a warmStart result to rows, isolating a sync throw / async reject
   // (logged, treated as "no rows") so a misbehaving provider can neither abort
   // construction nor leak an unhandled rejection.
@@ -1588,7 +1720,9 @@ export function createSmrtCollection<TData extends object>(
   ): Promise<{ handled: boolean; result: unknown }> => {
     try {
       const wrapped = await runWrapMutation(capabilities, envelope, ctx);
-      const result = wrapped.handled ? wrapped.result : await runFetcher();
+      const result = wrapped.handled
+        ? wrapped.result
+        : await (owner ? authorized(runFetcher, true) : runFetcher());
       notifySettled(envelope, { ok: true, result });
       return { handled: wrapped.handled, result };
     } catch (error) {
@@ -1597,6 +1731,13 @@ export function createSmrtCollection<TData extends object>(
     }
   };
 
+  async function list(): Promise<Row[]> {
+    return unwrapListResult(
+      await (owner ? owner.read(() => fetchers.list()) : fetchers.list()),
+      definition.name,
+    ) as Array<Row>;
+  }
+
   const collection = createCollection(
     queryCollectionOptions<Row>({
       id: cacheId,
@@ -1604,8 +1745,7 @@ export function createSmrtCollection<TData extends object>(
       queryClient,
       staleTime: staleTimeMs,
       retry,
-      queryFn: async () =>
-        unwrapListResult(await fetchers.list(), definition.name) as Array<Row>,
+      queryFn: owner ? () => authorized(list) : list,
       getKey: (row) => String((row as Record<string, unknown>)[idField]),
       onInsert: async ({ transaction, collection }) => {
         let anyHandled = false;
@@ -1781,21 +1921,27 @@ export function createSmrtCollection<TData extends object>(
   // projects rows to plain DTOs at every read boundary (toArray/get and change
   // payloads) so the engine's virtual props never escape, and confines the
   // engine's own types to this module.
+  const subscriptions = new Map<
+    SmrtWebSubscription,
+    (changes: unknown) => void
+  >();
   const handle: SmrtWebCollection<TData> = {
     get toArray() {
-      return listOrderedRows();
+      return unavailable() ? [] : listOrderedRows();
     },
     get size() {
-      return collection.size;
+      return unavailable() ? 0 : collection.size;
     },
     has(key) {
-      return collection.has(key);
+      return !unavailable() && collection.has(key);
     },
     get(key) {
+      if (unavailable()) return undefined;
       const row = collection.get(key);
       return row === undefined ? undefined : toPlainRow<TData>(row);
     },
     preload() {
+      checkLifetime();
       // Gate the first read on a pending async warmStart (#1755) so an async
       // rehydrate (persistence over OPFS/IndexedDB) reliably seeds the cache
       // BEFORE the engine's own load runs — otherwise the fetch that persistence
@@ -1818,7 +1964,23 @@ export function createSmrtCollection<TData extends object>(
       // Mark disposed FIRST so any still-pending async warmStart continuation
       // sees it and skips seeding the shared cache / preloading the dead engine
       // (#1755, Fix G) — even though the continuation runs on a later tick.
+      if (owner && disposed) return;
       disposed = true;
+      if (owner) {
+        mutationResults.clear();
+        // Existing consumers may retain a displayed snapshot. Detach first so
+        // no engine events can republish old rows after the terminal reset.
+        const pending = [...subscriptions];
+        subscriptions.clear();
+        for (const [subscription] of pending) subscription.unsubscribe();
+        for (const [, callback] of pending) {
+          try {
+            callback([]);
+          } catch {
+            // A failed observer must not prevent other screens from clearing.
+          }
+        }
+      }
       // Tear down the engine first, THEN each capability (#1755) — so a
       // capability's teardown runs against a stopped engine. Awaited so async
       // teardowns (closing an SSE stream, flushing a store) complete before
@@ -1835,12 +1997,24 @@ export function createSmrtCollection<TData extends object>(
       }
     },
     subscribeChanges(callback) {
-      return subscribeWithListOrder(callback);
+      checkLifetime();
+      if (!owner) return subscribeWithListOrder(callback);
+      const subscription = subscribeWithListOrder((changes) => {
+        if (!unavailable()) callback(changes);
+      });
+      subscriptions.set(subscription, callback);
+      return {
+        unsubscribe() {
+          if (subscriptions.delete(subscription)) subscription.unsubscribe();
+        },
+      };
     },
     insert(row) {
+      checkLifetime();
       return adaptTransaction(collection.insert(row));
     },
     update(key, changes) {
+      checkLifetime();
       if (!fetchers.update) {
         throw new Error(`${definition.name} has no update action`);
       }
@@ -1852,20 +2026,27 @@ export function createSmrtCollection<TData extends object>(
       );
     },
     delete(key) {
+      checkLifetime();
       if (!fetchers.delete) {
         throw new Error(`${definition.name} has no delete action`);
       }
       return adaptTransaction(collection.delete(key));
     },
     async action(action, args, route) {
+      checkLifetime();
       if (!fetchers.custom) {
         throw new Error(`${definition.name} has no custom action fetcher`);
       }
-      const result =
-        route === undefined
-          ? await fetchers.custom(action, args)
-          : await fetchers.custom(action, args, route);
-      throwIfSmrtWebError(result, `${action}(${definition.name})`);
+      const custom = fetchers.custom;
+      const run = async () => {
+        const value =
+          route === undefined
+            ? await custom.call(fetchers, action, args)
+            : await custom.call(fetchers, action, args, route);
+        return throwIfSmrtWebError(value, `${action}(${definition.name})`);
+      };
+      const result = await (owner ? authorized(run, true) : run());
+      owner?.onWrite();
       invalidateRelated();
       return result;
     },
@@ -1873,7 +2054,9 @@ export function createSmrtCollection<TData extends object>(
 
   persistedMutationResults.set(handle as object, mutationResults);
   mutationTargetHydrators.set(handle as object, async (row) => {
+    checkLifetime();
     await collection.preload();
+    checkLifetime();
     await collection.utils.writeUpsert(row as Partial<Row>);
   });
 

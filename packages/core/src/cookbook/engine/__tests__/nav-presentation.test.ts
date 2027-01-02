@@ -1,10 +1,6 @@
 import type { Cookbook } from '@happyvertical/smrt-types';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { messageCatalog } from '../../../../../commerce/src/i18n/catalog.js';
-import {
-  type CookbookToolOptions,
-  createCookbookToolService,
-} from '../../tools.js';
 import { canonical } from '../document.js';
 import { createCookbookEngine } from '../engine.js';
 import { localizeRecipeDefinition } from '../localize.js';
@@ -155,50 +151,17 @@ function projectedSales(cookbook: Cookbook, locale: 'en' | 'es') {
 }
 
 describe('generated recipe navigation presentation', () => {
-  it('keeps same-text configure and section renames through export and locale projection', async () => {
+  it('keeps same-text item and section renames through export and locale projection', () => {
     let engine = createCookbookEngine({
       catalog: recipeCatalog,
       cookbook: recipeDoc,
     });
-    const published = vi.fn<CookbookToolOptions['commit']>(
-      async ({ before, after }) => {
-        expect(engine.state()).toEqual(before);
-        engine = createCookbookEngine({ catalog: recipeCatalog, state: after });
-      },
-    );
-    const approvals = {
-      request: vi.fn(async () => {
-        throw new Error('Unexpected approval');
-      }),
-      get: vi.fn(async () => null),
-      consume: vi.fn(async () => {}),
-      complete: vi.fn(async () => {}),
-    };
-    const service = createCookbookToolService({
-      catalog: recipeCatalog,
-      engineFor: () => engine,
-      isOwner: async () => true,
-      can: async () => true,
-      approvals,
-      isAppEmpty: async () => true,
-      commit: published,
-      audit: async () => {},
-    });
-    const context = {
-      tenantId: 'tenant',
-      userId: 'owner',
-      surface: 'mcp' as const,
-    };
     const configure = (label: string | null) =>
-      service.invoke(
-        'recipes.configure',
-        {
-          id: customers.id,
-          expectedRevision: engine.snapshot().revision,
-          items: [{ id: itemId, label }],
-        },
-        context,
-      );
+      engine.run({
+        name: 'rename_item',
+        expectedRevision: engine.snapshot().revision,
+        input: { id: itemId, label },
+      });
 
     const spanishStock = projectedSales(engine.cookbook(), 'es');
     expect(spanishStock).toMatchObject({
@@ -218,14 +181,13 @@ describe('generated recipe navigation presentation', () => {
       items: [{ id: itemId, labelKey: customersLabelKey }],
     });
 
-    const configured = await configure('Customers');
-    expect(configured.status).toBe('ok');
-    expect.soft(published).toHaveBeenCalledTimes(1);
+    const configured = configure('Customers');
+    expect(configured.ok).toBe(true);
     expect
       .soft(engine.cookbook().layout?.items?.[itemId]?.label)
       .toBe('Customers');
     const revision = engine.snapshot().revision;
-    await configure('Customers');
+    configure('Customers');
     expect(engine.snapshot().revision).toBe(revision);
 
     const renamed = engine.run({
@@ -256,10 +218,10 @@ describe('generated recipe navigation presentation', () => {
     expect(engine.snapshot().sections[0].labelKey).toBeUndefined();
     expect(engine.snapshot().sections[0].items[0].labelKey).toBeUndefined();
 
-    await configure('Ventas');
+    configure('Ventas');
     expect(projectedSales(engine.cookbook(), 'en').label).toBe('Ventas');
     expect(projectedSales(engine.cookbook(), 'es').label).toBe('Ventas');
-    await configure(null);
+    configure(null);
     const resetItem = engine.cookbook();
     expect(projectedSales(resetItem, 'es').label).toBe('Clientes');
     const invalidSectionReset = engine.run({
@@ -275,7 +237,6 @@ describe('generated recipe navigation presentation', () => {
     expect(projectedSales({ ...resetItem, layout }, 'es')).toEqual(
       spanishStock,
     );
-    expect(approvals.request).not.toHaveBeenCalled();
   });
 
   it.each([

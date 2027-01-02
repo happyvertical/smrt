@@ -6,7 +6,10 @@ import {
   loadManifestPath,
   manifestPathForPackageDir,
 } from './cookbook/recipe-index.js';
-import { isValidPackageName } from './docs-knowledge-bundle.js';
+import {
+  findReleaseKnowledgeDir,
+  isValidPackageName,
+} from './docs-knowledge-bundle.js';
 import {
   catalogFromIndex,
   loadLibrary,
@@ -276,7 +279,11 @@ function unavailableRelease(diagnostic: string): ReleaseCatalog {
 }
 
 export function readReleaseCatalog(version: string): ReleaseCatalog {
-  const path = join(packageRoot(), 'dist', 'knowledge', 'catalog.json');
+  const directory = findReleaseKnowledgeDir(packageRoot(), version);
+  if (!directory) {
+    return unavailableRelease('Shipped SMRT catalog is missing or unreadable.');
+  }
+  const path = join(directory, 'catalog.json');
   try {
     const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
     if (!value || typeof value !== 'object' || Array.isArray(value)) {

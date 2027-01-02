@@ -83,7 +83,7 @@ Planned subpaths (desktop) are added as new entries in
   frame variables stripped, only `route`, `method`, `status` tags. Do not widen
   `sanitizeErrorEvent`; the golden-payload tests must stay green.
 - Server init is once per process (a `globalThis` slot, `getServerErrorReporter`;
-  `resetServerErrorReporting` is for tests): `smrt-app-shell` initialises it from
+  `resetServerErrorReporting` is for tests): a host can initialise it from
   `GLITCHTIP_DSN` and a product that also calls it gets the first reporter.
   `reporter.flush` is bounded (default 2 s, never rejects); `installFatalErrorFlush`
   is the crash path (capture, flush, exit 1) and belongs only to a process owner.
@@ -130,7 +130,7 @@ Planned subpaths (desktop) are added as new entries in
   that its sources never mention them. It reuses `createSupportApi` from
   `src/svelte/api.ts` (plain TypeScript, no Svelte).
 - Stay framework-neutral: no Electron or Tauri import, and nothing under
-  `packages/app-shell`, `packages/cli` or `packages/smrt-desktop`.
+  `packages/cli` or `packages/smrt-desktop`.
 - Open (issue #5773 stays open): DSN delivery to builds, the relay `HostedApp`
   and its `support` binding (operator), the update source, and product privacy
   terms matching opt-in only reporting.

@@ -1,10 +1,12 @@
 # Managed llama.cpp runtime
 
-`@happyvertical/smrt-desktop/local-llama` is opt-in in the trusted Node
-sidecar. It exports the managed model catalog, per-platform runtime archive pins,
-and `createManagedLlamaProvider`. New hosts register `LLAMA_MODEL_CATALOG` and
-choose `DEFAULT_LLAMA_MODEL_PACK.target.id`; without a model argument the
-earlier Qwen4 binding is kept.
+Use the target package's `/managed-inference` entry in the trusted Node
+sidecar. For example, `@happyvertical/smrt-macos/managed-inference` exports
+the managed model catalog, the Darwin pin and `createManagedLlamaProvider`.
+See [public imports and migration](../README.md#managed-inference-migration).
+New hosts register `LLAMA_MODEL_CATALOG` and choose
+`DEFAULT_LLAMA_MODEL_PACK.target.id`. Without a model argument the earlier
+Qwen4 binding is kept.
 The packaged control fetches the b13016 Darwin arm64 archive named by
 `LLAMA_DARWIN_ARM64_RELEASE` on first install (below). Other hosts pass the
 absolute directory containing `llama-server` and its release dylibs as
@@ -23,8 +25,8 @@ Offer the provider for use once all pinned files verify and the runtime is quali
 
 ### Packaged desktop connection
 
-The installed product can register the shared managed model control from
-`@happyvertical/smrt-desktop/managed-local-model` after its launcher chooses
+The installed macOS product can register the managed model control from
+`@happyvertical/smrt-macos/managed-inference` after its launcher chooses
 `SMRT_DATA_DIR`. Pass the verified-download SDK adapter to
 `registerPackagedDesktopManagedLocalModel` before importing the web host.
 Registration requires the reserved privileged wrapper signals and fixes the
@@ -234,7 +236,7 @@ an image run. Missing vision capability, insufficient memory or a failed
 startup refuses the request without retrying with just the text. A response
 cut at the output limit raises `LocalIncompleteReplyError`.
 
-Trusted setup code can call `selectLlamaRuntimeArchive(process.platform,
+The shared implementation uses `selectLlamaRuntimeArchive(process.platform,
 process.arch, accelerator)` to select one exact portable runtime archive pack.
 The catalog contains these [b13016 publisher release assets](https://github.com/ggml-org/llama.cpp/releases/tag/b13016)
 at source revision `fac2b1567e5ad734819fb2d30287d7e64721255d`:

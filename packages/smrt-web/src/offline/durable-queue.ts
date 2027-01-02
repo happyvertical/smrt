@@ -37,12 +37,18 @@ export const OUTBOX_DB_VERSION = 1;
 /**
  * Durable lifecycle state of one queued mutation. Deliberately a SUPERSET of
  * the app-observable sync state: `pending` rows are due for (re)send, while
- * `synced`/`failed` are terminal tombstones removed after each drain. The
+ * normal collections drop terminal rows. The shell holds drafts, conflicts
+ * and rejected submissions for explicit review. The
  * app-facing {@link OutboxSyncState} (`pending`/`uploading`/`synced`/`failed`)
  * is derived by the engine — `uploading` is a transient in-flight marker the
  * engine emits, never persisted; this enum is the on-disk truth.
  */
-export type OutboxRowState = 'pending' | 'synced' | 'failed';
+export type OutboxRowState =
+  | 'pending'
+  | 'synced'
+  | 'failed'
+  | 'draft'
+  | 'conflict';
 
 /**
  * One durable outbox row — a single client-authored mutation awaiting replay
@@ -97,6 +103,7 @@ export interface OutboxRow {
 
 /** The fields a caller supplies to {@link DurableOutboxQueue.enqueue}. */
 export interface EnqueueInput {
+  draft?: boolean;
   itemId: string;
   object: string;
   op: SyncApplyOp;
@@ -199,7 +206,7 @@ export class DurableOutboxQueue {
       payload: input.payload,
       baseUpdatedAt: input.baseUpdatedAt,
       ...(input.transport === undefined ? {} : { transport: input.transport }),
-      state: 'pending',
+      state: input.draft ? 'draft' : 'pending',
       attempts: 0,
       nextAttemptAt: 0,
       enqueuedAt: now,
@@ -209,6 +216,56 @@ export class DurableOutboxQueue {
     const seq = await promisifyRequest(store.add(row));
     await awaitTransaction(tx);
     return seq as number;
+  }
+
+  /**
+   * Publish or explicitly discard held work in one transaction. Recheck the
+   * state under the write lock, so a stale discard cannot delete a submission
+   * already published in another view. A pending write may have reached the
+   * server even when it has no receipt yet.
+   */
+  async changeDraft(
+    itemId: string,
+    action: 'publish' | 'discard',
+    signal: AbortSignal,
+  ): Promise<void> {
+    const tx = this.db.transaction(OUTBOX_STORE, 'readwrite');
+    const store = tx.objectStore(OUTBOX_STORE);
+    const rows = await promisifyRequest(
+      store.getAll() as IDBRequest<OutboxRow[]>,
+    );
+    signal.throwIfAborted();
+    const row = rows.find((entry) => entry.itemId === itemId);
+    if (
+      !row ||
+      row.seq === undefined ||
+      (row.state !== 'draft' &&
+        !(
+          action === 'discard' &&
+          (row.state === 'failed' || row.state === 'conflict')
+        ))
+    ) {
+      throw new Error('[smrt-web] Draft is unavailable or already submitted');
+    }
+    if (action === 'publish') {
+      await promisifyRequest(store.put({ ...row, state: 'pending' }));
+    } else {
+      await promisifyRequest(store.delete(row.seq));
+    }
+    await awaitTransaction(tx);
+  }
+
+  /** Count held work without reading private payloads into a status panel. */
+  async draftCounts() {
+    const tx = this.db.transaction(OUTBOX_STORE, 'readonly');
+    const index = tx.objectStore(OUTBOX_STORE).index(OUTBOX_STATE_INDEX);
+    const [draft, pending, conflict, failed] = await Promise.all(
+      ['draft', 'pending', 'conflict', 'failed'].map((state) =>
+        promisifyRequest(index.count(state)),
+      ),
+    );
+    await awaitTransaction(tx);
+    return { draft, pending, conflict, failed };
   }
 
   /**

@@ -224,7 +224,6 @@ async function assertRetiredMatcherRequiresReview(owner, sourceRoot) {
 }
 
 for (const [owner, sourceRoot] of [
-  ['app-shell', 'packages/app-shell/src'],
   ['template-sveltekit', 'packages/template-sveltekit/template/src'],
 ]) {
   test(`a tracked reactivation of the retired ${owner} matcher requires fresh closure evidence`, () =>

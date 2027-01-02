@@ -83,6 +83,10 @@ actor come only from the host, and the host owns cookie origin checks.
   visibility, waiting flag and spend. An answer request key replays only while
   the question is still at the revision that answer produced.
 
+`ProjectInterview` and `ProjectQuestionsAndDecisions` let an agent propose values
+only when a host sets `webmcp` (`proposal-forms.ts`, #6679). Off must render
+exactly as before; nothing may apply, submit or confirm for the person.
+
 Screens (`./svelte/questions`): card, review modal, home stepper and waiting
 list. A host calls `setProjectQuestionsHost({ client, resolveMediaUrl })`, with
 `createProjectQuestionsRestClient({ basePath })` where `rest()` is mounted.

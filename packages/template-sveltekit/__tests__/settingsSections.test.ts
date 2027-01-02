@@ -49,7 +49,7 @@ describe('inference and prompt settings sections', () => {
   });
 
   it('keeps the permission decision on the server, never in the panel', () => {
-    const shared = readFileSync(join(here, '..', 'host', 'settings.ts'), 'utf8');
+    const shared = read('lib/server/inference-settings-page.ts');
     const settings = read('lib/server/settings.ts') + shared;
     // The session's own check is the permission snapshot; the authorizer that
     // gates writes on it lives in smrt-inference's host.

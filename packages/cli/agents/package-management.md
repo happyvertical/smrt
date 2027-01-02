@@ -12,4 +12,4 @@ Implements [ADR 0003](../../../docs/adr/0003-smrt-add-declarative-package-instal
   - Removes `consumer.mount[pkg]`, `<pkg>:*` entries in `consumer.routes`, package-owned `assistant.allowedTools` grants, and `<pkg>` from `consumer.packages`, prunes stale `<pkg>` objects/`smrtDependencies`/`retiredTables` from `.smrt/manifest.json` (and `.smrt/register.js`), and never drops database tables or rows.
 - `smrt doctor --packages [--json]` (`src/commands/doctor-packages.ts`):
   - Reports ADR 0003 drift codes (`package-not-installed`, `manifest-stale-package`, `mount-unknown-page`, `page-missing-route`, `grant-unknown-tool`, `descriptor-invalid`, `descriptor-core-range`, `lockstep-version-drift`, `package-not-consumed`, `tools-not-granted`).
-  - `smrt doctor` recognizes `smrt()` (`@happyvertical/smrt-core/vite`) and `cookbookHostVite()` presets as supplying both `smrtPlugin` and `oxc.decorator`.
+  - `smrt doctor` recognizes `smrt()` (`@happyvertical/smrt-core/vite`) preset as supplying both `smrtPlugin` and `oxc.decorator`.

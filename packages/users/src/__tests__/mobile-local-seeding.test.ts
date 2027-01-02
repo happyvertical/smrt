@@ -1,13 +1,11 @@
 // Exercise the interceptor installed by the actual education mobile host.
 import '../../../education/src/catalog.js';
-/** Full-catalog parity and actual Capacitor query-call counts, backed by SQLite. */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getTestDatabase } from '@happyvertical/smrt-core';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nodeSqlitePlugin } from '../../../smrt-capacitor-app/src/__tests__/helpers/node-sqlite.js';
-import { openCapacitorSqlite } from '../../../smrt-capacitor-app/src/sqlite.js';
 import '../models/index.js';
 import { PermissionCollection } from '../collections/PermissionCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
@@ -20,25 +18,64 @@ afterEach(async () => {
     await rm(directory, { recursive: true, force: true });
 });
 
+// Count the public data operations used by seeding. SQLite gives each
+// savepoint its own handle. Keep those exact handles and let the adapter
+// execute every operation, including nested commits and rollbacks.
+async function countSeedCalls(
+  db: DatabaseInterface,
+  seed: (tx: DatabaseInterface) => Promise<void>,
+) {
+  if (!db.transaction) throw new Error('SQLite transaction required');
+  let calls = 0;
+  async function observe<T>(
+    tx: DatabaseInterface,
+    operation: (handle: DatabaseInterface) => Promise<T>,
+  ): Promise<T> {
+    const methods = [
+      'query',
+      'insert',
+      'get',
+      'list',
+      'update',
+      'upsert',
+      'getOrInsert',
+      'delete',
+      'count',
+      'many',
+      'single',
+      'pluck',
+      'execute',
+    ] as const;
+    const spies = methods.map((method) => vi.spyOn(tx, method));
+    const nested = tx.transaction;
+    if (nested) {
+      tx.transaction = (callback) =>
+        nested((child) => observe(child, callback));
+    }
+    try {
+      return await operation(tx);
+    } finally {
+      tx.transaction = nested;
+      for (const spy of spies) {
+        calls += spy.mock.calls.length;
+        spy.mockRestore();
+      }
+    }
+  }
+  await db.transaction((tx) => observe(tx, seed));
+  return calls;
+}
+
 async function seed(bulkCreates: boolean, rollback = false) {
   const directory = await mkdtemp(join(tmpdir(), 'smrt-local-seed-'));
   directories.push(directory);
-  const schema = await getTestDatabase({
+  const db = await getTestDatabase({
     type: 'sqlite',
     url: join(directory, 'family.db'),
   });
-  await schema.close?.();
-  const plugin = nodeSqlitePlugin(directory);
-  const originalQuery = plugin.query.bind(plugin);
-  let calls = 0;
-  plugin.query = async (options) => {
-    calls++;
-    return originalQuery(options);
-  };
-  const db = await openCapacitorSqlite({ profileId: 'family', plugin });
   try {
     const run = () =>
-      db.transaction(async (tx) => {
+      countSeedCalls(db, async (tx) => {
         const roles = await RoleCollection.create({ db: tx });
         await roles.seedSystemRoles({ seedPermissions: true, bulkCreates });
         if (rollback) throw new Error('caller interrupted');
@@ -58,9 +95,7 @@ async function seed(bulkCreates: boolean, rollback = false) {
       }
       rollback = false;
     }
-    calls = 0;
-    await run();
-    const firstCalls = calls;
+    const firstCalls = await run();
     const permissions = (
       await db.query(
         'SELECT slug, name, description, category FROM permissions ORDER BY slug',
@@ -86,9 +121,7 @@ async function seed(bulkCreates: boolean, rollback = false) {
         "SELECT r.slug AS role, p.slug AS permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id JOIN _smrt_changes c ON c.table_name = 'role_permissions' AND c.row_id = rp.id AND c.operation = 'create' ORDER BY r.slug, p.slug",
       )
     ).rows;
-    calls = 0;
-    await run();
-    const retryCalls = calls;
+    const retryCalls = await run();
     expect(
       (
         await db.query(
@@ -106,12 +139,12 @@ async function seed(bulkCreates: boolean, rollback = false) {
       trackedGrants,
     };
   } finally {
-    await db.close();
+    await db.close?.();
   }
 }
 
 describe('local bulk role seeding', () => {
-  it('keeps the full catalog, role matrix and per-row change records with fewer bridge calls', async () => {
+  it('keeps the full catalog, role matrix and per-row change records with fewer SQLite operations', async () => {
     const ordinary = await seed(false);
     const bulk = await seed(true);
     expect(bulk.permissions).toEqual(ordinary.permissions);
@@ -121,10 +154,15 @@ describe('local bulk role seeding', () => {
       bulk.permissions.map(({ slug }) => ({ slug })),
     );
     expect(bulk.trackedGrants).toEqual(bulk.grants);
+    expect(ordinary.firstCalls).toBeGreaterThanOrEqual(
+      ordinary.permissions.length + ordinary.grants.length,
+    );
+    expect(bulk.firstCalls).toBeGreaterThan(bulk.retryCalls);
+    expect(bulk.retryCalls).toBeGreaterThan(0);
     expect(bulk.firstCalls).toBeLessThan(ordinary.firstCalls / 3);
     expect(bulk.retryCalls).toBeLessThan(100);
     process.stdout.write(
-      `Local seeding bridge query calls: ${JSON.stringify({
+      `Local seeding SQLite API calls: ${JSON.stringify({
         ordinary: ordinary.firstCalls,
         bulk: bulk.firstCalls,
         retry: bulk.retryCalls,

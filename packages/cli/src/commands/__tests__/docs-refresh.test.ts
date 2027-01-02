@@ -346,7 +346,7 @@ package_version: 0.0.1
 | Background work and retries | [background-work](/intents/background-work.md) | [smrt-core](/components/smrt-core.md) | \`withBackgroundJobs\` | \`import:bullmq\` |
 `;
 
-  function member(name: string, withCli: boolean): string {
+  function member(name: string, withCli: boolean, legacy = true): string {
     const dir = join(root, 'apps', name);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'package.json'), `{"name":"${name}"}`);
@@ -369,8 +369,17 @@ package_version: 0.0.1
     );
     if (withCli) {
       const cli = join(hv, 'smrt-cli');
-      const intents = join(cli, 'dist', 'knowledge', 'intents');
+      const provider = legacy
+        ? cli
+        : join(cli, 'node_modules', '@happyvertical', 'smrt-dev-mcp');
+      const intents = join(provider, 'dist', 'knowledge', 'intents');
       mkdirSync(intents, { recursive: true });
+      if (!legacy) {
+        writeFileSync(
+          join(provider, 'package.json'),
+          '{"name":"@happyvertical/smrt-dev-mcp","version":"2.0.0"}',
+        );
+      }
       writeFileSync(
         join(cli, 'package.json'),
         '{"name":"@happyvertical/smrt-cli","version":"2.0.0"}',
@@ -381,10 +390,10 @@ package_version: 0.0.1
     return dir;
   }
 
-  function consumerWorkspace(): void {
+  function consumerWorkspace(legacy = true): void {
     writeFileSync(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - apps/*\n');
     mkdirSync(join(root, 'packages'), { recursive: true });
-    member('web', true);
+    member('web', true, legacy);
     member('api', false);
     // Checkout-shaped inputs a consumer happens to have.
     mkdirSync(join(root, 'docs', 'knowledge', 'intents'), { recursive: true });
@@ -399,8 +408,11 @@ package_version: 0.0.1
   const framework = () =>
     readFileSync(join(root, '.agents', 'smrt-framework.md'), 'utf-8');
 
-  it('never embeds the consumer AGENTS.md or checkout inputs; reruns are byte-identical', async () => {
-    consumerWorkspace();
+  it.each([
+    true,
+    false,
+  ])('uses published intent pages and is byte-identical on rerun (legacy = %s)', async (legacy) => {
+    consumerWorkspace(legacy);
     const refresh = () =>
       refreshAgentDocs({ cwd: root, mode: 'write', log: sinks().log });
 

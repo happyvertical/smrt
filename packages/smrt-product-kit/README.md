@@ -195,7 +195,7 @@ You pass in the SDK you already use (`@sentry/sveltekit`, `@sentry/node`,
 `@sentry/browser`), so the kit adds no dependency.
 
 `initServerErrorReporting` initialises at most once per process: a second call
-(for example after `@happyvertical/smrt-app-shell` already did it from
+(for example after another module already initialized the reporter from
 `GLITCHTIP_DSN`) returns the first reporter and does not touch the SDK again.
 `reporter.flush(timeoutMs = 2000)` sends queued reports, bounded, never rejects.
 `installFatalErrorFlush(reporter)` answers an uncaught exception by reporting

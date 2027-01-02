@@ -28,7 +28,7 @@ final class SampleModel: ObservableObject {
     let barcodeScanner = DataScannerBarcodeScanner()
     let deviceAdapter = IOSDeviceCapabilityAdapter()
     let languageModel = FoundationModelsLanguageModel()
-    let evidenceAdapter = IOSEvidenceCaptureAdapter()
+    let evidenceAdapter = IOSEvidenceCaptureAdapter(locationEnabled: true)
     private let hasher = CryptoKitSha256Hasher.shared
 
     @Published var shell: MobileShellState

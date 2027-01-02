@@ -1779,8 +1779,11 @@ $effect(() => {
             {#each visibleColumns as resolvedColumn (resolvedColumn.column.id)}
               {@const column = resolvedColumn.column}
               {@const value = getCellValue(row, column)}
-              <td role={cardsRole('cell')}
+              <svelte:element this={column.rowHeader ? 'th' : 'td'}
+                role={cardsRole(column.rowHeader ? 'rowheader' : 'cell')}
+                scope={column.rowHeader ? 'row' : undefined}
                 class="smrt-data-table__cell {column.className ?? ''}" data-smrt-part="cell"
+                class:smrt-data-table__cell--row-header={column.rowHeader}
                 data-label={phoneLayout === 'cards' ? column.label : undefined}
                 class:smrt-data-table__cell--pinned-start={resolvedColumn.pin === 'start'}
                 class:smrt-data-table__cell--pinned-end={resolvedColumn.pin === 'end'}
@@ -1802,7 +1805,7 @@ $effect(() => {
                 {:else}
                   {value ?? ''}
                 {/if}
-              </td>
+              </svelte:element>
             {/each}
           </tr>
           {#if expandedContent && isExpanded}
@@ -2370,6 +2373,12 @@ $effect(() => {
   }
   .smrt-data-table__cell {
     vertical-align: middle;
+  }
+  /* A `rowHeader` column's `<th>` looks like every other body cell: drop the
+  user agent's bold and centring. Zero specificity, so anything else wins. */
+  :where(.smrt-data-table__cell--row-header) {
+    font-weight: inherit;
+    text-align: inherit;
   }
   .smrt-data-table__cell--pinned-start,
   .smrt-data-table__cell--pinned-end {

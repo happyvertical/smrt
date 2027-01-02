@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Upload notification text adapted from happyvertical/smrt#6667. -->
+<resources>
+    <string name="smrt_upload_channel_name">Uploads</string>
+    <string name="smrt_upload_notification_title">Uploading media</string>
+    <string name="smrt_upload_notification_waiting">Waiting to upload</string>
+</resources>

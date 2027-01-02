@@ -284,84 +284,12 @@ describe('copyTemplate', () => {
         cwd: isolatedDir,
         encoding: 'utf8',
       });
-      const vitestOutput = execFileSync(vitestBin, ['run'], {
+      const vitestOutput = execFileSync(vitestBin, ['run', '--reporter=verbose'], {
         cwd: isolatedDir,
         encoding: 'utf8',
       });
       expect(vitestOutput).toContain('objects.test.ts');
       expect(vitestOutput).toContain('1 passed');
-    } finally {
-      rmSync(isolatedDir, { recursive: true, force: true });
-    }
-  }, 60_000);
-
-  it('passes biome check, biome format, and vitest run in a merged cookbook-template scaffold', () => {
-    const isolatedDir = mkdtempSync(
-      join(realpathSync(tmpdir()), 'smrt-cookbook-quality-'),
-    );
-    try {
-      copyTemplate(isolatedDir, { name: 'my-cookbook-app', overwrite: true });
-
-      const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-      const repoRoot = join(packageRoot, '..', '..');
-
-      // Mirror `smrt:bundle-cookbook-template` in packages/cli/vite.config.ts:
-      // overlay cookbook-template onto the canonical template and drop the
-      // base template's src/lib/objects barrel.
-      cpSync(join(packageRoot, 'cookbook-template'), isolatedDir, {
-        recursive: true,
-        force: true,
-      });
-      rmSync(join(isolatedDir, 'src', 'lib', 'objects'), {
-        recursive: true,
-        force: true,
-      });
-
-      const pkgNodeModules = join(packageRoot, 'node_modules');
-      const destNodeModules = join(isolatedDir, 'node_modules');
-      const destScopeDir = join(destNodeModules, '@happyvertical');
-      mkdirSync(destScopeDir, { recursive: true });
-
-      for (const entry of readdirSync(pkgNodeModules)) {
-        if (entry.startsWith('.') || entry === '@happyvertical') continue;
-        symlinkSync(join(pkgNodeModules, entry), join(destNodeModules, entry));
-      }
-      const pkgScopeDir = join(pkgNodeModules, '@happyvertical');
-      if (existsSync(pkgScopeDir)) {
-        for (const entry of readdirSync(pkgScopeDir)) {
-          symlinkSync(join(pkgScopeDir, entry), join(destScopeDir, entry));
-        }
-      }
-      if (!existsSync(join(destScopeDir, 'smrt-vitest'))) {
-        symlinkSync(
-          join(repoRoot, 'packages', 'vitest'),
-          join(destScopeDir, 'smrt-vitest'),
-        );
-      }
-      if (!existsSync(join(destScopeDir, 'smrt-core'))) {
-        symlinkSync(
-          join(repoRoot, 'packages', 'core'),
-          join(destScopeDir, 'smrt-core'),
-        );
-      }
-
-      const biomeBin = join(repoRoot, 'node_modules', '.bin', 'biome');
-      const vitestBin = join(pkgNodeModules, '.bin', 'vitest');
-
-      execFileSync(biomeBin, ['check', '.'], {
-        cwd: isolatedDir,
-        encoding: 'utf8',
-      });
-      execFileSync(biomeBin, ['format', '.'], {
-        cwd: isolatedDir,
-        encoding: 'utf8',
-      });
-      const vitestOutput = execFileSync(vitestBin, ['run'], {
-        cwd: isolatedDir,
-        encoding: 'utf8',
-      });
-      expect(vitestOutput).toContain('waiting.test.ts');
-      expect(vitestOutput).toContain('2 passed');
     } finally {
       rmSync(isolatedDir, { recursive: true, force: true });
     }

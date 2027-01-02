@@ -55,6 +55,14 @@ await series.create({
 });
 ```
 
+### Event metadata
+
+When a row omits metadata or contains SQL `NULL`, `Event.getMetadata()`
+returns `{}`. Saving unrelated changes leaves the stored `NULL` intact.
+This also applies to subclasses that share the events table. Use
+`setMetadata()` to replace the record or `updateMetadata()` to merge fields.
+The setter requires a plain JSON object.
+
 ### All-day events, time zones, and recurrence expansion
 
 `Event.allDay` marks whole-day events (`startDate` is local midnight of the

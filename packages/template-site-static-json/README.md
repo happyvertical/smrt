@@ -19,7 +19,7 @@ tesseract.js.
 
 ## Usage
 
-> **Bootstrap note:** `smrt gnode create` is deprecated along with the unimplemented `@happyvertical/smrt-gnode` federation stubs. For standard smrt SvelteKit applications, initialize an existing SvelteKit app with `smrt init` or scaffold from a starter blueprint with `smrt cookbook apply`. To generate this static JSON reader template directly, use `smrt app:create`:
+> **Bootstrap note:** `smrt gnode create` is a deprecated alias for `smrt app:create`. For standard smrt SvelteKit applications, initialize an existing SvelteKit app with `smrt init` or scaffold from a starter blueprint with `smrt cookbook apply`. To generate this static JSON reader template directly, use `smrt app:create`:
 
 ```bash
 smrt app:create my-town-site --template site-static-json \

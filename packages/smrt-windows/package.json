@@ -1,0 +1,64 @@
+{
+  "name": "@happyvertical/smrt-windows",
+  "version": "0.83.4",
+  "description": "Package a standalone smrt application for Windows",
+  "author": "HappyVertical",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "CLAUDE.md",
+    "dist",
+    "AGENTS.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "import": "./dist/host.js"
+    },
+    "./local-inference": {
+      "types": "./dist/local-inference.d.ts",
+      "import": "./dist/local-inference.js"
+    },
+    "./managed-inference": {
+      "types": "./dist/managed-inference.d.ts",
+      "import": "./dist/managed-inference.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "clean": "rm -rf dist",
+    "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
+    "prepack": "node ../../scripts/prepack-package.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@happyvertical/smrt-desktop": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.6",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/happyvertical/smrt.git",
+    "directory": "packages/smrt-windows"
+  }
+}

@@ -408,45 +408,19 @@ shards uneven and never drops a package.
 Integration suites (#6348): a test that boots a real worker or server, installs
 and builds, or replays a pipeline is named `*.integration.test.ts`. The
 package's `vitest.config.ts` excludes the suffix and
-`vitest.integration.config.ts` includes only it. Where CI runs them: `smrt-cli`,
-`smrt-bundle-gate` and `smrt-app-shell` list `test:integration` in
+`vitest.integration.config.ts` includes only it. `smrt-bundle-gate` and
+`smrt-cli` list `test:integration` in
 `SPLIT_TEST_UNITS`, so it is its own shard unit and runs whenever the package's
 `test` is selected; `smrt-core` runs `test:integration:boot` in
 `affected-core-integration` / `test-core-integration` (no coverage blob, so its
 lines no longer count toward the core coverage gate); `smrt-template-sveltekit`
 runs them as their own config run inside the M5 gate parts.
 
-A package in `SPLIT_TEST_UNITS` (today `smrt-app-shell`) is scheduled as
-separate unit tasks instead of one `test` task (#5647). Its `test` script
-chained four Vitest configs for 1049 to 1462 s, longer than any shard's
-balanced share, so it fixed the critical path of `affected-package-tests` and
-`test-packages`. The units are hard-coded scripts, because Turbo hands `--`
-args only to the last command of an `&&` chain and to every package in one
-run: `test:unit:1of2` and `test:unit:2of2` (the default config, `vitest run
---shard=1/2` and `2/2`) and `test:configs` (the pglite, dom and packed
-configs). Each is registered in `turbo.json` exactly like `test`. The selectors
-print `<package>#<task>` ids (for example `@happyvertical/smrt-app-shell#test:configs`)
-and both workflow steps run `xargs -r pnpm turbo run --concurrency=2`, so a
-split package never runs its plain `test` beside its units. `pnpm test` in the
-package stays the local aggregate. Splitting the default config with `--shard`
-was safe because a shuffled-file run (`--sequence.shuffle.files`) of that
-config passed; if files turn order-dependent, split by config only.
-`scripts/app-shell-test-units.test.mjs` fails when a config in the `test`
-script is run by no unit, when the `--shard` units do not cover `1..n`, or when
-a unit is missing from `turbo.json` or the weight table. A unit with no test
-files fails (`passWithNoTests` stays off).
-The units run side by side and each begins with `svelte-kit sync`, so
-`packages/app-shell/turbo.json` makes every one depend on `sync:kit`: one sync
-writes `.svelte-kit` first and the units' own syncs find it unchanged (#6645).
-
 `balanceShards` keeps units of one package on different shards while a shard
 without a sibling exists. With fewer shards than units (a narrow affected
 closure), siblings share a shard and `turbo run --concurrency=2` runs them at
-once in the package directory. That is safe: running `test:unit:2of2` and
-`test:configs` concurrently through Turbo passed locally with unchanged counts
-(83 files and 760 tests, then 64 files and 617 tests), because each
-unit uses its own temp directories and in-process databases, and
-`svelte-kit sync` only rewrites the same generated files.
+once in the package directory. Each unit must use its own temporary
+directories and in-process databases.
 
 `Merge Group Fail Fast` runs for merge groups only. `Required CI` reports when
 every job has finished, so a group that failed in its first minute used to hold
@@ -468,7 +442,11 @@ aggregate.
 
 Coverage Gate is two jobs (#5648). `Coverage Gate` measures every touched
 tiered package except core (`check-coverage.mjs --exclude core`) and starts as
-soon as `build` finishes. `Coverage Gate (core)` does not re-run the core suite
+soon as `build` finishes. It asks the same gate for the non-core list with
+`--exclude core --list-checked` before setup. When the list is empty, the job
+still sets up Node and pnpm and checks the workspace policy. It skips the
+dependency install, cache setup and workspace build. A failed selection fails
+the job. `Coverage Gate (core)` does not re-run the core suite
 (that repeat was 1063 s and 1205 s in two sampled merge groups, nearly the
 whole critical path). The core shards run `vitest run --shard=i/3 --coverage
 --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-i-3.json`
@@ -686,15 +664,8 @@ read-only token. There is no enabling variable.
   off one shard when more than one exists; `core`'s `test:postgres` stays the
   local aggregate (real PostgreSQL, then PGlite) and is never scheduled in CI.
   An affected list from a merge group matches units on their owning package,
-  so an affected `core` runs both halves. `app-shell` is three units (#5664),
-  `test:postgres:1of3` to `3of3`: its 12 files as three hard-coded file lists
-  (`postgres-drafts` alone, 393 s of a 822 s run; `store-in-swap` and six
-  small files; the other four), each through `run-with-ci-postgres.mjs` on its
-  own database. Each file builds and drops its own schemas and roles, so none
-  needs another's tables. `scripts/app-shell-postgres-units.test.mjs` pins that
-  the lists are exactly `POSTGRES_SUITES` in `vitest.postgres.config.ts`, each
-  file once: a new suite file must join a unit. Its `test:postgres` stays the
-  local aggregate. Every job retains
+  so an affected `core` runs both halves.
+  Every job retains
   `--concurrency=2 --continue --summarize`,
   run every selected package even after one fails, and
   `scripts/postgres-lane-summary.mjs` writes a per-unit table (every Turbo run

@@ -110,6 +110,15 @@ values and hidden columns are omitted from serialized results.
   `useControlRegistration`. It only stages proposals; the review panel shows
   plain field labels and a person applies them. The rich Form forwards native
   form attributes and takes SvelteKit's `enhance` as a prop.
+- A page that keeps its own `<form>` can wrap only the fields in `FormScope`,
+  also exported from `@happyvertical/smrt-svelte/web`, and leave its submit
+  button outside. `ProjectInterview` and `ProjectQuestionsAndDecisions` do this
+  when a host sets their `webmcp` prop.
+- When an agent's proposal is staged and its review is out of sight, `Form` and
+  `FormScope` open the closed `<details>` around it, scroll to it and announce
+  it. Focus never moves, and `prefers-reduced-motion` stops the animation. Set
+  `revealProposals={false}` to turn this off. An app with a sticky header sets
+  `--smrt-staged-control-review-scroll-margin` to the header's height.
 - `useListSurface` mirrors a rendered list (with a `find` text lookup over
   searchable columns), `useLinkSurface` makes a menu or tab row navigable,
   and `useStepSurface` lets an agent move a wizard forward — revealing, never
@@ -202,6 +211,125 @@ exposed. Unlike generated tools, a bespoke tool never receives the
 `namespace` prefix and is never counted against `maxTools` — a component
 author already chose a stable name, and budgeting one intent against a shared
 generated-tool set could make an unrelated tool fail to register.
+
+### Ask the person before a tool acts
+
+A tool that changes something without a form to review should ask first.
+`ConfirmGate` from `@happyvertical/smrt-ui/feedback` shows the action, its
+target and any details, and resolves `true` only when the person allowed it
+with their own click or key press:
+
+```ts
+const allowed = await gate.ask({
+  action: 'Archive project',
+  target: project.name,
+  confirmLabel: 'Archive',
+  signal,
+});
+```
+
+Script clicks do not count, and a request on screen is never replaced by
+another. Write `action`, `target` and `details` from the page's own data, not
+from the agent's description of what it is doing.
+
+### A form action as a confirmed tool
+
+`PageActionTools` from `@happyvertical/smrt-svelte/web` offers a SvelteKit
+page's own form actions to the agent. The person confirms each call on the
+page, and the call posts to the action the page's button posts to, so it has
+the signed-in person's authority and the same server checks. smrt-svelte does
+not import SvelteKit; the app passes its functions in:
+
+```svelte
+<script lang="ts">
+  import { applyAction, deserialize } from '$app/forms';
+  import { goto, invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import {
+    PageActionError,
+    PageActionTools,
+    type PageActionTool,
+  } from '@happyvertical/smrt-svelte/web';
+
+  let { data } = $props();
+
+  const tools: PageActionTool[] = $derived([
+    {
+      name: 'remove_section',
+      description: 'Remove a section of the plan on this page.',
+      action: '?/remove',
+      args: {
+        section: {
+          label: 'Section',
+          choices: data.sections.map((row) => ({ value: row.id, label: row.title })),
+        },
+      },
+      confirm: { action: 'Remove section', label: 'Remove', destructive: true },
+      plan: ({ section }) => {
+        const row = data.sections.find((candidate) => candidate.id === section);
+        if (!row) throw new PageActionError('not_found', 'No such section.');
+        return { target: row.title, fields: { id: row.id, version: row.version } };
+      },
+    },
+  ]);
+
+  const kit = {
+    deserialize,
+    applyAction,
+    invalidateAll,
+    goto,
+    pageData: () => page.data,
+  };
+</script>
+
+<PageActionTools {tools} {kit} />
+```
+
+What a call does, in order:
+
+1. Checks the arguments. An unknown argument, or a value that is not one of the
+   page's choices, is refused before anyone is asked.
+2. Asks the person. Pass `ask` to use a `ConfirmGate` the page already has.
+3. Loads the page's data again and runs `plan` again. If the tool is gone, the
+   path or scope changed, or anything the person saw or agreed to post differs,
+   the call ends with `conflict` and nothing is posted. Return every version and
+   amount the form posts from `plan`, so this check can see them.
+4. Posts to the action, on the page's own origin only.
+5. Refreshes the page, shows the result there, and returns
+   `{ "status": "done" }`. The action's data never reaches the agent.
+
+The result is shown where the person's own click would show it: on the page the
+action belongs to. For another route's action, or one that drops the page's
+query, that means going there, as kit's `enhance` does; repeat the query in
+`action` (`?tab=plan&/remove`) to stay. If the scope changed during the post, or
+the person already left for a redirect or another route, the page is left alone.
+The agent still gets the true outcome.
+
+The confirm closes as refused, and nothing is posted, when the tool's
+registration ends while it is open: a Provider policy drops it, its schema
+changes, or the tool or the page goes away.
+
+Keep record text out of `description` and argument names. A choice's `label` is
+shown to the person and is never put in the tool's schema.
+
+| Option | Use |
+| --- | --- |
+| `idempotent` | The form posts a one-time key. Each confirmed call gets its own. |
+| `failure(data)` | The action answers 200 when the work itself failed. |
+| `redirected(location)` | A redirect to this place means it worked. Without it a redirect is reported as `redirected`, an unknown outcome. |
+| `method` | A JSON `POST` or `PATCH` to `action`; `plan` returns `json`. Each call sends an `idempotency-key` header. |
+| `reload` (component) | The page fetches its own records and must read them again. |
+| `scope`, `scopeHeaders`, `isScopeConflict` (component) | Another tab can change who the page acts for, such as a workspace. The scope is compared before and after the confirm and can be named to the server, which can refuse too. |
+
+A failed call throws `PageActionError` with `code`, `status` and `message`, the
+same fields as smrt-app-mcp's `HostOperationError`: `invalid_request`,
+`forbidden`, `not_found`, `conflict`, `cancelled_by_person`, `cancelled`,
+`redirected` or `operation_failed`. The message is the text a `fail()` gave the
+person under a key ending in `message` or `error`; keep it safe to disclose.
+
+These tools register without a Provider policy. If an ancestor Provider sets
+`webmcp.effects`, that policy wins: one without `destructive` drops the tools
+whose confirm is destructive.
 
 ## The in-page assistant sees the same tools
 

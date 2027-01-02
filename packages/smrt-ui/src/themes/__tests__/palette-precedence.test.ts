@@ -7,8 +7,8 @@
  * jsdom does not resolve custom-property cascades, so this pins the order the
  * way the browser decides it: by computing selector specificity (and
  * `!important` / inline) from the generated CSS, with the rules in either
- * source order. The product accent selector below is app-shell's, verbatim
- * (`packages/app-shell/src/lib/ui/accent.ts`); app-shell cannot be edited
+ * source order. The product accent selector below is the framework product accent helper's
+ * (`packages/smrt-svelte/src/components/onboarding/product-accent.ts`); the helper cannot be edited
  * from smrt-ui, so the ladder is pinned against the selector it ships today.
  */
 import { readFileSync } from 'node:fs';
@@ -118,7 +118,7 @@ describe('the specificity helper', () => {
   });
 });
 
-/** app-shell's accent rule for a scheme, as shipped (accent.ts `accentCss`). */
+/** The product accent rule for a scheme, as shipped (accent.ts `accentCss`). */
 const accentSelectors = (scheme: 'light' | 'dark') => [
   `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors])`,
   `:root[data-color-scheme='${scheme}']:not([data-theme])`,

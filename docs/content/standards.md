@@ -68,27 +68,17 @@ packages/<name>/
 
 ### Non-TypeScript packages
 
-`packages/smrt-mobile` (Kotlin Multiplatform), `packages/smrt-android`
-(Android/Compose), `packages/smrt-ios` (SwiftUI/XcodeGen), and
-`packages/smrt-ios-cloud-session` (SwiftPM) are the monorepo's private native
-non-TypeScript packages (ADR 0001). They keep the workspace wrapper surface
-(`package.json`, `AGENTS.md`, `CLAUDE.md` shim, `README.md`) but are exempt —
-via the `NON_TYPESCRIPT_PACKAGES` set in `scripts/check-standards.mjs` — from
-the TypeScript-specific requirements: no `vitest.config.ts` and no vitest
-`test`/`test:watch` scripts (their tests are Gradle/kotlin.test and Swift
-XCTest, run by the `.github/workflows/mobile.yml` lane), no `typecheck` script
-(the Kotlin/Swift compilers typecheck), and no `dist` in `files` (nothing
-publishes to npm: `private: true`, Maven/SPM publishing deferred per the ADR
-0001 Phase 0 decision record; because they are `private: true`, they are
-excluded from `.changeset/config.json`'s npm fixed release group as enforced by
-`scripts/check-standards.mjs`). Their always-on structural gates are
-`validate:shell` / `validate:android` / `validate:ios`, wired as each package's
-`build` script.
-
-`packages/smrt-android-host` and `packages/smrt-capacitor-session` are also in
-`NON_TYPESCRIPT_PACKAGES`: they publish native/ESM host tooling (`private: false`,
-coordinated in `.changeset/config.json`) while their Kotlin/Java builds run in
-`mobile.yml` and `validate-plugin.mjs`.
+`packages/smrt-mobile` combines internal mobile contracts with the legacy
+Kotlin Multiplatform foundation. `packages/smrt-ios` provides a SwiftPM
+platform product and the legacy XcodeGen sample. Their npm workspaces are
+private. `packages/smrt-android` publishes its Android build tool, app template,
+and browser client. `packages/smrt-capacitor-session` publishes a native Java
+plugin. These native-toolchain packages qualify for the test and configuration
+exceptions in `NON_TYPESCRIPT_PACKAGES` in `scripts/check-standards.mjs`.
+The structural validators run on the normal build path. Android also builds
+its client declarations and runs Vitest with a T2 line floor for its Node
+tooling. Native builds, lint and unit tests run through
+Gradle or SwiftPM in `.github/workflows/mobile.yml`.
 
 ### Forbidden at any package root or src
 
@@ -346,7 +336,7 @@ its siblings.
   - `*.optional.test.ts` — requires external APIs, skipped in CI
 - **Build output is not a test input**: `smrtVitestPlugin()` excludes `**/dist/**` and `**/.svelte-kit/**` in the root and inline test projects, retaining Vitest defaults and consumer exclusions. Independent projects keep their own custom filters; root filters follow Vitest's explicit `extends` inheritance.
 - **Test location**: tests live under `src/__tests__/`. Colocated tests are deprecated; do not introduce new ones.
-- **Minimum**: every published package has at least one unit test. Stub packages (e.g. `gnode`) document why they don't and link to the implementation issue.
+- **Minimum**: every published package has at least one unit test. Stub packages document why they don’t and link to the implementation issue.
 - **Templates**: at least one Playwright e2e verifying `pnpm scaffold` works end-to-end.
 - **`testTimeout`**: 30s default; raise per-test if a specific case needs longer; raise the package default only with documented reason (`users` is at 60s for legitimate reasons).
 
@@ -637,9 +627,9 @@ a package's `files` allowlist.
 This is **opt-in**, not the default. Most packages are library-only. To opt in, the package must:
 
 - Add `src/{lib,app,federation}/`
-- Add `federation.config.ts`, `index.html`
+- Add `index.html` for the standalone entry
 - Add scripts `dev:standalone`, `dev:federation`, `build:app`, `build:federation`
-- Use a hand-written `vite.config.ts` (not `createPackageConfig`)
+- Configure federation mode in a hand-written `vite.config.ts` (not `createPackageConfig`)
 - Document in its `AGENTS.md` why it needs all three modes
 
 Don't scaffold federation/standalone for a package unless there's a real consumer. `commerce`, `ads`, `affiliates`, `ledgers`, `analytics` — currently library-only — should stay that way.
@@ -895,7 +885,11 @@ The `model` scan is shared with `check-direct-model-construction.mjs`
 
 ## 12. Upstream package graduation standard
 
-Every new domain feature or vertical workflow **starts in the downstream application** (`L0`/`L1`). Code graduates into `packages/*` only along the ratified `L0`–`L4` ladder:
+Apply [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md) to new packages and extensions of existing ones. Start with the product. A reusable module can remain in the app or its published SDK indefinitely. Consumer count alone never establishes framework ownership.
+
+Only the [six platform packages](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md#platform-packages) own platform integration. Reject competing public hosts, new uses of retiring packages and new Capacitor dependencies in platform targets. Keep `smrt-mobile` internal to Android and iOS and `smrt-desktop` internal to Windows, macOS and Linux. Applications target a platform directly. Downstream migration does not gate removal.
+
+Record the independent framework or domain contract and why an application or its SDK cannot own it. For a new package put that evidence in `graduation.frameworkReason`, separate from the reason for declining the nearest existing package. This is required even with a consumer exemption.
 
 | Level | Location | Consumer & Boundary Bar |
 |---|---|---|
@@ -907,7 +901,7 @@ Every new domain feature or vertical workflow **starts in the downstream applica
 
 ### Mandatory 8-gate upstream admission checklist
 
-Every new `packages/<name>` directory requires an approved issue/RFC and a non-grandfathered `kind: "package"` record in `surface-ledger.json` carrying `summary` and `graduation: { tier, owners, consumers, consumerExemption?, coverageWaiver? }` (enforced and cross-checked against `scripts/coverage-policy.json` in CI by `scripts/check-new-surface.mjs`):
+Every new `packages/<name>` directory requires an approved issue/RFC and a non-grandfathered `kind: "package"` record in `surface-ledger.json` carrying `summary` and `graduation: { frameworkReason, tier, owners, consumers, consumerExemption?, coverageWaiver? }` (enforced and cross-checked against `scripts/coverage-policy.json` in CI by `scripts/check-new-surface.mjs`):
 
 1. **Multi-consumer proven reuse**: Used by at least **2 independent consuming applications** in production (or 1 production app + 1 non-catalog in-repo package dependency; `bundle-gate` and `planner` do **not** count), proven across at least 2 downstream releases (unless an explicit architectural `consumerExemption` is recorded and approved).
 2. **Non-duplication & ownership proof**: Intent index (`docs/knowledge/intents/index.md`) and `surface-ledger.json` (`nearest` + `reason`) prove no existing package can own the capability.
@@ -931,7 +925,7 @@ Do **not** admit (and schedule extraction or deprecation for existing packages t
 
 ## 13. Downstream application module organization & extraction
 
-Standard code-first smrt applications (see [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) and [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md)) use `smrt.config.ts` + TypeScript as their ongoing project definition (`*.cookbook.json` is reserved for initial scaffolding or explicit `cookbookHost` runtime mode) and structure local capabilities under `src/lib/modules/<domain>/`:
+Applications own their TypeScript and configuration after generation. Cookbooks are design-time inputs only. The following module organization is a suggested convention. Products may publish their own SDKs and choose a different layout.
 
 - **`src/lib/objects/index.ts` (scanned barrel)**: Re-exports all local and module `@smrt()` models and collections so the smrt Vite scanner and `smrtVitestPlugin()` discover one deterministic object graph.
 - **`src/lib/objects/overrides/` (same-name app subclasses)**: Downstream tightening of upstream models (e.g., `class AppCustomer extends Customer` re-exported as `Customer`) preserving upstream table identity and `CONFIG_REQUIRED_FIELD_LOOSENED` safety.
@@ -944,7 +938,7 @@ Standard code-first smrt applications (see [`PROJECT_REQUIREMENTS.md`](./PROJECT
 
 ### Clean extraction protocol (L1 → L2/L3)
 
-When a downstream module meets the [§12](#12-upstream-package-graduation-standard) multi-consumer bar:
+After [§12](#12-upstream-package-graduation-standard) ownership and admission review approves extraction:
 
 1. **Freeze behavioral & minimal-row tests** in `src/lib/modules/<domain>/__tests__/`.
 2. **Relocate the module intact** into `packages/<domain>/src/` (or merge into an existing upstream owner). Because `models/` and `services/` avoided `$app/*`/`$env/*` and used `@crossPackageRef`, domain logic transfers without rewrite.
@@ -978,7 +972,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 | Rule | Status | Gate / Mechanism |
 |---|---|---|
 | Node `>=26.0.0`, pnpm `>=11.13.1`, Vite 8 + `oxc.decorator`, lockstep semver `^0.81.x` (`workspace:*` forbidden) | **Enforced** (templates) / **Advisory** (external) | `scripts/verify-template-packed-exports.test.mjs`, [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
-| `smrt.config.ts` + TS as ongoing definition; `*.cookbook.json` for initial scaffold; `cookbookHost` opt-in only | **Advisory** (ratified architecture) | [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md), [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
+| Application-owned composition, one app per platform shell, design-time cookbooks | **Progressive ratchet** for known dependencies, review for behavior | [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md), `pnpm check:new-surface` |
 | `vitest.config.ts` with `smrtVitestPlugin()`, `*.test.ts` + `*.spec.ts`, matching `testTimeout === hookTimeout`, `biome.json`, and `test`/`lint`/`format-check` scripts | **Enforced** (templates) / **Advisory** (external) | [`TESTING_STANDARD.md`](https://github.com/happyvertical/smrt/blob/main/TESTING_STANDARD.md), `packages/template-sveltekit/template/` |
 | Local features isolated in `src/lib/modules/<domain>/` with zero `$app/*` / `$env/*` in models/services and `src/lib/objects/index.ts` barrel | **Enforced** (`smrt doctor --check`) | `smrt doctor --check`, `smrt-dev-mcp` `review-smrt-project`, [§13](#13-downstream-application-module-organization--extraction) |
 
@@ -1002,8 +996,8 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 Current baseline as of the `0.81.x` standards ratification (#6619):
 
 - **Toolchain floor**: Node `>=26.0.0`, pnpm `>=11.13.1` (`pnpm@11.25.0`), TypeScript `6.0.3`, Vite `8.3.x` (`oxc.decorator` with `legacy: true` and `emitDecoratorMetadata: true`), Vitest `4.1.x`, Svelte `5` (uniform UI peer floor `^5.57.0`), SvelteKit `3.x`, Biome `2.5.3`.
-- **Workspace inventory**: `100` packages under `packages/*` (`93` public packages published to npm under `@happyvertical/*`, including `4` deployable applications/services `app-shell`, `vault-relay`, `smrt-playground`, and `smrt-workbench`; plus `7` private gate, stub, or native packages excluded from `.changeset/config.json`: `bundle-gate`, `gnode`, `mcp-conformance-fixture`, `smrt-android`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-mobile`) and `2` internal host workspaces (`packages/smrt-playground/host`, `packages/smrt-workbench/host`) = `102` workspace members (`93` publishable packages coordinated in `.changeset/config.json` at `0.81.x`).
-- **Structural gates active on `main`**: `check:standards` (99/99 passing), `check:readmes` (101/101 passing), `check:package-dag`, `check:no-smrt-peers`, `check:new-surface` (`surface-ledger.json` + graduation gate on new packages), `check-coverage-policy.mjs` + `check:coverage` (`scripts/coverage-policy.json`), `check:node-roots`, `check:agents-chain` (32 KiB cap across 102 chains), `audit:policy` (`audit-policy.json`), `svelte-check-a11y.mjs`, token/layer checks, `check-required-reasons.mjs`, `check-hand-written-ddl.mjs`, `check-generated-knowledge-untouched.mjs`, and `knowledge:check --strict`.
+- **Workspace inventory** covers 102 members. The 100 top-level packages include 96 coordinated npm packages and four private workspaces (`bundle-gate`, `mcp-conformance-fixture`, `smrt-ios`, and `smrt-mobile`). Three of the npm packages ship deployable hosts or services (`vault-relay`, `smrt-playground`, and `smrt-workbench`). The remaining two members are the nested Playground and Workbench host workspaces.
+- **Structural gates active on `main`**: `check:standards`, `check:readmes`, `check:package-dag`, `check:no-smrt-peers`, `check:new-surface` (`surface-ledger.json` + graduation gate on new packages), `check-coverage-policy.mjs` + `check:coverage` (`scripts/coverage-policy.json`), `check:node-roots`, `check:agents-chain` (32 KiB cap per chain), `audit:policy` (`audit-policy.json`), `svelte-check-a11y.mjs`, token/layer checks, `check-required-reasons.mjs`, `check-hand-written-ddl.mjs`, `check-generated-knowledge-untouched.mjs`, and `knowledge:check --strict`.
 - **Tracked progressive ratchets**:
   - Per-tier line-coverage `pending` / `interimFloor` uplift in `scripts/coverage-policy.json` (`scripts/check-coverage-policy.mjs`) and [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md);
   - `biome.json` per-package `noExplicitAny: "error"` expansion (mandatory for all newly admitted packages) and `useNamingConvention` / `noUnusedVariables` ratchets;
