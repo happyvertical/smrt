@@ -328,6 +328,12 @@ export interface RecipeDefinition {
   /** Qualified class names (`@scope/pkg:Class`) of the models it brings. */
   models: string[];
   nav: RecipeNavEntry[];
+  /**
+   * Qualified class names of the lists this recipe keeps to its package's
+   * operations while it is on (they may be another recipe's models): a host
+   * takes no generic create, update or delete on them. Omitted when none.
+   */
+  keeps?: string[];
   /** Ids of recipes this one needs; they may live in other packages. */
   requires: string[];
   /**

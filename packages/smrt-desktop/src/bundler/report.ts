@@ -185,7 +185,7 @@ export interface BundleReportV1 {
       readonly other: number;
     };
   };
-  /** Historical metric retained to read previously published v1 reports. */
+  /** Present when the product opted into the worker bundle stage. */
   readonly workerBundle?: ReportWorkerBundle;
   readonly measurements?: BundleMeasurements;
 }

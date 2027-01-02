@@ -41,6 +41,7 @@ artifact instead of importing runtime code. All are optional and additive:
 | --- | --- | --- |
 | `group` | `{ id, label, summary? }` | Recipes with the same `group.id` share one card; the first declaration of an id supplies `label` and `summary`. Declaration order is the sub-switch order. |
 | `section` | `{ id, label, icon?, description? }` | Navigation section the recipe suggests for its `nav` entries. The host owns sections and the user may rename them, so keep `id` stable; the same `id` shares a section. |
+| `keeps` | model classes | Lists kept to the package's operations while this recipe is on: a host takes no generic create, update or delete on them. Models of the declaring package; they may be another recipe's (`commerce.market-stock` keeps the `Order` that `commerce.sales` brings). Name the model, not its collection; a host keeps the lists of its parent classes with it. Emitted qualified as `keeps`; omitted when none. |
 | `requiresAny` | `string[][]` | At least one id of each inner list must be on (`[['products.simple', 'products.clothing']]`); adding the recipe with none on adds the first. |
 | `nav[].icon` / `description` | string | Shell icon name and one friendly line for a business owner. The icon must be a key of `SHELL_ICON_PATHS` (smrt-svelte `admin-shell/shell-icons.ts`, camelCase such as `fileText` or `shoppingBag`); the same holds for `section.icon`. `packages/scanner/src/__tests__/workspace-recipes.test.ts` fails on any other name. |
 | `nav[].noun` | string | What "New" creates when the label is not countable ("Stock levels" -> `stock entry`). |
@@ -441,11 +442,43 @@ left out, the caller is refused) and `requireTransaction` (true when the host
 hands each operation its own open transaction). The definition carries the rest: `recipeId`, `operations`, and
 `create(host, hooks)`. A host reads the name from the manifest, imports the
 module on the server, calls the factory, and invokes operations through the
-surface with its own `permit`. App Shell's engine does this for any package a
-host offers using the owning application’s explicit configuration;
-`@happyvertical/smrt-inventory` is the first package to declare one.
+surface with its own `permit`. The application explicitly selects the packages
+it offers. Inventory, Products and Commerce declare these factories.
+
+The scanner holds an export of the recipe's own package to that shape
+(`packages/scanner/src/recipe-operation-surface.ts`): it must be declared
+`export const X: RecipeSurfaceFactory = …`, or be a function with at most one
+parameter and no rest parameter. Anything else fails the build. A factory
+that needs more asks the host for it:
+
+- **A question for another package** (is this stock location active, may
+  this SKU code change) goes through `host.check({ name, subject, context,
+  database })`. The name is `'<package>:<question>'`. A definition answers
+  the questions it knows in `checks` (a reason against, or nothing; it reads
+  and never writes), and a host runs every mounted definition's answer with
+  `runRecipeSurfaceChecks`. `answered: false` means no recipe that is on
+  knows the question: a package that needs a yes treats that as a no.
+- **The settings an owner approved for a binding** (which location, which
+  unit per product) come from `host.bindingSettings({ recipeId, bindingId,
+  context, database })`, read on the call's own handle. The definition's
+  `bindings[bindingId]` says how to read them (`normalize`) and whether they
+  still name real things (`validate`), so a host can store and approve them
+  without knowing the package.
+- **How a person fills in an operation** is the definition's `forms`
+  (`OperationFormSpec`: title, consequence, success, a label and widget per
+  field). Presentation only; `inputSchema` decides what is valid.
+- **A write in another package's records** is neither: that is an operation,
+  called through `transaction.invoke` under a declared relationship (below).
 
 ## Executable recipe relationships
+
+Applications resolve their active recipe definitions with
+`resolveActiveRecipeRelationships` from `@happyvertical/smrt-core/operation-surface`.
+Pass the installed registrations, tenant scope, active recipes and approved
+selections. The resolver checks prerequisites and executable declarations
+before matching providers, bindings and effects. The planning engine's
+`resolveRecipeRelationships` validates the cookbook and selects its recipes
+before calling the same resolver.
 
 Declare literal `static relationships` on a package recipe. The scanner retains
 it in the manifest and knowledge catalog, with `relationshipPackage` derived

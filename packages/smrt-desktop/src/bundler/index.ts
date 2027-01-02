@@ -96,7 +96,10 @@ export {
 export type {
   BundleResult,
   BundleSeams,
+  EsbuildLike,
   MeasureInput,
+  WorkerBundleRequest,
+  WorkerBundleResult,
 } from './run.js';
 export { runBundle } from './run.js';
 export type { CreateBundleSeamsOptions } from './runtime.js';

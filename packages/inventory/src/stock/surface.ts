@@ -12,6 +12,7 @@ import {
   isSystemContext,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import { isTransactionHandle } from '@happyvertical/sql/query';
 import { LotMismatchError, LotNotFoundError } from '../services/lot-errors.js';
 import {
@@ -28,6 +29,8 @@ import {
   type StockReservationInput,
   StockTransactionRequiredError,
 } from '../services/StockService.js';
+import { isActiveInventoryStockLocation } from './binding-target.js';
+import { inventoryStockForms } from './forms.js';
 import { setupStockLocation } from './location-setup.js';
 import {
   INVENTORY_STOCK_OPERATIONS,
@@ -183,6 +186,14 @@ export function createInventoryStockSurface(
 }
 
 /**
+ * The question the stock recipe answers for other packages: is
+ * `subject.locationId` an active stock location of this tenant? Asked through
+ * the host's `check` (core `RecipeSurfaceFactoryHost`).
+ */
+export const INVENTORY_STOCK_LOCATION_CHECK =
+  '@happyvertical/smrt-inventory:stock-location';
+
+/**
  * The stock recipe's operations for a host to mount. `StockRecipe` names this
  * export in `static operationSurface`, so a host finds it from the manifest.
  */
@@ -200,6 +211,24 @@ export const inventoryStockRecipeSurface: RecipeSurfaceFactory = (
         category: 'inventory',
       }),
     ),
+    forms: inventoryStockForms,
+    // Another package asks here whether a location it was told to use is
+    // one of this tenant's active stock locations.
+    checks: {
+      [INVENTORY_STOCK_LOCATION_CHECK]: async ({
+        database,
+        tenantId,
+        subject,
+      }) =>
+        typeof subject.locationId === 'string' &&
+        (await isActiveInventoryStockLocation({
+          database: database as DatabaseInterface,
+          tenantId,
+          locationId: subject.locationId,
+        }))
+          ? undefined
+          : 'That stock location is not available.',
+    },
     async create(host, hooks) {
       return createInventoryStockSurface({
         resolveActorProfileId: (context, database) =>

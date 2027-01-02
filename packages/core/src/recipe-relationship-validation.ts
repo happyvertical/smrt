@@ -1,6 +1,7 @@
 import type { RecipeRelationships } from '@happyvertical/smrt-types';
-import { checkSchema } from './schemas.js';
-import type { JsonSchema } from './types.js';
+import { checkSchema } from './operation-schema-validation.js';
+
+type JsonSchema = Record<string, unknown>;
 
 const identifier: JsonSchema = {
   type: 'string',

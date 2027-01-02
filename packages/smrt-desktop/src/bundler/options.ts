@@ -53,6 +53,12 @@ import { BundleTreeError, toTreeError } from './tree-errors.js';
 
 const NODE_VERSION = /^\d+\.\d+\.\d+$/;
 
+/**
+ * The worker bundle's size ceiling (smrt#6349 section 5: about 10-24 MiB is
+ * expected; above this something unintended was inlined).
+ */
+export const WORKER_BUNDLE_MAX_BYTES = 32 * 1024 * 1024;
+
 export interface PlanTarget {
   readonly triple: string;
   readonly os: 'darwin' | 'linux' | 'win32';
@@ -148,6 +154,8 @@ export interface BundlePlan {
     readonly accentDark?: string;
     readonly theme?: ProductTheme;
     readonly manual?: string;
+    /** SMRT packages the product offers (`shellPackages`); never empty. */
+    readonly packages?: readonly string[];
     readonly relay?: ProductRelay;
     readonly vault?: ProductVault;
     readonly serviceAccount?: ProductServiceAccount;
@@ -178,6 +186,11 @@ export interface BundlePlan {
   /** Exact installed package names requiring a native Node addon on this target. */
   readonly requiredNativePackages?: readonly string[];
   readonly maxSizeBytes?: number;
+  /**
+   * Present when the product turned `workerBundle` on: build the app shell's
+   * split worker bundle (`worker_bundle` stage) and fail above `maxBytes`.
+   */
+  readonly workerBundle?: { readonly maxBytes: number };
   readonly keepSourceMaps: boolean;
   readonly offline: boolean;
   readonly force: boolean;
@@ -472,6 +485,7 @@ export async function createBundlePlan(
     ...(config?.accent === undefined &&
     config?.theme === undefined &&
     config?.manual === undefined &&
+    !config?.shellPackages?.length &&
     config?.relay === undefined &&
     config?.vault === undefined &&
     config?.serviceAccount === undefined
@@ -484,6 +498,9 @@ export async function createBundlePlan(
               : { accentDark: config.accentDark }),
             ...(config.theme === undefined ? {} : { theme: config.theme }),
             ...(config.manual === undefined ? {} : { manual: config.manual }),
+            ...(config.shellPackages?.length
+              ? { packages: config.shellPackages }
+              : {}),
             ...(config.relay === undefined ? {} : { relay: config.relay }),
             ...(config.vault === undefined ? {} : { vault: config.vault }),
             ...(config.serviceAccount === undefined
@@ -518,6 +535,9 @@ export async function createBundlePlan(
     ...(maxSizeMB === undefined
       ? {}
       : { maxSizeBytes: maxSizeMB * 1024 * 1024 }),
+    ...(config?.workerBundle === true
+      ? { workerBundle: { maxBytes: WORKER_BUNDLE_MAX_BYTES } }
+      : {}),
     keepSourceMaps: input.keepSourceMaps === true,
     offline: input.offline === true,
     force: input.force === true,

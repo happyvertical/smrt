@@ -168,6 +168,8 @@ export interface RawRecipe {
   summaryKey?: string;
   synonyms: string[];
   models: RawRecipeModelRef[];
+  /** `static keeps`: lists kept to the package's operations while it is on. */
+  keeps: RawRecipeModelRef[];
   nav: Array<{
     label: string;
     labelKey?: string;
@@ -585,6 +587,7 @@ export function extractRecipes(input: {
       summary: null,
       synonyms: [],
       models: [],
+      keeps: [],
       nav: [],
       requires: [],
       requiresAny: null,
@@ -605,19 +608,24 @@ export function extractRecipes(input: {
     for (const member of (node.body as { body: AstNode[] }).body) {
       if (member.static !== true) continue;
       const key = member.key as AstNode | undefined;
+      const literalKey = key?.type === 'Literal' ? key.value : undefined;
       const name =
         keyName(member) ??
-        (key?.type === 'Literal' && key.value === 'relationships'
-          ? 'relationships'
+        (literalKey === 'relationships' || literalKey === 'keeps'
+          ? literalKey
           : null);
       if (
-        name === 'relationships' &&
+        (name === 'relationships' || name === 'keeps') &&
         (member.type !== 'PropertyDefinition' || !member.value)
       ) {
         report(
-          'static relationships must be initialized with a literal declaration',
+          `static ${name} must be initialized with a literal declaration`,
           member,
         );
+        continue;
+      }
+      if (name === 'keeps' && seen.has(name)) {
+        report('static keeps must be declared only once', member);
         continue;
       }
       if (member.type !== 'PropertyDefinition' || !name || !member.value)
@@ -660,6 +668,17 @@ export function extractRecipes(input: {
                 imports,
                 declaredHere,
                 'static models entry',
+                input.sourceText,
+              ),
+            );
+            break;
+          case 'keeps':
+            recipe.keeps = arrayElements(value, 'static keeps').map((entry) =>
+              modelRef(
+                entry,
+                imports,
+                declaredHere,
+                'static keeps entry',
                 input.sourceText,
               ),
             );
@@ -1767,6 +1786,36 @@ export function resolveRecipes(
       byLocal.set(model.className, model);
     }
 
+    // Lists kept to the package's operations: any model of this package.
+    const keeps: ResolvedClassDefinition[] = [];
+    for (const ref of raw.keeps) {
+      const model = attempt(
+        () => resolveModel(ref, raw, classes, 'static keeps entry'),
+        ref.line,
+      );
+      if (!model) continue;
+      // A collection resolves too, but a host matches a kept list by its
+      // model: a collection named here would keep nothing, silently.
+      // Any collection base counts (`SmrtCollection`, `SmrtReportCollection`,
+      // one of another package), also when the chain ends at it.
+      if (
+        [model.extendsClause ?? '', ...model.inheritanceChain].some((name) =>
+          /Collection$/.test(name),
+        )
+      ) {
+        report(
+          `keeps entry \`${model.className}\` is a collection; name its model`,
+          ref.line,
+        );
+        continue;
+      }
+      if (keeps.includes(model)) {
+        report(`keeps lists \`${model.className}\` more than once`, ref.line);
+        continue;
+      }
+      keeps.push(model);
+    }
+
     const nav: RecipeDefinition['nav'] = [];
     for (const entry of raw.nav) {
       const model = attempt(
@@ -1951,6 +2000,9 @@ export function resolveRecipes(
       ...(raw.summaryKey ? { summaryKey: raw.summaryKey } : {}),
       synonyms: raw.synonyms,
       models: models.map((model) => model.className),
+      ...(keeps.length > 0
+        ? { keeps: keeps.map((model) => model.className) }
+        : {}),
       nav,
       requires,
       ...(requiresAny ? { requiresAny } : {}),

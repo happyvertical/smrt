@@ -14,6 +14,10 @@
       "types": "./dist/windows-storage.d.ts",
       "import": "./dist/windows-storage.js"
     },
+    "./recipe-transactions": {
+      "types": "./dist/recipe-transactions.d.ts",
+      "import": "./dist/recipe-transactions.js"
+    },
     "./sveltekit-runtime": {
       "types": "./dist/sveltekit-runtime.d.ts",
       "import": "./dist/sveltekit-runtime.js"

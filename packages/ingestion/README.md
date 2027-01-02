@@ -191,6 +191,49 @@ only receipt preservation, never domain writes, AI tools or external actions.
 See [PROPOSALS.md](PROPOSALS.md) for bounded application catalog discovery, durable
 interpretation revisions, optional typed decisions and explicit generated preview.
 
+## Local intake for one owner
+
+`@happyvertical/smrt-ingestion/local-intake` is the host wiring for an app on
+one person's computer: the owner adds a PDF, it is stored in a local assets
+folder, its text is read by the PDF text adapter (and by a page text
+recogniser the host may supply), and it waits until the owner closes it.
+
+```ts
+import {
+  createDocumentTools,
+  createIntakeApi,
+  createLocalIntake,
+} from '@happyvertical/smrt-ingestion/local-intake';
+
+const intake = createLocalIntake({
+  database, // () => Promise<DatabaseInterface>
+  assetsDirectory, // () => Promise<string>
+  isOwner, // (tenantId, userId, tx?) => Promise<boolean>
+  names: { evidenceUrl: (item, evidence) => `/api/documents/items/${item}/evidence/${evidence}` },
+});
+intake.registerHandler(); // before any job runner starts
+await intake.start(db);
+const api = createIntakeApi({ owner: intake.owner, session, base: '/api/documents' });
+// At shutdown, drain this queue and stop other runners before releasing.
+await intake.stop();
+intake.release();
+```
+
+For a retry of the same PDF submission, send the original request ID in the
+`Idempotency-Key` header, or pass it as `requestId` to `owner.upload`. The browser
+client forwards its upload ID. The receipt service returns the existing item for
+a matching retry and rejects a reused ID with different content. A new submission
+uses a new ID. For compatibility, calls without an ID each create a new receipt.
+
+`session` is the host's own check that a request is the owner's browser
+session; the package never trusts a request by itself. `names` are the stored
+names (extraction configuration, job and review handler, policy versions): a
+host that already has records keeps its own. `createDocumentTools` gives an
+assistant `documents_find` and `documents_read` over the documents the owner
+allowed; the host keeps that choice (`SharedDocumentStore`). The pages are
+`LocalIntakeList` and `LocalIntakeDocument` from `/svelte`, which take their
+words from the host (`LOCAL_INTAKE_TEXT_KEYS`).
+
 ## Human review
 
 Mount the `/svelte` inbox and review components through an authenticated host using

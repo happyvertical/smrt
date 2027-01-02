@@ -12,6 +12,7 @@ import { SkuCollection } from './lib/collections/SkuCollection.js';
 import type { ProductCodeGuard } from './lib/product-stock-corrections.js';
 import {
   listStockProducts,
+  PRODUCT_CODE_CHANGE_CHECK,
   productStockRecipeSurface,
   productStockSetupOperation,
   resolveStockProduct,
@@ -44,7 +45,9 @@ describe(`Products native setup on ${databaseType}`, () => {
   });
 
   function create(approved = true) {
-    return productStockRecipeSurface().create(
+    return productStockRecipeSurface({
+      resolveActorProfileId: () => null,
+    }).create(
       {
         database: async () => db,
         secretMasterKey: async () => null,
@@ -90,6 +93,26 @@ describe(`Products native setup on ${databaseType}`, () => {
     const listed = await withTenant({ tenantId }, () =>
       listStockProducts(db, tenantId),
     );
+    const reader = await productStockRecipeSurface({
+      resolveActorProfileId: () => null,
+    }).create(
+      { database: async () => db, secretMasterKey: async () => null },
+      {
+        permit: ({ operation }) =>
+          operation.permission === 'products.simple.list-stock-products',
+      },
+    );
+    await expect(
+      surface.invoke('listStockProducts', context, {}),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await reader.invoke('listStockProducts', context, {})).toEqual({
+      products: listed,
+    });
+    await expect(
+      withTenant({ tenantId: otherTenant }, () =>
+        reader.invoke('listStockProducts', context, {}),
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
     expect(
       listed
         .map(({ name, skuCode, ownCode, active }) => [
@@ -297,8 +320,26 @@ describe(`Products native setup on ${databaseType}`, () => {
   });
 
   describe('corrections', () => {
-    const owner = (codeGuard?: ProductCodeGuard) =>
-      productStockRecipeSurface({ codeGuard }).create(
+    const owner = (codeGuard?: ProductCodeGuard, direct = false) =>
+      productStockRecipeSurface({
+        resolveActorProfileId: () => null,
+        // The host's answer from the other recipes that are on.
+        ...(direct
+          ? { codeGuard }
+          : codeGuard && {
+              check: async ({ name, subject, context: asked, database }) => ({
+                answered: name === PRODUCT_CODE_CHANGE_CHECK,
+                reason:
+                  name === PRODUCT_CODE_CHANGE_CHECK
+                    ? await codeGuard({
+                        database: database as DatabaseInterface,
+                        tenantId: asked.tenantId,
+                        skuId: String(subject.skuId),
+                      })
+                    : undefined,
+              }),
+            }),
+      }).create(
         { database: async () => db, secretMasterKey: async () => null },
         { permit: ({ context }) => context.actor.id === actorId },
       );
@@ -388,6 +429,14 @@ describe(`Products native setup on ${databaseType}`, () => {
       });
       await expect(
         surface.invoke('correctStockProduct', context, {
+          ...change,
+          skuId: guarded.skuId,
+          skuCode: 'NEW-1',
+        }),
+      ).rejects.toMatchObject({ code: 'conflict', message: reason });
+      const direct = await owner(async () => reason, true);
+      await expect(
+        direct.invoke('correctStockProduct', context, {
           ...change,
           skuId: guarded.skuId,
           skuCode: 'NEW-1',

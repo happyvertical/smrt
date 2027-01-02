@@ -96,7 +96,7 @@ recipe surface has (`packages/core/agents/recipes.md`). Keep it that shape. A
 host finds it in the manifest and calls it with its `RecipeSurfaceFactoryHost`;
 add nothing a host must pass that is not on that contract (extend the contract
 in core instead). The root entry it is exported from must stay loadable in
-plain Node with no UI code: App Shell's engine imports it in a worker thread
+plain Node with no UI code so applications can import it in a worker thread.
 Applications can exercise the import graph in their own worker tests.
 
 ## First-use stock location

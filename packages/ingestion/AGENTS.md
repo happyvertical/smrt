@@ -8,6 +8,14 @@ catalog contracts, deployment dependencies and continuation bindings.
 Root, `/models`, and `/dto` remain browser-safe; provider/network/filesystem code
 belongs under `/server`. Generated REST/CLI/MCP model mutation is disabled.
 
+`src/local-intake.ts` (`/local-intake`, server only) is the shared host wiring
+for one owner adding PDFs on their own computer (`createLocalIntake`,
+`createIntakeApi`, `createDocumentTools`); its pages are `LocalIntakeList` and
+`LocalIntakeDocument` under `/svelte`. A host supplies the database, the
+assets folder, the owner check, the names its records are stored under and
+where the owner's AI choice is kept (`SharedDocumentStore`). The App Shell
+and the cookbook host both mount it.
+
 See [README.md](README.md) for host integration and recovery/deletion operation.
 See [EXTRACTION.md](EXTRACTION.md) for extraction contracts, provider isolation
 requirements and corpus validation.

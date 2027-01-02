@@ -6,8 +6,11 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import { copyPackedProducerSupportFiles, packedExternalVersions } from './packed-consumer.mjs';
+import { copyPackedProducerSupportFiles, includePackedProducerPath, packedExternalVersions } from './packed-consumer.mjs';
 
+test('isolated producer omits concurrent test projects', () => {
+  assert.equal(includePackedProducerPath('src/vite-plugin/__test-worker-registration-123'), false);
+});
 test('isolated producer resolves unselected project references without borrowing their runtime tree', () => {
   const fixture = mkdtempSync(resolve(tmpdir(), 'smrt-config-copy-'));
   try {

@@ -73,7 +73,7 @@ and a changed submission with the same operation ID conflicts.
 The owning package exports its setup operation, form and native activation
 and read-only model metadata. Use the returned SKU ID when approving the
 stock binding. The owner chooses each unit in that separate approval.
-Workbook Apply uses `resolveStockProduct` in its authorized tenant transaction
+An importer can use `resolveStockProduct` in its authorized tenant transaction
 to reuse an active SKU and its linked product when the mapped code and product
 name match. The setup operation remains create-only.
 
@@ -84,8 +84,18 @@ changes the name or SKU code, and `hideStockProduct` / `showStockProduct` set
 the setup operation and sets `stockCounted` on the product, so on every stock
 item of it. Left out, the marker stays, and the result names the marker only
 when the request did. Stock rows already recorded stay as they are. Products are never deleted, and a hidden product keeps its code.
-A host passes `codeGuard` to `productStockRecipeSurface` to refuse a code
-change with a plain reason while its open orders still use the old code. A
+`productStockRecipeSurface` is a core `RecipeSurfaceFactory` (it takes the
+host and nothing else; `SimpleProductsRecipe.operationSurface` names it).
+Before a code changes it asks the host's `check` under
+`PRODUCT_CODE_CHANGE_CHECK`; a recipe that is on (Commerce, while an open
+order still uses the old code) answers with a plain reason and the change is
+refused. With no host `check`, nothing objects.
+`listStockProducts` is a declared `read` operation of the same surface
+(permission `products.simple.list-stock-products`, no input): it answers
+`{ products: [{ productId, skuId, skuCode, name, ownCode, active }] }`, hidden
+ones too. A simple catalogue has no list of stock units, so this is how a host
+or an import links a name or a code to the `skuId` other operations take. The
+definition also carries `forms` (`productStockForms`). A
 form's `record` names the field that identifies the record it changes, and a
 field's `from` the record field it starts with.
 

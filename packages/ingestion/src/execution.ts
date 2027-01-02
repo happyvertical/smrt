@@ -40,6 +40,8 @@ import {
   type DiscoveryGate,
   discoveryTransaction,
   listReadGate,
+  type ResolveSnapshot,
+  ResolveSnapshotStaleError,
   type TransactionRunner,
 } from './execution-internal.js';
 import { storedFailureCapture } from './failure-capture.js';
@@ -3239,7 +3241,10 @@ export class IntakeExecutionService {
     });
   }
   /** Close an item as handled without an action. Terminal; replay returns the same disposition. */
-  async resolveItem(input: ResolveItemInput): Promise<ItemDisposition> {
+  async resolveItem(
+    input: ResolveItemInput,
+    expected?: ResolveSnapshot,
+  ): Promise<ItemDisposition> {
     const frozen = JSON.parse(
       canonical(JSON.parse(JSON.stringify(input))),
     ) as ResolveItemInput;
@@ -3256,6 +3261,14 @@ export class IntakeExecutionService {
       const requestHash = intakeBindingDigest(frozen);
       const key = `disposition:${frozen.requestId}`;
       const existing = await this.disposition(db, String(item.id));
+      // Compare under the same item lock that fences extraction and closure.
+      if (
+        expected &&
+        (existing ||
+          Number(item.analysis_revision) !== expected.analysisRevision ||
+          item.processing_state !== expected.processingState)
+      )
+        throw new ResolveSnapshotStaleError();
       if (existing) {
         const data = object(existing.data);
         if (

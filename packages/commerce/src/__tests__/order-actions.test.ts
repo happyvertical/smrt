@@ -35,7 +35,10 @@ import {
   receiveStockedPurchaseLine,
   shipWarehouseFulfillment,
 } from '../order-stock-recipes.js';
-import { commerceStockRecipeSurface } from '../order-stock-surface.js';
+import {
+  commerceMarketStockRecipeSurface,
+  commerceStockRecipeSurface,
+} from '../order-stock-surface.js';
 import {
   ContractStatus,
   CustomerStatus,
@@ -1083,23 +1086,29 @@ describe('Commerce order actions', () => {
     if (!binding) throw new Error('Valid stock setting failed to load');
 
     let loaded: DatabaseInterface | undefined;
+    let approved = true;
     let available = true;
-    const definition = commerceStockRecipeSurface(
-      'commerce.market-stock',
-      async (_context, transaction) => {
-        loaded = transaction;
-        return binding;
+    const definition = commerceMarketStockRecipeSurface({
+      resolveActorProfileId: () => null,
+      bindingSettings: ({ database, recipeId, bindingId }) => {
+        expect({ recipeId, bindingId }).toEqual({
+          recipeId: 'commerce.market-stock',
+          bindingId: 'stock',
+        });
+        loaded = database as DatabaseInterface;
+        return approved ? binding : null;
       },
-      ({ database, tenantId, locationId }) => {
+      check: async ({ name, subject, database, context }) => {
         expect(database).toBe(loaded);
         expect(isTransactionHandle(database)).toBe(true);
-        expect({ tenantId, locationId }).toEqual({
+        expect({ name, subject, tenantId: context.tenantId }).toEqual({
+          name: '@happyvertical/smrt-inventory:stock-location',
+          subject: { locationId: binding.locationId },
           tenantId: principal.tenantId,
-          locationId: binding.locationId,
         });
-        return available;
+        return { answered: true, reason: available ? undefined : 'Inactive' };
       },
-    );
+    });
     const surface = await definition.create(
       {
         database: async () => db,
@@ -1127,6 +1136,11 @@ describe('Commerce order actions', () => {
       operationId: 'validated-binding-draft',
       lines: [{ skuId: line.skuId, quantity: 1, unitPrice: 50 }],
     };
+    approved = false;
+    await expect(
+      surface.invoke('createDraftOrder', context, input),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    approved = true;
     const receipt = await surface.invoke('createDraftOrder', context, input);
     expect(receipt).toMatchObject({
       replayed: false,

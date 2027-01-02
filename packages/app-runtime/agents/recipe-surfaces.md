@@ -40,6 +40,12 @@ effective snapshot and is absent for an unauthenticated caller.
 
 ## Compound operations
 
+Hosts with their own request handling can import `createRecipeTransactionHost`
+and `recipeTransactionDelegations` from `@happyvertical/smrt-app-runtime/recipe-transactions`.
+The SvelteKit mount uses the same coordinator. Supply the authenticated tenant,
+the installed providers, and callbacks for the source permission check and
+participant invocation. Both callbacks receive the open transaction.
+
 An approved recipe surface can forward the core `runScoped` hook and call
 `host.transaction(async scope => …)` from its operation body. Use
 `scope.database` for the source business writes and await each
@@ -48,9 +54,11 @@ the binding and operation names from its own recipe. A capability that
 requires the transaction refuses when the host method is absent.
 
 The mount requires `compositionFor(tenantId, transaction)` and the exact
-installed registry object as each provider's `registration`. Load the saved
-cookbook, its approved relationship selections, and the approved delegations
-for each source operation. Use `recipeTransactionDelegations(plan)` to derive
+installed registry object as each provider's `registration`. Load the active
+recipe definitions, their approved relationship selections, and the approved delegations
+for each source operation. Pass `relationships.activeRecipes` to the coordinator.
+The SvelteKit mount also accepts `catalog.recipes` and `cookbook.recipes` and
+selects the active definitions by id. Use `recipeTransactionDelegations(plan)` to derive
 the available transaction choices from verified events, effects, published
 source operations, and the selected binding. Persist the owner-approved
 subset, including each event, effect, and phase. The native resolver checks the installed package

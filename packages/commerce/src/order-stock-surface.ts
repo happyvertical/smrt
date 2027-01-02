@@ -6,7 +6,9 @@ import {
   OperationError,
   type OperationSchema,
   type OperationSurface,
+  type RecipeSurfaceCheckAnswer,
   type RecipeSurfaceDefinition,
+  type RecipeSurfaceFactory,
   type RecipeSurfaceHost,
 } from '@happyvertical/smrt-core/operation-surface';
 import { isTransactionHandle } from '@happyvertical/sql/query';
@@ -21,13 +23,17 @@ import {
   type ShipPostedOrderInput,
 } from './order-actions.js';
 import {
+  type CommerceRecipeStockBinding,
   type CommerceStockLocationValidator,
   normalizeCommerceRecipeStockBinding,
+  normalizeCommerceStockBindingSettings,
+  openOrderCodeReason,
+  validateCommerceStockBindingSettings,
   validateCommerceStockBindingTargets,
 } from './order-stock-binding.js';
+import { commerceStockForms } from './order-stock-forms.js';
 import {
   acceptWarehouseSale,
-  type CommerceRecipeStockBinding,
   type CommerceRecipeStockScope,
   cancelMarketDraftOrder,
   changeMarketDraftOrder,
@@ -213,7 +219,282 @@ type CommerceStockRecipeHost = RecipeSurfaceHost & {
   ): Promise<T>;
 };
 
-/** Mount one package-owned Commerce stock policy using approved binding settings. */
+/** The binding slot every Commerce stock recipe declares. */
+const STOCK_BINDING = 'stock';
+/**
+ * The question the stock provider answers: is this location one of the
+ * tenant's active stock locations? Inventory's stock recipe answers it.
+ */
+const STOCK_LOCATION_CHECK = '@happyvertical/smrt-inventory:stock-location';
+/**
+ * The question Products asks before it changes a stock item's code. Commerce
+ * objects while an order that copied the code is still a draft.
+ */
+const CODE_CHANGE_CHECK = '@happyvertical/smrt-products:sku-code-change';
+
+type AskSibling = (
+  name: string,
+  subject: Readonly<Record<string, unknown>>,
+) => Promise<RecipeSurfaceCheckAnswer>;
+
+/** The stock provider's own answer about a location, asked through the host. */
+const locationValidator =
+  (ask: AskSibling): CommerceStockLocationValidator =>
+  async ({ locationId }) => {
+    const answer = await ask(STOCK_LOCATION_CHECK, { locationId });
+    // No provider answered: nothing vouches for the location.
+    return answer.answered && !answer.reason;
+  };
+
+/**
+ * One Commerce stock recipe's operations for a host to mount. The host
+ * supplies the owner-approved stock settings (`bindingSettings`) and the
+ * sibling recipes' answers (`check`); nothing else is wired per package.
+ */
+function stockRecipeSurface(
+  recipeId: CommerceStockRecipeId,
+): RecipeSurfaceFactory {
+  return (factoryHost): RecipeSurfaceDefinition => {
+    const operations = operationsByRecipe[recipeId];
+    return {
+      recipeId,
+      operations,
+      permissions: operations.map(({ permission, description }) => ({
+        slug: permission,
+        name: description,
+        description,
+        category: 'commerce',
+      })),
+      forms: commerceStockForms.filter((form) => form.recipeId === recipeId),
+      checks: {
+        [CODE_CHANGE_CHECK]: async ({ database, tenantId, subject }) =>
+          typeof subject.skuId === 'string'
+            ? openOrderCodeReason({
+                database: database as DatabaseInterface,
+                tenantId,
+                skuId: subject.skuId,
+              })
+            : undefined,
+      },
+      bindings: {
+        [STOCK_BINDING]: {
+          normalize: normalizeCommerceStockBindingSettings,
+          validate: ({ database, tenantId, settings, check }) =>
+            validateCommerceStockBindingSettings({
+              database: database as DatabaseInterface,
+              tenantId,
+              settings,
+              validateLocation: locationValidator(check),
+            }),
+        },
+      },
+      async create(host: CommerceStockRecipeHost, hooks) {
+        return createOperationSurface<OperationName>({
+          ...hooks,
+          operations,
+          async run(name, context, input) {
+            const { bindingSettings, check } = factoryHost;
+            if (typeof check !== 'function')
+              throw new OperationError(
+                'unavailable',
+                'Commerce stock requires a host that asks the stock provider about its location',
+              );
+            if (typeof bindingSettings !== 'function')
+              throw new OperationError(
+                'unavailable',
+                'Commerce stock requires a host that keeps the approved stock settings',
+              );
+            if (!host.transaction)
+              throw new OperationError(
+                'unavailable',
+                'Commerce stock requires a bound recipe transaction',
+              );
+            const principal = {
+              tenantId: context.tenantId,
+              actorId: context.actor.id,
+            };
+            try {
+              return await host.transaction<Record<string, unknown>>(
+                async (transaction) => {
+                  if (!isTransactionHandle(transaction.database))
+                    throw new OperationError(
+                      'unavailable',
+                      'Commerce stock requires a trusted database transaction',
+                    );
+                  const database = transaction.database as DatabaseInterface;
+                  const saved = await bindingSettings({
+                    recipeId,
+                    bindingId: STOCK_BINDING,
+                    context,
+                    database,
+                  });
+                  if (saved === null || saved === undefined)
+                    throw new OperationError(
+                      'unavailable',
+                      'Approve a stock location and product units before posting.',
+                    );
+                  // Settings a host saved under its own binding identity keep
+                  // it; plain saved settings get the native one.
+                  const binding =
+                    normalizeCommerceRecipeStockBinding(saved) ??
+                    normalizeCommerceStockBindingSettings(saved);
+                  if (!binding)
+                    throw new OperationError(
+                      'invalid',
+                      'Commerce stock binding requires valid identities and approved SKU units',
+                    );
+                  if (
+                    !(await validateCommerceStockBindingTargets({
+                      database,
+                      tenantId: context.tenantId,
+                      binding,
+                      validateLocation: locationValidator((asked, subject) =>
+                        check({ name: asked, subject, context, database }),
+                      ),
+                    }))
+                  ) {
+                    throw new OperationError(
+                      'conflict',
+                      'The approved stock location or catalog targets are no longer available.',
+                    );
+                  }
+                  const scope = {
+                    database,
+                    invoke: transaction.invoke.bind(transaction),
+                  };
+                  const orderInput =
+                    input as unknown as CommerceOrderActionInput;
+                  switch (name) {
+                    case 'createDraftOrder':
+                      return {
+                        ...(await createMarketDraftOrder(
+                          scope,
+                          principal,
+                          binding,
+                          input as unknown as CommerceMarketDraftInput,
+                        )),
+                      };
+                    case 'changeDraftOrder':
+                      return {
+                        ...(await changeMarketDraftOrder(
+                          scope,
+                          principal,
+                          binding,
+                          input as unknown as CommerceMarketDraftChangeInput,
+                        )),
+                      };
+                    case 'cancelDraftOrder':
+                      return {
+                        ...(await cancelMarketDraftOrder(
+                          scope,
+                          principal,
+                          binding,
+                          orderInput,
+                        )),
+                      };
+                    case 'reverseMarketSale':
+                      return {
+                        ...(await reverseMarketSale(
+                          scope,
+                          principal,
+                          binding,
+                          orderInput,
+                        )),
+                      };
+                    case 'createDraftPurchaseOrder':
+                      return {
+                        ...(await createStockedDraftPurchaseOrder(
+                          scope,
+                          principal,
+                          binding,
+                          input as unknown as CommercePurchaseDraftInput,
+                        )),
+                      };
+                    case 'postMarketSale':
+                      return {
+                        ...(await postMarketSale(
+                          scope,
+                          principal,
+                          binding,
+                          orderInput,
+                        )),
+                      };
+                    case 'acceptWarehouseSale':
+                      return {
+                        ...(await acceptWarehouseSale(
+                          scope,
+                          principal,
+                          binding,
+                          orderInput,
+                        )),
+                      };
+                    case 'shipWarehouseFulfillment':
+                      return {
+                        ...(await shipWarehouseFulfillment(
+                          scope,
+                          principal,
+                          binding,
+                          input as unknown as ShipPostedOrderInput,
+                        )),
+                      };
+                    case 'issueStockedPurchaseOrder':
+                      return {
+                        ...(await issueStockedPurchaseOrder(
+                          scope,
+                          principal,
+                          binding,
+                          orderInput,
+                        )),
+                      };
+                    case 'receiveStockedPurchaseLine':
+                      return {
+                        ...(await receiveStockedPurchaseLine(
+                          scope,
+                          principal,
+                          binding,
+                          input as unknown as ReceivePurchaseOrderLineInput,
+                        )),
+                      };
+                  }
+                },
+              );
+            } catch (error) {
+              if (error instanceof CommerceDraftOperationConflictError)
+                throw new OperationError('conflict', error.message);
+              if (error instanceof MoneyValidationError)
+                throw new OperationError('invalid', error.publicMessage);
+              throw error;
+            }
+          },
+        }) as OperationSurface<string>;
+      },
+    };
+  };
+}
+
+/** `commerce.market-stock`: named by `MarketStockRecipe.operationSurface`. */
+export const commerceMarketStockRecipeSurface: RecipeSurfaceFactory =
+  stockRecipeSurface('commerce.market-stock');
+/** `commerce.warehouse-stock`: named by `WarehouseStockRecipe.operationSurface`. */
+export const commerceWarehouseStockRecipeSurface: RecipeSurfaceFactory =
+  stockRecipeSurface('commerce.warehouse-stock');
+/** `commerce.purchase-stock`: named by `PurchaseStockRecipe.operationSurface`. */
+export const commercePurchaseStockRecipeSurface: RecipeSurfaceFactory =
+  stockRecipeSurface('commerce.purchase-stock');
+
+/** The three stock recipes' factories by recipe id, for a host that mounts by id. */
+export const commerceStockRecipeSurfaces: Readonly<
+  Record<CommerceStockRecipeId, RecipeSurfaceFactory>
+> = {
+  'commerce.market-stock': commerceMarketStockRecipeSurface,
+  'commerce.warehouse-stock': commerceWarehouseStockRecipeSurface,
+  'commerce.purchase-stock': commercePurchaseStockRecipeSurface,
+};
+
+/**
+ * Direct callers supply a named approval and the installed provider's validator.
+ * Hosts discovering the recipe from its manifest use the factories above.
+ */
 export function commerceStockRecipeSurface(
   recipeId: CommerceStockRecipeId,
   loadApprovedBinding: (
@@ -222,173 +503,37 @@ export function commerceStockRecipeSurface(
   ) => Promise<CommerceRecipeStockBinding>,
   validateLocation: CommerceStockLocationValidator,
 ): RecipeSurfaceDefinition {
-  const operations = operationsByRecipe[recipeId];
-  return {
-    recipeId,
-    operations,
-    permissions: operations.map(({ permission, description }) => ({
-      slug: permission,
-      name: description,
-      description,
-      category: 'commerce',
-    })),
-    async create(host: CommerceStockRecipeHost, hooks) {
-      return createOperationSurface<OperationName>({
-        ...hooks,
-        operations,
-        async run(name, context, input) {
-          if (typeof validateLocation !== 'function')
-            throw new OperationError(
-              'unavailable',
-              'Commerce stock requires its installed location validator',
-            );
-          if (!host.transaction)
-            throw new OperationError(
-              'unavailable',
-              'Commerce stock requires a bound recipe transaction',
-            );
-          const principal = {
-            tenantId: context.tenantId,
-            actorId: context.actor.id,
-          };
-          try {
-            return await host.transaction<Record<string, unknown>>(
-              async (transaction) => {
-                if (!isTransactionHandle(transaction.database))
-                  throw new OperationError(
-                    'unavailable',
-                    'Commerce stock requires a trusted database transaction',
-                  );
-                const database = transaction.database as DatabaseInterface;
-                const binding = normalizeCommerceRecipeStockBinding(
-                  await loadApprovedBinding(context, database),
-                );
-                if (!binding)
-                  throw new OperationError(
-                    'invalid',
-                    'Commerce stock binding requires valid identities and approved SKU units',
-                  );
-                if (
-                  !(await validateCommerceStockBindingTargets({
-                    database,
-                    tenantId: context.tenantId,
-                    binding,
-                    validateLocation,
-                  }))
-                ) {
-                  throw new OperationError(
-                    'conflict',
-                    'The approved stock location or catalog targets are no longer available.',
-                  );
-                }
-                const scope = {
-                  database,
-                  invoke: transaction.invoke.bind(transaction),
-                };
-                const orderInput = input as unknown as CommerceOrderActionInput;
-                switch (name) {
-                  case 'createDraftOrder':
-                    return {
-                      ...(await createMarketDraftOrder(
-                        scope,
-                        principal,
-                        binding,
-                        input as unknown as CommerceMarketDraftInput,
-                      )),
-                    };
-                  case 'changeDraftOrder':
-                    return {
-                      ...(await changeMarketDraftOrder(
-                        scope,
-                        principal,
-                        binding,
-                        input as unknown as CommerceMarketDraftChangeInput,
-                      )),
-                    };
-                  case 'cancelDraftOrder':
-                    return {
-                      ...(await cancelMarketDraftOrder(
-                        scope,
-                        principal,
-                        binding,
-                        orderInput,
-                      )),
-                    };
-                  case 'reverseMarketSale':
-                    return {
-                      ...(await reverseMarketSale(
-                        scope,
-                        principal,
-                        binding,
-                        orderInput,
-                      )),
-                    };
-                  case 'createDraftPurchaseOrder':
-                    return {
-                      ...(await createStockedDraftPurchaseOrder(
-                        scope,
-                        principal,
-                        binding,
-                        input as unknown as CommercePurchaseDraftInput,
-                      )),
-                    };
-                  case 'postMarketSale':
-                    return {
-                      ...(await postMarketSale(
-                        scope,
-                        principal,
-                        binding,
-                        orderInput,
-                      )),
-                    };
-                  case 'acceptWarehouseSale':
-                    return {
-                      ...(await acceptWarehouseSale(
-                        scope,
-                        principal,
-                        binding,
-                        orderInput,
-                      )),
-                    };
-                  case 'shipWarehouseFulfillment':
-                    return {
-                      ...(await shipWarehouseFulfillment(
-                        scope,
-                        principal,
-                        binding,
-                        input as unknown as ShipPostedOrderInput,
-                      )),
-                    };
-                  case 'issueStockedPurchaseOrder':
-                    return {
-                      ...(await issueStockedPurchaseOrder(
-                        scope,
-                        principal,
-                        binding,
-                        orderInput,
-                      )),
-                    };
-                  case 'receiveStockedPurchaseLine':
-                    return {
-                      ...(await receiveStockedPurchaseLine(
-                        scope,
-                        principal,
-                        binding,
-                        input as unknown as ReceivePurchaseOrderLineInput,
-                      )),
-                    };
-                }
-              },
-            );
-          } catch (error) {
-            if (error instanceof CommerceDraftOperationConflictError)
-              throw new OperationError('conflict', error.message);
-            if (error instanceof MoneyValidationError)
-              throw new OperationError('invalid', error.publicMessage);
-            throw error;
-          }
-        },
-      }) as OperationSurface<string>;
-    },
-  };
+  return commerceStockRecipeSurfaces[recipeId]({
+    resolveActorProfileId: () => null,
+    ...(typeof loadApprovedBinding === 'function' && {
+      bindingSettings: async ({ context, database }) => {
+        const binding = normalizeCommerceRecipeStockBinding(
+          await loadApprovedBinding(context, database as DatabaseInterface),
+        );
+        if (!binding)
+          throw new OperationError(
+            'invalid',
+            'Commerce stock binding requires valid identities and approved SKU units',
+          );
+        return binding;
+      },
+    }),
+    ...(typeof validateLocation === 'function' && {
+      check: async ({ name, subject, context, database }) => {
+        if (
+          name !== STOCK_LOCATION_CHECK ||
+          typeof subject.locationId !== 'string'
+        )
+          return { answered: false };
+        const active = await validateLocation({
+          database: database as DatabaseInterface,
+          tenantId: context.tenantId,
+          locationId: subject.locationId,
+        });
+        return active === true
+          ? { answered: true }
+          : { answered: true, reason: 'That stock location is not available.' };
+      },
+    }),
+  });
 }

@@ -127,6 +127,9 @@
       "@happyvertical/smrt-app-runtime/i18n/catalogs": [
         "./packages/app-runtime/src/i18n/catalogs.ts"
       ],
+      "@happyvertical/smrt-app-runtime/recipe-transactions": [
+        "./packages/app-runtime/src/recipe-transactions.ts"
+      ],
       "@happyvertical/smrt-app-runtime/service-account": [
         "./packages/app-runtime/src/service-account.ts"
       ],
@@ -762,6 +765,9 @@
       ],
       "@happyvertical/smrt-ingestion/i18n/catalogs": [
         "./packages/ingestion/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-ingestion/local-intake": [
+        "./packages/ingestion/src/local-intake.ts"
       ],
       "@happyvertical/smrt-ingestion/models": [
         "./packages/ingestion/src/models.ts"

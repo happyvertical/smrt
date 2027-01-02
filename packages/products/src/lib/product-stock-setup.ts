@@ -4,6 +4,7 @@ import {
   type HostOperationDefinition,
   OperationError,
   type RecipeSurfaceDefinition,
+  type RecipeSurfaceFactoryHost,
 } from '@happyvertical/smrt-core/operation-surface';
 import {
   getCurrentTenant,
@@ -428,12 +429,51 @@ async function setupStockProduct(
   }
 }
 
-const operations = [setupOperation, ...productCorrectionOperations];
+/**
+ * The stock products of this business, hidden ones too: what links a name or
+ * a code to the stock unit an operation takes (`skuId`). A simple catalogue
+ * has no list of stock units of its own, so this is how a caller reads them.
+ */
+const listOperation = {
+  name: 'listStockProducts',
+  tool: 'products_simple_list_stock_products',
+  permission: 'products.simple.list-stock-products',
+  description: 'List products with the stock unit and code of each.',
+  effect: 'read',
+  idempotent: true,
+  openWorld: false,
+  http: { method: 'GET', path: '/products/simple/stock-products' },
+  cli: { command: ['products-simple', 'list-stock-products'] },
+  inputSchema: {
+    type: 'object',
+    properties: {},
+    additionalProperties: false,
+  },
+} as const satisfies HostOperationDefinition;
 
-/** Mount the separately approved catalog operations. */
+const operations = [
+  setupOperation,
+  ...productCorrectionOperations,
+  listOperation,
+];
+
+/**
+ * The question Products asks the other recipes before it changes a stock
+ * item's code: does anything still rely on the old code of `subject.skuId`?
+ * A recipe that does (Commerce, for an order that is still a draft) answers
+ * with its reason in `checks` under this name. Asked through the host's
+ * `check` (core `RecipeSurfaceFactoryHost`).
+ */
+export const PRODUCT_CODE_CHANGE_CHECK =
+  '@happyvertical/smrt-products:sku-code-change';
+
+/**
+ * The simple products recipe's operations for a host to mount.
+ * `SimpleProductsRecipe` names this export in `static operationSurface`.
+ */
 export function productStockRecipeSurface(
-  options: {
-    /** Refuse a code change while other work still relies on the old code. */
+  factoryHost: Partial<RecipeSurfaceFactoryHost> & {
+    /** Direct callers can still protect codes without a recipe host. */
     codeGuard?: ProductCodeGuard;
   } = {},
 ): RecipeSurfaceDefinition {
@@ -448,11 +488,13 @@ export function productStockRecipeSurface(
         description,
       description,
     })),
+    forms: productStockForms,
     async create(host, hooks) {
       return createOperationSurface<string>({
         ...hooks,
         operations,
-        async run(name, { tenantId, actor }, input) {
+        async run(name, context, input) {
+          const { tenantId, actor } = context;
           const active = getCurrentTenant();
           if (
             actor.type !== 'user' ||
@@ -465,8 +507,28 @@ export function productStockRecipeSurface(
               'Product setup needs a permitted owner.',
             );
 
+          // Refuse a code change while other work still relies on the old
+          // code. The host asks the recipes that are on; with none to ask,
+          // nothing objects.
+          const codeGuard: ProductCodeGuard = async (target) => {
+            const answer = await factoryHost.check?.({
+              name: PRODUCT_CODE_CHANGE_CHECK,
+              subject: { skuId: target.skuId },
+              context,
+              database: target.database,
+            });
+            return answer?.reason ?? (await factoryHost.codeGuard?.(target));
+          };
+
           return withTenant({ tenantId, userId: actor.id }, async () => {
             const database = (await host.database()) as DatabaseConfig;
+            if (name === listOperation.name)
+              return {
+                products: await listStockProducts(
+                  database as unknown as DatabaseInterface,
+                  tenantId,
+                ),
+              };
             return {
               ...(name === setupOperation.name
                 ? await setupStockProduct(database, tenantId, actor.id, input)
@@ -475,7 +537,7 @@ export function productStockRecipeSurface(
                     tenantId,
                     actorId: actor.id,
                     input,
-                    codeGuard: options.codeGuard,
+                    codeGuard,
                   })),
             };
           });

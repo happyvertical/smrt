@@ -42,10 +42,19 @@ await products.addAsset(product.id!, hero, 'gallery', 1);
 ```typescript
 import { productStockRecipeSurface } from '@happyvertical/smrt-products/stock-setup';
 
-const stockSetup = productStockRecipeSurface();
-// Optional: productStockRecipeSurface({ codeGuard }) returns a reason when a
-// SKU code cannot change yet, such as an open order that still uses it.
+// One argument, the host (core's RecipeSurfaceFactoryHost), like every
+// package's operations factory. `SimpleProductsRecipe` names this export in
+// `static operationSurface`, so a host can mount it from the manifest.
+const stockSetup = productStockRecipeSurface(host);
+// Before a SKU code changes, the surface asks the host's `check` under
+// PRODUCT_CODE_CHANGE_CHECK. A recipe that is on answers with a reason when
+// the code cannot change yet, such as an open order that still uses it.
 ```
+
+Direct callers can still use `productStockRecipeSurface()` or
+`productStockRecipeSurface({ codeGuard })`. A guard receives the transaction,
+tenant and SKU ID. When both a host check and guard are present, either can
+refuse a code change. Without either, no external order check runs.
 
 Server hosts can load the `products.simple` setup surface directly in Node.
 Mount it with the host's tenant and actor checks and explicitly grant

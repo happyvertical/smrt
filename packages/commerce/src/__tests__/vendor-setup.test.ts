@@ -185,7 +185,9 @@ describe('Commerce native vendor setup on SQLite', () => {
   });
 
   it('cannot reuse a same-name Profile from another tenant and rolls back both writes with its caller', async () => {
-    const foreign = await commerceVendorRecipeSurface().create(
+    const foreign = await commerceVendorRecipeSurface({
+      resolveActorProfileId: () => null,
+    }).create(
       { database: async () => db, secretMasterKey: async () => null },
       { permit: () => true },
     );

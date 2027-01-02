@@ -20,6 +20,10 @@ import {
   parseFile,
   parseRecipeFile,
 } from './oxc-parser.js';
+import {
+  checkOperationSurfaceFactories,
+  packageNameAt,
+} from './recipe-operation-surface.js';
 import { type RawRecipe, resolveRecipes } from './recipes.js';
 import type {
   AgentSurface,
@@ -141,6 +145,8 @@ export class OxcScanner {
   private scanResults: ScanResults | null = null;
   private recipeErrors: ScanError[] = [];
   private outsideRecipes: RawRecipe[] = [];
+  /** The package's source files, as the recipe pass found them. */
+  private recipeSourceFiles: string[] = [];
 
   /**
    * Create a new `OxcScanner` with the given options.
@@ -301,6 +307,31 @@ export class OxcScanner {
     ];
     const { recipes, errors } = resolveRecipes(raw, resolved);
     this.scanResults.recipes = recipes;
+    // A recipe's operations factory takes the host and nothing else.
+    errors.push(
+      ...checkOperationSurfaceFactories({
+        recipes: recipes.flatMap((recipe) => {
+          const source = raw.find((r) => r.className === recipe.className);
+          return recipe.operationSurface && source
+            ? [
+                {
+                  className: recipe.className,
+                  operationSurface: recipe.operationSurface,
+                  filePath: source.filePath,
+                  line: source.operationSurface?.line ?? source.line,
+                },
+              ]
+            : [];
+        }),
+        packageName: packageNameAt(this.options.cwd),
+        files: [
+          ...new Set([
+            ...this.scanResults.files.map((file) => file.filePath),
+            ...this.recipeSourceFiles,
+          ]),
+        ],
+      }),
+    );
     // resolve() may run more than once; never report the same error twice.
     this.scanResults.errors = this.scanResults.errors.filter(
       (error) => !this.recipeErrors.includes(error),
@@ -532,6 +563,9 @@ export class OxcScanner {
     } catch {
       return out;
     }
+    this.recipeSourceFiles = files.filter((filePath) =>
+      isAgentSurfaceSourcePath(filePath, this.options.cwd),
+    );
     for (const filePath of files) {
       if (alreadyScanned.has(filePath)) continue;
       if (!isAgentSurfaceSourcePath(filePath, this.options.cwd)) continue;

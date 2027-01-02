@@ -8,6 +8,7 @@ import {
   type HostOperationDefinition,
   OperationError,
   type RecipeSurfaceDefinition,
+  type RecipeSurfaceFactoryHost,
 } from '@happyvertical/smrt-core/operation-surface';
 import {
   ProfileCollection,
@@ -24,6 +25,7 @@ import { isTransactionHandle } from '@happyvertical/sql/query';
 import { currencyMinorUnitExponent, deterministicId } from './billing/units.js';
 import { VendorCollection } from './collections/VendorCollection.js';
 import { commerceVendorSetupOperation } from './recipes.js';
+import { commerceVendorSetupForms } from './vendor-setup-forms.js';
 
 const { recipeId, operation: name } = commerceVendorSetupOperation;
 const permission = 'commerce.vendors.add';
@@ -235,11 +237,17 @@ async function createVendor(
   return { id, name, currency, partyType };
 }
 
-/** A human vendor setup operation. The host verifies and confirms the grant. */
-export function commerceVendorRecipeSurface(): RecipeSurfaceDefinition {
+/**
+ * A human vendor setup operation. The host verifies and confirms the grant.
+ * `VendorsRecipe` names this export in `static operationSurface`.
+ */
+export function commerceVendorRecipeSurface(
+  _host?: RecipeSurfaceFactoryHost,
+): RecipeSurfaceDefinition {
   return {
     recipeId,
     operations,
+    forms: commerceVendorSetupForms,
     permissions: [
       {
         slug: permission,

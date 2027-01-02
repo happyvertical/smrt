@@ -252,6 +252,8 @@ export class VendorsRecipe extends SmrtRecipe {
   };
   static models = [Vendor];
   static requires = ['profiles.identity'];
+  static operationSurface =
+    '@happyvertical/smrt-commerce#commerceVendorRecipeSurface' as const;
   static relationships = {
     offers: [
       {
@@ -844,7 +846,12 @@ export class MarketStockRecipe extends SmrtRecipe {
   static label = 'Market sales with stock';
   static summary = 'Deduct available stock when you post a sale.';
   static models = [CommerceOrderAction];
+  // While this is on, these lists change only through its operations, which
+  // move the stock with them. Order lines of every kind are one list.
+  static keeps = [Order, ContractLineItem, CommerceOrderAction];
   static requires = ['commerce.sales'];
+  static operationSurface =
+    '@happyvertical/smrt-commerce#commerceMarketStockRecipeSurface' as const;
   static relationships = {
     offers: [
       {
@@ -898,7 +905,18 @@ export class WarehouseStockRecipe extends SmrtRecipe {
   static summary =
     'Reserve stock for a sale and deduct it when the order ships.';
   static models = [CommerceOrderAction];
+  // While this is on, these lists change only through its operations, which
+  // move the stock with them. Order lines of every kind are one list.
+  static keeps = [
+    Order,
+    ContractLineItem,
+    Fulfillment,
+    FulfillmentLineItem,
+    CommerceOrderAction,
+  ];
   static requires = ['commerce.sales', 'commerce.fulfillment'];
+  static operationSurface =
+    '@happyvertical/smrt-commerce#commerceWarehouseStockRecipeSurface' as const;
   static relationships = {
     offers: [
       {
@@ -949,7 +967,12 @@ export class PurchaseStockRecipe extends SmrtRecipe {
   static summary =
     'Add available stock when you record delivery against a purchase order.';
   static models = [CommerceOrderAction];
+  // While this is on, these lists change only through its operations, which
+  // move the stock with them. Order lines of every kind are one list.
+  static keeps = [PurchaseOrder, ContractLineItem, CommerceOrderAction];
   static requires = ['commerce.purchases'];
+  static operationSurface =
+    '@happyvertical/smrt-commerce#commercePurchaseStockRecipeSurface' as const;
   static relationships = {
     offers: [
       {

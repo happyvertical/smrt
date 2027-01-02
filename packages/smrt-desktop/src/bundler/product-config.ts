@@ -41,6 +41,8 @@ import { BundleTreeError, MAX_ERROR_SUBJECTS } from './tree-errors.js';
  *   "features": { "default": [], "custom": {} },
  *   "exclude": [],
  *   "maxSizeMB": 350,
+ *   "workerBundle": false,
+ *   "shellPackages": [],
  *   "relay": { "url": "wss://relay.example/" },
  *   "vault": { "url": "https://vault.example" },
  *   "nativeExceptions": [],
@@ -288,6 +290,20 @@ export interface ProductConfig {
   /** Public runtime assets copied to the bundled app root. */
   readonly runtimeFiles?: readonly string[];
   readonly maxSizeMB?: number;
+  /**
+   * Build the app shell's split worker bundle at bundle time (the
+   * `worker_bundle` stage, smrt#6349) and start the sidecar with
+   * `SMRT_APP_SHELL_WORKER=auto`. Default `false` (absent).
+   */
+  readonly workerBundle?: boolean;
+  /**
+   * The SMRT packages whose recipes an app of this product may turn on
+   * (package names, each a dependency of the product). The sidecar starts
+   * with them in `SMRT_APP_SHELL_PACKAGES`; with `workerBundle` their modules
+   * are packed into the worker bundle, which is the only way a packed worker
+   * can run a package's recipe. Default: none.
+   */
+  readonly shellPackages?: readonly string[];
   /**
    * The product accent colour for the app shell: one `#rrggbb` colour, plus an
    * optional dark-mode variant. Restrained use only (primary buttons, links,
@@ -890,6 +906,8 @@ export function parseProductConfig(text: string): ProductConfig {
         'updaterEndpoint',
         'linuxUpdater',
         'maxSizeMB',
+        'workerBundle',
+        'shellPackages',
         'nativeExceptions',
         'requiredNativePackages',
         'acknowledgedDynamicImports',
@@ -944,6 +962,13 @@ export function parseProductConfig(text: string): ProductConfig {
       bad('maxSizeMB');
     }
     maxSizeMB = record.maxSizeMB as number;
+  }
+
+  if (
+    record.workerBundle !== undefined &&
+    typeof record.workerBundle !== 'boolean'
+  ) {
+    bad('workerBundle');
   }
 
   const hexColor = /^#[0-9a-fA-F]{6}$/;
@@ -1054,6 +1079,22 @@ export function parseProductConfig(text: string): ProductConfig {
       ? {}
       : { linuxUpdater: record.linuxUpdater as boolean }),
     ...(maxSizeMB === undefined ? {} : { maxSizeMB }),
+    ...(record.workerBundle === undefined
+      ? {}
+      : { workerBundle: record.workerBundle as boolean }),
+    ...(record.shellPackages === undefined
+      ? {}
+      : {
+          shellPackages: stringArray(
+            record.shellPackages,
+            'shellPackages',
+            32,
+            (item) =>
+              typeof item === 'string' &&
+              item.length <= 214 &&
+              /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(item),
+          ),
+        }),
     nativeExceptions: parseNativeExceptions(record.nativeExceptions),
     ...(record.requiredNativePackages === undefined
       ? {}
