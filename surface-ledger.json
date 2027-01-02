@@ -1128,6 +1128,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-android#./paired",
+    "issue": 6725,
+    "nearest": [
+      "@happyvertical/smrt-android#./auth",
+      "@happyvertical/smrt-connection-ticket"
+    ],
+    "reason": "Android owns the trusted device bridge and pinned desktop connection. The packaged client needs an independent application session while the paired device credential stays native.",
+    "summary": "Pair an Android client with a desktop and call its approved mobile API routes."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-android#./updates",
     "issue": 6783,
     "nearest": [

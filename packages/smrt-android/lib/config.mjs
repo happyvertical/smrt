@@ -9,7 +9,7 @@ const APPLICATION_ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const LOCAL_KEYS = ['adapters', 'location', 'computer', 'media', 'files', 'share', 'auth', 'updates', 'uploads'];
+const LOCAL_KEYS = ['adapters', 'location', 'computer', 'pairedApi', 'media', 'files', 'share', 'auth', 'updates', 'uploads'];
 const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'cloud', 'client', 'clientOrigin', ...LOCAL_KEYS]);
 
 export class ConfigError extends Error {}
@@ -154,6 +154,18 @@ export function parseConfig(value, directory) {
       value[capability] === undefined || typeof value[capability] === 'boolean',
       `${capability} must be true or false`,
     );
+  if (value.pairedApi !== undefined) {
+    const routes = value.pairedApi?.routes;
+    check(product.clientDir, 'pairedApi requires a packaged client');
+    check(
+      Array.isArray(routes) && Object.keys(value.pairedApi).length === 1 &&
+        routes.length > 0 && routes.length <= 64 && new Set(routes).size === routes.length &&
+        routes.every((path) => typeof path === 'string' && path.length <= 512 &&
+          /^\/api\/mobile(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(path) && path !== '/api/mobile/pair'),
+      'pairedApi.routes must contain 1–64 distinct exact /api/mobile/ paths, excluding /api/mobile/pair',
+    );
+    product.pairedApi = Object.freeze({ routes: Object.freeze([...routes]) });
+  }
   if (value.adapters !== undefined) {
     check(
       Array.isArray(value.adapters) &&

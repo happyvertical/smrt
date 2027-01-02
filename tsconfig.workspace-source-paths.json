@@ -76,6 +76,9 @@
       "@happyvertical/smrt-android/media": [
         "./packages/smrt-android/src/media.ts"
       ],
+      "@happyvertical/smrt-android/paired": [
+        "./packages/smrt-android/src/paired.ts"
+      ],
       "@happyvertical/smrt-android/updates": [
         "./packages/smrt-android/src/updates.ts"
       ],

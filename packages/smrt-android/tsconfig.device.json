@@ -15,6 +15,7 @@
   "files": [
     "src/auth.ts",
     "src/media.ts",
+    "src/paired.ts",
     "src/updates.ts",
     "src/uploads.ts"
   ]
