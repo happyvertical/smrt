@@ -57,8 +57,13 @@ for await (const line of input) {
       continue;
     }
     if (text === 'usage-partial') {
-      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', usage: { inputTokens: 120, outputTokens: 45 } } } });
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 165, size: 1000, _meta: { usage: { inputTokens: 120, outputTokens: 45 } } } } });
       result(id, { stopReason: 'end_turn', _meta: { usage: { inputTokens: 120, outputTokens: 45 } } });
+      continue;
+    }
+    if (text === 'usage-split') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 60, size: 1000, cost: { amount: 0.004, currency: 'USD' } } } });
+      result(id, { stopReason: 'end_turn', _meta: { usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 } } });
       continue;
     }
     if (text === 'usage-full') {
@@ -71,8 +76,11 @@ for await (const line of input) {
       continue;
     }
     if (text === 'prompt-error') { send({ id, error: { code: -32603, message: 'provider text that must not travel' } }); continue; }
-    if (['slow-cancel', 'error-cancel', 'bad-stop-cancel', 'null-cancel', 'ignore-cancel'].includes(text)) {
-      active = { id, cancel: text };
+    if (['slow-cancel', 'error-cancel', 'usage-error-cancel', 'bad-stop-cancel', 'null-cancel', 'ignore-cancel'].includes(text)) {
+      active = { id, cancel: text === 'usage-error-cancel' ? 'error-cancel' : text };
+      if (text === 'usage-error-cancel') {
+        send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', used: 20, size: 1000, cost: { amount: 0.001, currency: 'USD' }, _meta: { usage: { inputTokens: 15, outputTokens: 5, totalTokens: 20 } } } } });
+      }
       update('holding');
       continue;
     }

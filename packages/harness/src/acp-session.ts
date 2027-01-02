@@ -59,6 +59,43 @@ export interface AcpSessionCapabilities {
   resumed: boolean;
 }
 
+function pickUsageField<T>(
+  preferred: T | null | undefined,
+  fallback: T | null | undefined,
+): T | null {
+  return preferred !== null && preferred !== undefined
+    ? preferred
+    : (fallback ?? null);
+}
+
+function mergeUsageMetrics(
+  base: UsageMetrics | null | undefined,
+  next: UsageMetrics | null | undefined,
+): UsageMetrics | undefined {
+  if (!base) return next ?? undefined;
+  if (!next) return base;
+  const costUsd = pickUsageField(next.costUsd, base.costUsd);
+  return {
+    scope: 'exclusive',
+    inputTokens: pickUsageField(next.inputTokens, base.inputTokens),
+    outputTokens: pickUsageField(next.outputTokens, base.outputTokens),
+    totalTokens: pickUsageField(next.totalTokens, base.totalTokens),
+    cacheReadTokens: pickUsageField(next.cacheReadTokens, base.cacheReadTokens),
+    cacheWriteTokens: pickUsageField(
+      next.cacheWriteTokens,
+      base.cacheWriteTokens,
+    ),
+    reasoningTokens: pickUsageField(next.reasoningTokens, base.reasoningTokens),
+    costUsd,
+    costKnown:
+      typeof costUsd === 'number' && Boolean(next.costKnown || base.costKnown),
+    ...((next.model ?? base.model) ? { model: next.model ?? base.model } : {}),
+    ...((next.provider ?? base.provider)
+      ? { provider: next.provider ?? base.provider }
+      : {}),
+  };
+}
+
 export interface AcpSessionHooks {
   onPermissionRequest?(
     request: AcpPermissionRequest,
@@ -245,13 +282,34 @@ export class AcpSession {
         if (text.length > 16_384) return onFailure();
         onText(text);
       }
-      const rawUsage =
+      const metaUsage = (update._meta as { usage?: unknown } | undefined)
+        ?.usage;
+      const updateCost =
+        update.sessionUpdate === 'usage_update' &&
+        update.cost &&
+        typeof update.cost === 'object'
+          ? (update.cost as { amount?: unknown; currency?: unknown })
+          : undefined;
+      const costFromUpdate =
+        updateCost &&
+        typeof updateCost.amount === 'number' &&
+        Number.isFinite(updateCost.amount) &&
+        updateCost.amount >= 0 &&
+        (updateCost.currency === undefined ||
+          String(updateCost.currency).toUpperCase() === 'USD')
+          ? { costUsd: updateCost.amount }
+          : undefined;
+      const usageFromMeta = extractUsageMetrics(
         update.sessionUpdate === 'usage_update'
-          ? (update.usage ?? update)
-          : (update._meta as { usage?: unknown } | undefined)?.usage;
-      const usage = extractUsageMetrics(rawUsage);
+          ? (update.usage ?? metaUsage ?? update)
+          : metaUsage,
+      );
+      const usageFromCost = costFromUpdate
+        ? extractUsageMetrics(costFromUpdate)
+        : null;
+      const usage = mergeUsageMetrics(usageFromMeta, usageFromCost);
       if (usage) {
-        this.pendingTurnUsage = usage;
+        this.pendingTurnUsage = mergeUsageMetrics(this.pendingTurnUsage, usage);
       }
     };
     const app = client()
@@ -388,17 +446,29 @@ export class AcpSession {
         },
       );
     } catch (error) {
+      if (this.pendingTurnUsage) {
+        const flushed = this.pendingTurnUsage;
+        this.pendingTurnUsage = undefined;
+        this.hooks.onUsage?.(flushed);
+      }
       if (error instanceof RequestError && !this.connection.signal.aborted)
         throw new AcpTurnError();
       throw error;
     }
-    if (!stopReasons.includes(response?.stopReason)) throw new AcpTurnError();
+    if (!stopReasons.includes(response?.stopReason)) {
+      if (this.pendingTurnUsage) {
+        const flushed = this.pendingTurnUsage;
+        this.pendingTurnUsage = undefined;
+        this.hooks.onUsage?.(flushed);
+      }
+      throw new AcpTurnError();
+    }
     const raw = response as unknown as {
       usage?: unknown;
       _meta?: { usage?: unknown };
     };
     const responseUsage = extractUsageMetrics(raw.usage ?? raw._meta?.usage);
-    const turnUsage = responseUsage ?? this.pendingTurnUsage;
+    const turnUsage = mergeUsageMetrics(this.pendingTurnUsage, responseUsage);
     this.pendingTurnUsage = undefined;
     if (turnUsage) {
       this.hooks.onUsage?.(turnUsage);

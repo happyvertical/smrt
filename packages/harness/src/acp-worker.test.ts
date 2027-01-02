@@ -659,7 +659,12 @@ describe('configured ACP worker', () => {
     );
     await waitEvent('completed', 'u2');
     await host.router.receive(
-      command(opened, 3, 'finish', 'fin'),
+      command(opened, 3, 'prompt', 'u3', 'usage-split'),
+      input.job.scope,
+    );
+    await waitEvent('completed', 'u3');
+    await host.router.receive(
+      command(opened, 4, 'finish', 'fin'),
       input.job.scope,
     );
     const res = await run;
@@ -672,7 +677,7 @@ describe('configured ACP worker', () => {
       },
     ]);
     // Notification + prompt response for the same turn reconcile into a single onUsage invocation.
-    expect(usages).toHaveLength(2);
+    expect(usages).toHaveLength(3);
     // Partial usage leaves totalTokens and costUsd as null (never 0) and costKnown=false.
     expect(usages[0]).toMatchObject({
       inputTokens: 120,
@@ -693,18 +698,53 @@ describe('configured ACP worker', () => {
       costKnown: true,
       scope: 'exclusive',
     });
+    // Split usage merges notification costUsd (0.004) with prompt response token counts.
+    expect(usages[2]).toMatchObject({
+      inputTokens: 50,
+      outputTokens: 10,
+      totalTokens: 60,
+      costUsd: 0.004,
+      costKnown: true,
+      scope: 'exclusive',
+    });
     // Attempt total aggregates turns while preserving unknown totalTokens/costUsd as null.
     expect(res).toMatchObject({
       status: 'completed',
       usage: {
-        inputTokens: 320,
-        outputTokens: 125,
+        inputTokens: 370,
+        outputTokens: 135,
         totalTokens: null,
         costUsd: null,
         costKnown: false,
         scope: 'exclusive',
       },
     });
+  });
+
+  it('retains pending usage when a cancelled turn fails with an error', async () => {
+    const usages: unknown[] = [];
+    const { run, send, waitEvent } = await started({
+      onUsage: (_inp, usage) => {
+        usages.push(usage);
+      },
+    });
+    await send('prompt', 'c-turn', 'usage-error-cancel');
+    await waitEvent('update', 'c-turn');
+    await send('cancel', 'c-turn');
+    await waitEvent('cancelled', 'c-turn');
+    await send('finish', 'fin');
+    const res = await run;
+    expect(res).toMatchObject({
+      status: 'completed',
+      usage: {
+        inputTokens: 15,
+        outputTokens: 5,
+        totalTokens: 20,
+        costUsd: 0.001,
+        costKnown: true,
+      },
+    });
+    expect(usages).toHaveLength(1);
   });
 
   it('handles async onUsage rejection without unhandled rejection and fails closed', async () => {

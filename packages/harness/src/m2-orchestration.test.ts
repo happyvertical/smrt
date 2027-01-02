@@ -1039,6 +1039,34 @@ describe('Milestone 2: non-code contract, review/investigation jobs, decisions &
       { kind: 'check', ref: 'asset:pub2-err' },
       receipt,
     ]);
+
+    // Even if first publisher succeeded with artifacts: [], failure in second publisher forces reconciliation-required.
+    h.registry.publishers.register({
+      id: 'pub-1-empty',
+      publish: async () => ({ status: 'published', artifacts: [] }),
+    });
+    h.registry.kinds.register({
+      id: 'multi-pub-empty-first',
+      workspaceKind: 'ws',
+      workers: ['w1'],
+      checker: 'chk',
+      publisher: 'pub-1-empty',
+      artifactKinds: ['a1', 'a2'],
+      artifactPublishers: { a1: 'pub-1-empty', a2: 'pub-2' },
+      limits: {
+        maxSteps: 2,
+        maxRetries: 0,
+        timeoutMs: 10_000,
+        foremanToolSteps: 1,
+      },
+    });
+    const emptyFirstRes = await orch.run({
+      scope: { ...scope, jobId: randomUUID() },
+      kind: 'multi-pub-empty-first',
+      workspace: { id: 'ws-2', kind: 'ws', inputs: [] },
+      instruction: 'Publish both',
+    });
+    expect(emptyFirstRes.status).toBe('reconciliation-required');
   });
 
   it('allows question continuations with maxRetries=0, enforces maxSteps limit, and rejects disallowed answers', async () => {
@@ -1213,6 +1241,49 @@ describe('Milestone 2: non-code contract, review/investigation jobs, decisions &
         ? h.reports.get(exhaustedAttempt.ref)?.reason
         : undefined,
     ).toBe('limit');
+
+    // Question with allowOther: false and empty/omitted options is invalid and fails the attempt safely.
+    h.registry.workers.register({
+      id: 'w-bad-q',
+      run: async () => ({
+        status: 'needs-input',
+        question: {
+          id: 'q-impossible',
+          prompt: 'Impossible choice',
+          allowOther: false,
+        },
+      }),
+    });
+    h.registry.kinds.register({
+      id: 'bad-q-kind',
+      workspaceKind: 'ws',
+      workers: ['w-bad-q'],
+      checker: 'chk',
+      publisher: 'pub',
+      limits: {
+        maxSteps: 2,
+        maxRetries: 0,
+        timeoutMs: 10_000,
+        foremanToolSteps: 1,
+      },
+    });
+    const badQOrch = new HarnessOrchestrator({
+      registry: h.registry,
+      foreman: {
+        decide: async () => ({ worker: 'w-bad-q', instruction: 'Run' }),
+      },
+      runs: h.runs,
+      artifacts: h.artifacts,
+      transport: h.transport,
+      authorize: h.authorize,
+    });
+    const badQRes = await badQOrch.run({
+      scope: { ...scope, jobId: randomUUID() },
+      kind: 'bad-q-kind',
+      workspace: { id: 'ws-bad-q', kind: 'ws', inputs: [] },
+      instruction: 'Go',
+    });
+    expect(badQRes.status).toBe('failed');
   });
 
   it('recovers submitAnswer after transient evaluateAnswer error without re-consuming answer and switches replanned worker', async () => {
@@ -1267,13 +1338,15 @@ describe('Milestone 2: non-code contract, review/investigation jobs, decisions &
 
     let evalCalls = 0;
     let answerCount = 0;
+    const seenEvalAnswers: string[] = [];
     const baseRuns = h.runs;
     const orch = new HarnessOrchestrator({
       registry: h.registry,
       foreman: {
         decide: async () => ({ worker: 'w1', instruction: 'Initial' }),
-        evaluateAnswer: async () => {
+        evaluateAnswer: async (inp) => {
           evalCalls++;
+          seenEvalAnswers.push(inp.submission.answer);
           if (evalCalls === 1) {
             throw new Error('transient foreman outage');
           }
@@ -1317,17 +1390,25 @@ describe('Milestone 2: non-code contract, review/investigation jobs, decisions &
       revision: parked.pendingQuestion.revision,
       questionId: 'q1',
       answer: 'Use w2 instead',
+      confirmedBy: scope.actorId,
     };
 
-    // First submitAnswer commits runs.answer(), then fails transiently in evaluateAnswer.
-    await expect(orch.submitAnswer(submission, scope)).rejects.toThrow(
+    // Mutate caller submission immediately after invoking submitAnswer: internal clone prevents aliasing!
+    const firstAttemptPromise = orch.submitAnswer(submission, scope);
+    submission.answer = 'TAMPERED_AFTER_CALL';
+    await expect(firstAttemptPromise).rejects.toThrow(
       'transient foreman outage',
     );
     expect(answerCount).toBe(1);
+    expect(seenEvalAnswers[0]).toBe('Use w2 instead');
+    submission.answer = 'Use w2 instead';
 
-    // Different answer text must be refused now that answer was committed.
+    // Different answer text OR different confirmedBy must be refused now that answer was committed.
     await expect(
       orch.submitAnswer({ ...submission, answer: 'Different answer' }, scope),
+    ).rejects.toThrow('Stale or already answered');
+    await expect(
+      orch.submitAnswer({ ...submission, confirmedBy: 'other-actor' }, scope),
     ).rejects.toThrow('Stale or already answered');
 
     // Retrying the exact same submission succeeds WITHOUT calling runs.answer() / saving answer twice!

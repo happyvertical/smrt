@@ -621,6 +621,7 @@ describe('createFirstPartyWorker', () => {
 
     const roRes = await roWorker.run(makeInput(userId, tenantId));
     expect(roRes.status).toBe('completed');
+    expect(roWorker.metadata?.workspaceModes).toEqual(['read-only']);
     expect(offeredTools[0]).toEqual(['bash', 'read']);
 
     // When allowQuestions: true, emits needs-input, preserves partial writable edits via collect, and stops the sandbox container.
@@ -659,15 +660,49 @@ describe('createFirstPartyWorker', () => {
     });
     expect(collectCalled).toBe(1);
     expect(isStopped()).toBe(true);
+
+    // If partial host.collect fails on needs-input in a writable workspace, reject instead of silently dropping edits.
+    const failingCollectWorker = createFirstPartyWorker(
+      { ...baseProfile, allowQuestions: true },
+      {
+        backend,
+        authorize: async () => true,
+        prepare: async (inp, prof) => ({
+          scopeId: remoteScopeId(inp),
+          workspaceRef: 'ws-ref-q-fail',
+          imageRef: prof.imageRef,
+        }),
+        resolveTurn: async () => ({
+          ai: aiReadOnly,
+          db,
+          principal: {
+            runAsUserId: userId,
+            tenantId,
+            allowedTools: Object.values(FIRST_PARTY_SANDBOX_TOOL_SLUGS),
+          },
+        }),
+        collect: async () => {
+          throw new Error('snapshot storage down');
+        },
+      },
+    );
+    await expect(
+      failingCollectWorker.run(makeInput(userId, tenantId)),
+    ).rejects.toThrow('snapshot storage down');
+    expect(isStopped()).toBe(true);
   });
 
-  it('preserves $& literal text in edit, rejects non-boolean replaceAll, and saves logs when serialized output exceeds chat cap', async () => {
+  it('preserves $& literal text in edit, rejects null/non-boolean replaceAll, and bounds serialized bash/read/edit outputs', async () => {
     const { dir, db, userId, tenantId } = await setupPrincipalDb();
     const workspace = join(dir, 'ws');
     await mkdir(workspace, { recursive: true });
     await writeFile(
       join(workspace, 'dollar.txt'),
       'keep\nTOKEN\nkeep\nTOKEN\n',
+    );
+    await writeFile(
+      join(workspace, 'slashes.txt'),
+      `HEAD\n${'\\'.repeat(10_000)}\nTAIL\n`,
     );
     const { backend } = makeRealSubprocessSandbox(workspace);
 
@@ -676,12 +711,13 @@ describe('createFirstPartyWorker', () => {
       chat: vi.fn(async (messages: AIMessage[]) => {
         step++;
         if (step === 1) {
-          // Non-boolean replaceAll ("false") must be rejected, not coerced to truthy!
+          // replaceAll: null alongside replace_all: true must be rejected rather than falling through.
           return toolCall('edit', {
             path: 'dollar.txt',
             oldText: 'TOKEN',
             newText: 'literal-$&-here',
-            replaceAll: 'false',
+            replaceAll: null,
+            replace_all: true,
           });
         }
         if (step === 2) {
@@ -698,7 +734,14 @@ describe('createFirstPartyWorker', () => {
         if (step === 3) {
           const editObs = JSON.parse(String(messages.at(-1)?.content));
           expect(editObs.diff).toContain('+literal-$&-and-$1');
-          // Heavy escaping (9,500 newlines < 14,000 raw chars, > 15,500 serialized JSON chars) must trigger log save & fit!
+          // Reading 10,000 backslashes (20,000 JSON-escaped bytes < 14,000 raw chars) must stay under 15,500 serialized chars.
+          return toolCall('read', { path: 'slashes.txt' });
+        }
+        if (step === 4) {
+          const readObs = JSON.parse(String(messages.at(-1)?.content));
+          expect(readObs.truncated).toBe(true);
+          expect(JSON.stringify(readObs).length).toBeLessThanOrEqual(15_500);
+          // Heavy escaping in bash (9,500 newlines < 14,000 raw chars, > 15,500 serialized JSON chars) must trigger log save & fit!
           return toolCall('bash', {
             command: `${process.execPath} -e "process.stdout.write('HEAD_MARK\\n' + '\\n'.repeat(9500) + 'TAIL_MARK')"`,
           });

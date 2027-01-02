@@ -118,15 +118,15 @@ function validateAnswerAgainstQuestion(
   answer: string,
   isOther?: boolean,
 ): void {
-  if (
-    question.options &&
-    question.options.length > 0 &&
-    question.allowOther === false
-  ) {
+  if (question.allowOther === false) {
     if (isOther) {
       throw new Error('Other answers are not permitted for this question');
     }
-    if (!question.options.includes(answer)) {
+    if (
+      !question.options ||
+      question.options.length === 0 ||
+      !question.options.includes(answer)
+    ) {
       throw new Error('Answer must match one of the offered options');
     }
   }
@@ -143,6 +143,7 @@ function sameAnswerSubmission(
     left.questionId === right.questionId &&
     left.answer === right.answer &&
     Boolean(left.isOther) === Boolean(right.isOther) &&
+    left.confirmedBy === right.confirmedBy &&
     left.chatReference?.kind === right.chatReference?.kind &&
     left.chatReference?.ref === right.chatReference?.ref
   );
@@ -177,6 +178,12 @@ function validWorkerQuestion(value: unknown): value is WorkerQuestion {
     return false;
   }
   if (value.allowOther !== undefined && typeof value.allowOther !== 'boolean') {
+    return false;
+  }
+  if (
+    value.allowOther === false &&
+    (!Array.isArray(value.options) || value.options.length === 0)
+  ) {
     return false;
   }
   if (value.artifact !== undefined && !artifactReference(value.artifact)) {
@@ -392,6 +399,7 @@ export class HarnessOrchestrator {
       return only.publisher.publish(context, only.items);
     }
     const published: ArtifactReference[] = [];
+    let succeededPublishers = 0;
     for (const { publisher, items } of groups.values()) {
       try {
         await this.principal(active.job, 'publish');
@@ -404,12 +412,13 @@ export class HarnessOrchestrator {
           res.status === 'published' &&
           exactKeys(res, ['status', 'artifacts'])
         ) {
+          succeededPublishers++;
           published.push(...res.artifacts);
         } else if (
           (res.status === 'failed' || res.status === 'unknown') &&
           exactKeys(res, ['status', 'evidence'])
         ) {
-          if (published.length > 0 || res.status === 'unknown') {
+          if (succeededPublishers > 0 || res.status === 'unknown') {
             return {
               status: 'unknown',
               evidence: [...res.evidence, ...published],
@@ -446,10 +455,11 @@ export class HarnessOrchestrator {
    * continue the session. Rejects stale, foreign, or duplicate answers.
    */
   async submitAnswer(
-    submission: QuestionAnswerSubmission,
+    rawSubmission: QuestionAnswerSubmission,
     authenticatedScope: JobScope,
   ): Promise<JobResult> {
     if (this.busy) throw new Error('Foreman already active');
+    const submission = structuredClone(rawSubmission);
     if (
       !hasAllowedKeys(
         submission,
