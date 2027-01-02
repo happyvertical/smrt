@@ -2,6 +2,7 @@ import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import {
   createOperationSurface,
   type HostOperationDefinition,
+  type OperationContext,
   OperationError,
   type OperationSchema,
   type OperationSurface,
@@ -22,6 +23,7 @@ import {
   type ShipPostedOrderInput,
 } from './order-actions.js';
 import {
+  type CommerceRecipeStockBinding,
   type CommerceStockLocationValidator,
   normalizeCommerceRecipeStockBinding,
   normalizeCommerceStockBindingSettings,
@@ -488,3 +490,50 @@ export const commerceStockRecipeSurfaces: Readonly<
   'commerce.warehouse-stock': commerceWarehouseStockRecipeSurface,
   'commerce.purchase-stock': commercePurchaseStockRecipeSurface,
 };
+
+/**
+ * Direct callers supply a named approval and the installed provider's validator.
+ * Hosts discovering the recipe from its manifest use the factories above.
+ */
+export function commerceStockRecipeSurface(
+  recipeId: CommerceStockRecipeId,
+  loadApprovedBinding: (
+    context: OperationContext,
+    database: DatabaseInterface,
+  ) => Promise<CommerceRecipeStockBinding>,
+  validateLocation: CommerceStockLocationValidator,
+): RecipeSurfaceDefinition {
+  return commerceStockRecipeSurfaces[recipeId]({
+    resolveActorProfileId: () => null,
+    ...(typeof loadApprovedBinding === 'function' && {
+      bindingSettings: async ({ context, database }) => {
+        const binding = normalizeCommerceRecipeStockBinding(
+          await loadApprovedBinding(context, database as DatabaseInterface),
+        );
+        if (!binding)
+          throw new OperationError(
+            'invalid',
+            'Commerce stock binding requires valid identities and approved SKU units',
+          );
+        return binding;
+      },
+    }),
+    ...(typeof validateLocation === 'function' && {
+      check: async ({ name, subject, context, database }) => {
+        if (
+          name !== STOCK_LOCATION_CHECK ||
+          typeof subject.locationId !== 'string'
+        )
+          return { answered: false };
+        const active = await validateLocation({
+          database: database as DatabaseInterface,
+          tenantId: context.tenantId,
+          locationId: subject.locationId,
+        });
+        return active === true
+          ? { answered: true }
+          : { answered: true, reason: 'That stock location is not available.' };
+      },
+    }),
+  });
+}

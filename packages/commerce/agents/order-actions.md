@@ -69,6 +69,16 @@ SKU to the approval preserves work on already approved lines. Changing a used
 unit or choosing another location requires resolving the existing order before
 continuing under the new approval.
 
+Direct callers can continue using
+`commerceStockRecipeSurface(recipeId, loadApprovedBinding, validateLocation)`.
+The loader must return a named binding with `id`, `locationId` and `skuUnits`.
+The installed provider must confirm the location on the same transaction.
+For manifest-based mounting, select the matching factory and supply
+`bindingSettings` and `check` through the host. Both paths need permission
+checks and an active transaction. Vendor setup accepts
+`commerceVendorRecipeSurface(host)` or `commerceVendorRecipeSurface()` and
+requires a separate grant when mounted.
+
 Earlier v1 receipts hashed the whole SKU/unit map. Their original approval
 can still replay them and continue orders that use them. The earlier map
 cannot be recovered from its digest, so a changed map cannot authorize a

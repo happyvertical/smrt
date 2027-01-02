@@ -8,7 +8,7 @@ import {
   type HostOperationDefinition,
   OperationError,
   type RecipeSurfaceDefinition,
-  type RecipeSurfaceFactory,
+  type RecipeSurfaceFactoryHost,
 } from '@happyvertical/smrt-core/operation-surface';
 import {
   ProfileCollection,
@@ -241,8 +241,10 @@ async function createVendor(
  * A human vendor setup operation. The host verifies and confirms the grant.
  * `VendorsRecipe` names this export in `static operationSurface`.
  */
-export const commerceVendorRecipeSurface: RecipeSurfaceFactory =
-  (): RecipeSurfaceDefinition => ({
+export function commerceVendorRecipeSurface(
+  _host?: RecipeSurfaceFactoryHost,
+): RecipeSurfaceDefinition {
+  return {
     recipeId,
     operations,
     forms: commerceVendorSetupForms,
@@ -327,4 +329,5 @@ export const commerceVendorRecipeSurface: RecipeSurfaceFactory =
         },
       });
     },
-  });
+  };
+}

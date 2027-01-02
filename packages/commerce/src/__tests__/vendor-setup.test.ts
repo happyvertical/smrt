@@ -51,9 +51,7 @@ describe('Commerce native vendor setup on SQLite', () => {
   });
 
   function create(database = db, approved = true) {
-    return commerceVendorRecipeSurface({
-      resolveActorProfileId: () => null,
-    }).create(
+    return commerceVendorRecipeSurface().create(
       { database: async () => database, secretMasterKey: async () => null },
       {
         permit: ({ operation, context: principal }) =>

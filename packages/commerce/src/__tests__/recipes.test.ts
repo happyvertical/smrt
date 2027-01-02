@@ -7,7 +7,10 @@ import { Order, PurchaseOrder } from '../models/Contract.js';
 import { ContractLineItem } from '../models/ContractLineItem.js';
 import { Customer } from '../models/Customer.js';
 import { Vendor } from '../models/Vendor.js';
-import type { CommerceStockRecipeId } from '../order-stock-surface.js';
+import {
+  type CommerceStockRecipeId,
+  commerceStockRecipeSurface,
+} from '../order-stock-surface.js';
 import {
   AgreementsRecipe,
   CustomersRecipe,
@@ -23,7 +26,6 @@ import {
   WholesaleRecipe,
 } from '../recipes.js';
 import { ContractType } from '../types/index.js';
-import { commerceStockRecipeSurface } from './helpers/stock-surface.js';
 
 describe('commerce recipes (#3590)', () => {
   const recipes = [

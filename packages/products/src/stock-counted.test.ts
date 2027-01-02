@@ -80,9 +80,7 @@ describe(`Product stock counting on ${databaseType}`, () => {
   });
 
   function surface() {
-    return productStockRecipeSurface({
-      resolveActorProfileId: () => null,
-    }).create(
+    return productStockRecipeSurface().create(
       { database: async () => db, secretMasterKey: async () => null },
       { permit: () => true },
     );

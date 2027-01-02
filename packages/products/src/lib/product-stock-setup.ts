@@ -4,7 +4,7 @@ import {
   type HostOperationDefinition,
   OperationError,
   type RecipeSurfaceDefinition,
-  type RecipeSurfaceFactory,
+  type RecipeSurfaceFactoryHost,
 } from '@happyvertical/smrt-core/operation-surface';
 import {
   getCurrentTenant,
@@ -471,9 +471,12 @@ export const PRODUCT_CODE_CHANGE_CHECK =
  * The simple products recipe's operations for a host to mount.
  * `SimpleProductsRecipe` names this export in `static operationSurface`.
  */
-export const productStockRecipeSurface: RecipeSurfaceFactory = (
-  factoryHost,
-): RecipeSurfaceDefinition => {
+export function productStockRecipeSurface(
+  factoryHost: Partial<RecipeSurfaceFactoryHost> & {
+    /** Direct callers can still protect codes without a recipe host. */
+    codeGuard?: ProductCodeGuard;
+  } = {},
+): RecipeSurfaceDefinition {
   return {
     recipeId: productStockSetupOperation.recipeId,
     operations,
@@ -507,17 +510,15 @@ export const productStockRecipeSurface: RecipeSurfaceFactory = (
           // Refuse a code change while other work still relies on the old
           // code. The host asks the recipes that are on; with none to ask,
           // nothing objects.
-          const codeGuard: ProductCodeGuard | undefined = factoryHost.check
-            ? async ({ database, skuId }) =>
-                (
-                  await factoryHost.check?.({
-                    name: PRODUCT_CODE_CHANGE_CHECK,
-                    subject: { skuId },
-                    context,
-                    database,
-                  })
-                )?.reason
-            : undefined;
+          const codeGuard: ProductCodeGuard = async (target) => {
+            const answer = await factoryHost.check?.({
+              name: PRODUCT_CODE_CHANGE_CHECK,
+              subject: { skuId: target.skuId },
+              context,
+              database: target.database,
+            });
+            return answer?.reason ?? (await factoryHost.codeGuard?.(target));
+          };
 
           return withTenant({ tenantId, userId: actor.id }, async () => {
             const database = (await host.database()) as DatabaseConfig;
@@ -544,4 +545,4 @@ export const productStockRecipeSurface: RecipeSurfaceFactory = (
       });
     },
   };
-};
+}

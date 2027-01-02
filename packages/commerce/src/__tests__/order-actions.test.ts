@@ -36,13 +36,16 @@ import {
   shipWarehouseFulfillment,
 } from '../order-stock-recipes.js';
 import {
+  commerceMarketStockRecipeSurface,
+  commerceStockRecipeSurface,
+} from '../order-stock-surface.js';
+import {
   ContractStatus,
   CustomerStatus,
   FulfillmentStatus,
   FulfillmentType,
 } from '../types/index.js';
 import { findOldMoneySchema } from '../upgrade/detect.js';
-import { commerceStockRecipeSurface } from './helpers/stock-surface.js';
 import {
   seedV2Tenant,
   tenantIt,
@@ -1085,22 +1088,27 @@ describe('Commerce order actions', () => {
     let loaded: DatabaseInterface | undefined;
     let approved = true;
     let available = true;
-    const definition = commerceStockRecipeSurface(
-      'commerce.market-stock',
-      async (_context, transaction) => {
-        loaded = transaction;
+    const definition = commerceMarketStockRecipeSurface({
+      resolveActorProfileId: () => null,
+      bindingSettings: ({ database, recipeId, bindingId }) => {
+        expect({ recipeId, bindingId }).toEqual({
+          recipeId: 'commerce.market-stock',
+          bindingId: 'stock',
+        });
+        loaded = database as DatabaseInterface;
         return approved ? binding : null;
       },
-      ({ database, tenantId, locationId }) => {
+      check: async ({ name, subject, database, context }) => {
         expect(database).toBe(loaded);
         expect(isTransactionHandle(database)).toBe(true);
-        expect({ tenantId, locationId }).toEqual({
+        expect({ name, subject, tenantId: context.tenantId }).toEqual({
+          name: '@happyvertical/smrt-inventory:stock-location',
+          subject: { locationId: binding.locationId },
           tenantId: principal.tenantId,
-          locationId: binding.locationId,
         });
-        return available;
+        return { answered: true, reason: available ? undefined : 'Inactive' };
       },
-    );
+    });
     const surface = await definition.create(
       {
         database: async () => db,
@@ -1169,12 +1177,13 @@ describe('Commerce order actions', () => {
   });
 
   it('refuses to start a native operation when the installed provider validator is missing', async () => {
-    const definition = commerceStockRecipeSurface(
-      'commerce.market-stock',
-      async () => {
-        throw new Error('Unvalidated binding was loaded');
-      },
-    );
+    const definition: ReturnType<typeof commerceStockRecipeSurface> =
+      Reflect.apply(commerceStockRecipeSurface, undefined, [
+        'commerce.market-stock',
+        async () => {
+          throw new Error('Unvalidated binding was loaded');
+        },
+      ]);
     const surface = await definition.create(
       {
         database: async () => db,

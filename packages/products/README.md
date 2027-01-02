@@ -51,6 +51,11 @@ const stockSetup = productStockRecipeSurface(host);
 // the code cannot change yet, such as an open order that still uses it.
 ```
 
+Direct callers can still use `productStockRecipeSurface()` or
+`productStockRecipeSurface({ codeGuard })`. A guard receives the transaction,
+tenant and SKU ID. When both a host check and guard are present, either can
+refuse a code change. Without either, no external order check runs.
+
 Server hosts can load the `products.simple` setup surface directly in Node.
 Mount it with the host's tenant and actor checks and explicitly grant
 `products.simple.setup-stock-product` to the authorized owner. A confirmed
