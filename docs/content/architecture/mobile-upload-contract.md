@@ -1,7 +1,8 @@
 # Mobile Multipart Upload Contract
 
-Status: shipped (issue #1748, ADR 0001 Phase 3.5)
-Owners: `@happyvertical/smrt-users` (server), `@happyvertical/smrt-mobile` (client)
+This contract covers app-owned form uploads using `@happyvertical/smrt-users`.
+[Android background uploads](https://github.com/happyvertical/smrt/blob/main/packages/smrt-android/UPLOADS.md)
+use a separate resumable protocol with signed parts and a commit step.
 
 The `/api/mobile` surface has two write paths:
 
@@ -12,11 +13,11 @@ The `/api/mobile` surface has two write paths:
 2. **Media/evidence uploads** are hand-written, app-owned multipart routes.
    This document is their contract. Domain ingestion (what a capture *is*,
    validation rules, storage) deliberately stays app-side — smrt ships the
-   auth guard, the dedup-key convention, and the client.
+   auth guard and deduplication helper.
 
 ## Wire shape
 
-The shared KMP client (`MobileApiClient.submitMultipart`, Phase 4) sends:
+Send one request per capture.
 
 - `POST` `multipart/form-data` to an app-chosen route under the app's mobile
   base path (e.g. `/api/mobile/captures`). Avoid the reserved sibling
@@ -30,16 +31,10 @@ The shared KMP client (`MobileApiClient.submitMultipart`, Phase 4) sends:
 
 ## Durable client payload
 
-Queue an encoded `EvidenceMultipartUpload`, not a `QueueHttpRequest.Multipart`:
-the durable payload stores fields and `EvidenceAssetRef` metadata, while the
-request type contains in-memory bytes. In the suspend `HttpQueueSender`
-entry mapper, decode the payload and call
-`toQueueHttpRequest(EvidenceByteSource { asset -> ... })`. The platform byte
-source reads `asset.localUri` or `asset.relativePath` when connectivity returns
-and the queue flushes, so retries carry the actual media without duplicating
-it in the SQLDelight queue row. Use `AndroidEvidenceByteSource` on Android or
-`FoundationEvidenceByteSource` on iOS; the latter bulk-copies Foundation data
-into Kotlin memory instead of crossing the Swift bridge once per byte.
+Keep the fields, stable capture ID and private file references in the
+durable entry. Reopen the original bytes only after confirming the account,
+tenant and destination at delivery time. Keep the files until the server
+acknowledges the upload or the owner explicitly discards it.
 
 ## Dedup semantics (`clientCaptureId` / `Idempotency-Key`)
 
@@ -50,7 +45,7 @@ process death, so an upload route without dedup will double-ingest.
   client-generated identifier for the capture itself (stable across queue
   re-enqueues).
 - The **`Idempotency-Key` header is the fallback** when the field is absent
-  (the shared client stamps it with the durable queue entry's id). The field
+  (use the durable queue entry's ID). The field
   wins when both are present.
 - `resolveMobileUploadDedupKey(formData, request.headers)` from
   `@happyvertical/smrt-users/sveltekit` implements exactly this precedence.
@@ -62,15 +57,12 @@ process death, so an upload route without dedup will double-ingest.
 - Uploads without either key have no dedup guarantee; whether to accept
   them is app policy.
 
-## Status-code contract (what the client's queue does with your response)
-
-`HttpQueueSender` maps HTTP outcomes to queue semantics for these
-single-item endpoints, so status codes are behavior, not decoration:
+## Recommended client handling
 
 | Response | Client behavior |
 | --- | --- |
 | 2xx | Entry completes (dedup replays included). |
-| 401 | Flush aborts, stored session is cleared, user re-authenticates; the queue KEEPS its entries. Use only for auth failures. |
+| 401 | Pause and reauthenticate the original account. Keep its pending entries. |
 | 408, 429 | Retryable — entry stays pending. |
 | Other 4xx | PERMANENT failure — the entry will not be retried. Use for validation rejections (bad mime, oversize, unknown target). |
 | 5xx | Retryable server fault — entry stays pending. |
@@ -119,7 +111,4 @@ is fail-closed (#1822).
   rejects larger bodies with an opaque 413 BEFORE your handler executes —
   deployments must raise it to at least the app's max upload size, and that
   size should stay modest precisely because of the buffering.
-- The Phase-4 client loads and buffers each part as a `ByteArray` at flush
-  time (photo-scale); the durable row stores only evidence metadata.
-  Streamed multipart is tracked in #1871 — do not size this contract for
-  video until it lands.
+- Use a resumable transfer for large files such as video.

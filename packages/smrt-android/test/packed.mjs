@@ -42,10 +42,19 @@ try {
   put('package/device-client-smoke.mjs', `
     import assert from 'node:assert/strict';
     import { connectNativeDevice } from '@happyvertical/smrt-android/media';
+    import { createPairedApi } from '@happyvertical/smrt-android/paired';
     import { createNativeAuth } from '@happyvertical/smrt-android/auth';
     import { createNativeUpdates } from '@happyvertical/smrt-android/updates';
     import { createNativeUploads, uploadProgress } from '@happyvertical/smrt-android/uploads';
     await assert.rejects(connectNativeDevice().request('files.pick'), { code: 'unsupported' });
+    assert.equal(await createPairedApi().available(), false);
+    const paired = createPairedApi(async (method, params) => {
+      assert.equal(method, 'paired.request');
+      assert.equal(params.path, '/api/mobile/session');
+      return { status: 401, headers: { 'x-smrt-phone-pairing': 'none' }, body: '' };
+    });
+    const reply = await paired.request({ pairingId: crypto.randomUUID(), pin: 'A'.repeat(43) }, '/api/mobile/session');
+    assert.equal(reply.headers.get('X-Smrt-Phone-Pairing'), 'none');
     await assert.rejects(createNativeAuth().status(), { code: 'unsupported' });
     await assert.rejects(createNativeUpdates().check(), { code: 'unsupported' });
     const uploads = createNativeUploads(async (method) => {

@@ -248,8 +248,17 @@ export type LessonStepsView = Readonly<{
   steps: LessonStepView[];
 }>;
 
+/** The flat material list and the ordered presentation from one lesson read. */
+export type LessonMaterialsView = LessonStepsView &
+  Readonly<{ materials: LessonMaterialView[] }>;
+
 type FileRow = Record<string, unknown>;
+type MaterialAssetMetadata = { name: string; mimeType: string | null };
 type StepInfo = { key: string; order: number; label: string };
+type CollectedLessonMaterial = {
+  view: LessonMaterialView;
+  step: StepInfo | null;
+};
 const stepOfRow = (row: FileRow, orderField: string): StepInfo | null =>
   row.step_key
     ? {
@@ -1592,11 +1601,32 @@ export class SubmissionService extends LearnerService {
       mimeType: asset?.mime_type ? String(asset.mime_type) : null,
     };
   }
-  private async fileView(
+  private async materialAssetMetadata(rows: FileRow[]) {
+    const ids = [...new Set(rows.map((row) => String(row.asset_id)))];
+    const metadata = new Map<string, MaterialAssetMetadata>();
+    // The visible joins are the authority for each asset id. Bound SQL parameters
+    // and only read metadata needed for the view.
+    const batchSize = 500;
+    for (let start = 0; start < ids.length; start += batchSize) {
+      const batch = ids.slice(start, start + batchSize);
+      const { rows: assets } = await this.db.query(
+        `SELECT id, name, mime_type FROM assets WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch,
+      );
+      for (const asset of assets)
+        metadata.set(String(asset.id), {
+          name: String(asset.name ?? ''),
+          mimeType: asset.mime_type ? String(asset.mime_type) : null,
+        });
+    }
+    return metadata;
+  }
+  private fileView(
     row: FileRow,
     scope: 'lesson' | 'course',
-  ): Promise<LessonMaterialView> {
-    const asset = await this.materialAsset(String(row.asset_id));
+    metadata: ReadonlyMap<string, MaterialAssetMetadata>,
+  ): LessonMaterialView {
+    const asset = metadata.get(String(row.asset_id));
     return {
       id: String(row.id),
       kind: 'file',
@@ -1607,13 +1637,13 @@ export class SubmissionService extends LearnerService {
         String(row.audience ?? ''),
       ),
       // The bundle's material title (SMRT #4653); older rows fall back to the stored name.
-      title: String(row.title ?? '') || asset.name,
+      title: String(row.title ?? '') || asset?.name || '',
       order: Number(row.sort_order) || 0,
       assetId: String(row.asset_id),
       provider: null,
       videoId: null,
       embedUrl: null,
-      mimeType: asset.mimeType,
+      mimeType: asset?.mimeType ?? null,
       rendition:
         row.rendition === 'original' || row.rendition === 'rendered'
           ? row.rendition
@@ -1634,19 +1664,33 @@ export class SubmissionService extends LearnerService {
   ): Promise<LessonMaterialView[]> {
     return (await this.collectLessonMaterials(request)).map((m) => m.view);
   }
+
+  /** Read a lesson's flat materials, setup and ordered steps together. */
+  async getLessonMaterials(
+    request: LessonRequest,
+  ): Promise<LessonMaterialsView> {
+    const collected = await this.collectLessonMaterials(request);
+    return {
+      materials: collected.map((material) => material.view),
+      ...this.lessonStepsView(collected),
+    };
+  }
+
   private async collectLessonMaterials(
     request: LessonRequest,
-  ): Promise<Array<{ view: LessonMaterialView; step: StepInfo | null }>> {
-    const enrollment = await this.requireEnrollment(
+  ): Promise<CollectedLessonMaterial[]> {
+    const { enrollment, learner } = await this.requireEnrollmentAccess(
       request,
       'education.learner.read',
     );
-    if (!(await this.lessonInScope(request, enrollment, request.lessonId)))
-      throw new LearnerAuthorizationError();
-    const lesson = await this.db.get('lessons', { id: request.lessonId });
+    const lesson = await this.findScopedLesson(
+      request,
+      enrollment,
+      request.lessonId,
+    );
     if (!lesson) throw new LearnerAuthorizationError();
-    const tenant = lesson.tenant_id ?? null;
-    const learnerOnly = await this.learnerAudienceOnly(request);
+    const tenant = lesson.tenantId ?? null;
+    const learnerOnly = learner.userId === request.actorUserId;
     const files = (
       await this.db.list('lesson_assets', { lesson_id: request.lessonId })
     )
@@ -1685,8 +1729,10 @@ export class SubmissionService extends LearnerService {
               String(a.id).localeCompare(String(b.id)),
           )
       : [];
-    const fileViews: LessonMaterialView[] = [];
-    for (const row of files) fileViews.push(await this.fileView(row, 'lesson'));
+    const metadata = await this.materialAssetMetadata(files);
+    const fileViews = files.map((row) =>
+      this.fileView(row, 'lesson', metadata),
+    );
     const result = pairRenditions(files, fileViews);
     const steps: Array<StepInfo | null> = files.map((row) =>
       stepOfRow(row, 'step_order'),
@@ -1725,7 +1771,12 @@ export class SubmissionService extends LearnerService {
    * not part of a lesson's listing and stay with `listCourseMaterials`.
    */
   async listLessonSteps(request: LessonRequest): Promise<LessonStepsView> {
-    const collected = await this.collectLessonMaterials(request);
+    return this.lessonStepsView(await this.collectLessonMaterials(request));
+  }
+
+  private lessonStepsView(
+    collected: CollectedLessonMaterial[],
+  ): LessonStepsView {
     const setup = collected
       .filter(
         (m) =>
@@ -1784,14 +1835,14 @@ export class SubmissionService extends LearnerService {
   async listCourseMaterials(
     request: LearnerRequest & { enrollmentId: string },
   ): Promise<LessonMaterialView[]> {
-    const enrollment = await this.requireEnrollment(
+    const { enrollment, learner } = await this.requireEnrollmentAccess(
       request,
       'education.learner.read',
     );
     if (!(await this.db.tableExists('course_assets'))) return [];
     const course = await this.db.get('courses', { id: enrollment.courseId });
     if (!course) throw new LearnerAuthorizationError();
-    const learnerOnly = await this.learnerAudienceOnly(request);
+    const learnerOnly = learner.userId === request.actorUserId;
     const rows = (
       await this.db.list('course_assets', { course_id: enrollment.courseId })
     )
@@ -1810,8 +1861,8 @@ export class SubmissionService extends LearnerService {
           Number(a.sort_order) - Number(b.sort_order) ||
           String(a.id).localeCompare(String(b.id)),
       );
-    const views: LessonMaterialView[] = [];
-    for (const row of rows) views.push(await this.fileView(row, 'course'));
+    const metadata = await this.materialAssetMetadata(rows);
+    const views = rows.map((row) => this.fileView(row, 'course', metadata));
     return pairRenditions(rows, views);
   }
   private async signMaterial(
@@ -2181,7 +2232,9 @@ export class SubmissionService extends LearnerService {
         request,
         'education.learner.packet',
       );
-      const catalog = await service.catalog(request, request.courseId);
+      const catalog = await service.catalog(request, request.courseId, {
+        includeAssets: false,
+      });
       if (
         catalog.course.tenantId !== request.tenantId ||
         catalog.course.licenseKind !== 'personal-use-copy'

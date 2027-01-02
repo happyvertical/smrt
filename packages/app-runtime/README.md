@@ -2270,7 +2270,8 @@ Application-wide settings must call `runtime.hasApplicationPermission(sessionId,
 permission)` on the server. Locally it is true for an installation owner who holds
 the permission in the main tenant; hosted
 profiles deny unless a trusted `applicationPermissionAuthorizer` is configured.
-Both enforce persisted session validation and permission ceilings. See
+Both enforce persisted session validation and permission ceilings without
+updating session activity or expiry. See
 [application permission contract](agents/application-permissions.md).
 
 Deployed task workers serve `default`, `agents` (scheduled work), and `languages`

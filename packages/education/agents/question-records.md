@@ -173,3 +173,8 @@ normalized payload used for their request-key replays retains its old shape.
 The original question records schema ships through normal manifest migrations: six tables (`question_responses` and `generated_printables` included) plus nullable
 columns on `grades` (`question_revision_id`) and `lesson_revisions` (`questions_json`,
 `layout_params_json`); test-pinned as additive. The runtime never creates tables.
+
+Worksheet reads load immutable question revisions in groups of at most 200
+IDs from the effective lesson. Each query requires the exact tenant. Missing
+revisions refuse the whole read. Reference order and the actor-derived key
+policy still determine the rendered worksheet.

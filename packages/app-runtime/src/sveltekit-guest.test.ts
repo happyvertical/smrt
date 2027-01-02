@@ -21,7 +21,7 @@ import type { GuestCatalogPosture } from './sveltekit/guest.js';
 const recorded = vi.hoisted(() => ({
   principalCalls: [] as Array<Record<string, unknown>>,
   sessionCalls: [] as Array<{ sessionToken: string | null | undefined }>,
-  verdict: 'none' as 'none' | 'valid' | 'rejected',
+  verdict: 'none' as 'none' | 'valid' | 'rejected' | 'tenantless',
   principalRls: true,
   scope: undefined as unknown as AsyncLocalStorage<{ label: string }>,
 }));
@@ -35,16 +35,21 @@ vi.mock('@happyvertical/smrt-users', async (importOriginal) => {
     async isSessionTenantRefusedByToken(): Promise<boolean> {
       return false;
     }
-    async findLiveSessionIdByToken(): Promise<string | null> {
+    async resolveSessionIdByToken(): Promise<string | null> {
       return recorded.verdict === 'none' ? null : 'session-id';
     }
-    async loadSessionContextById(): Promise<unknown> {
+    async revalidateSessionContextById(): Promise<unknown> {
       if (recorded.verdict === 'none') return null;
       // `rejected`: a session in a tenant it has no membership in.
       const member = recorded.verdict === 'valid';
       return {
         sessionId: 'session-id',
-        tenantId: member ? 'tenant-a' : 'foreign-tenant',
+        tenantId:
+          recorded.verdict === 'tenantless'
+            ? null
+            : member
+              ? 'tenant-a'
+              : 'foreign-tenant',
         user: { id: 'u1' },
         permissions: [],
         membership: member ? { id: 'm1', isActive: () => true } : null,
@@ -455,6 +460,13 @@ describe('who is a guest', () => {
     expect(result.sessionCalls).toHaveLength(1);
     expect(result.locals.guestPrincipal).toBeUndefined();
     expect(result.locals.tenantId).toBeNull();
+  });
+
+  it('a signed-in tenantless session is not offered guest authority', async () => {
+    recorded.verdict = 'tenantless';
+    const result = await request({ cookie: 'session-id' });
+    expect(result.principalCalls).toEqual([]);
+    expect(result.sessionCalls).toHaveLength(1);
   });
 
   it('an unknown or expired session cookie is no session: a guest', async () => {

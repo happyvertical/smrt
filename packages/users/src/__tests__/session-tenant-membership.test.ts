@@ -10,11 +10,14 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../models/index.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
+import { PermissionCollection } from '../collections/PermissionCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
+import { RolePermissionCollection } from '../collections/RolePermissionCollection.js';
 import { SessionCollection } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import type { SessionTtl } from '../models/Session.js';
+import { PermissionResolver } from '../services/PermissionResolver.js';
 import { withSessionPermissionContext } from '../services/SessionPermissionContext.js';
 import { SessionService } from '../services/SessionService.js';
 import {
@@ -210,9 +213,13 @@ describe('session tenant requires membership (#6044)', () => {
         membershipId,
       );
     await write('suspended');
+    expect(await service.revalidateSessionContextById(id)).toBeNull();
     expect(await service.loadSessionContextById(id)).toBeNull();
     expect(await service.isSessionTenantRefusedByToken(token)).toBe(true);
     await write('active');
+    expect((await service.revalidateSessionContextById(id))?.tenantId).toBe(
+      tenantId,
+    );
     expect((await service.loadSessionContextById(id))?.tenantId).toBe(tenantId);
     expect(await service.isSessionTenantRefusedByToken(token)).toBe(false);
   });
@@ -224,13 +231,14 @@ describe('session tenant requires membership (#6044)', () => {
     );
     await inherit(true);
     const { sessionId: id } = await service.createSession(userId, childId);
-    expect(await service.loadSessionContextById(id)).toMatchObject({
+    expect(await service.revalidateSessionContextById(id)).toMatchObject({
       tenantId: childId,
       membership: null,
       tenantAuthorization: { membershipId, inheritedFromTenantId: tenantId },
     });
 
     await setStatus('suspended');
+    expect(await service.revalidateSessionContextById(id)).toBeNull();
     expect(await service.loadSessionContextById(id)).toBeNull();
   });
 
@@ -263,10 +271,107 @@ describe('session tenant requires membership (#6044)', () => {
         parentSessionId: parent,
       });
     expect(await service.loadSessionContextById(layered)).not.toBeNull();
+    expect(await service.revalidateSessionContextById(layered)).not.toBeNull();
     await remove();
     expect(await service.loadSessionContextById(layered)).toBeNull();
+    expect(await service.revalidateSessionContextById(layered)).toBeNull();
     expect(await service.isSessionTenantRefusedByToken(layeredToken)).toBe(
       true,
+    );
+  });
+
+  it('checks live grants, parent expiry, and ceilings on every revalidation', async () => {
+    const service = await SessionService.create(options);
+    const grants = await RolePermissionCollection.create(options);
+    const catalog = await PermissionCollection.create(options);
+    const read = await catalog.create({ name: 'Read', slug: 'courses.read' });
+    const write = await catalog.create({
+      name: 'Write',
+      slug: 'courses.update',
+    });
+    await grants.addPermission(roleId, read.id as string);
+    await grants.addPermission(roleId, write.id as string);
+    const { sessionId: parent } = await service.createSession(
+      userId,
+      tenantId,
+      {
+        ttl: 60,
+      },
+    );
+    const { sessionId } = await service.createSession(userId, tenantId, {
+      parentSessionId: parent,
+      data: { permissionCeiling: ['courses.read'] },
+    });
+
+    expect(await service.revalidateSessionContextById(sessionId)).toMatchObject(
+      {
+        parent: { sessionId: parent },
+        permissions: ['courses.read'],
+        permissionCeiling: ['courses.read'],
+      },
+    );
+    await grants.removePermission(roleId, read.id as string);
+    expect(await service.revalidateSessionContextById(sessionId)).toMatchObject(
+      {
+        permissions: [],
+      },
+    );
+
+    pass(61);
+    expect(await service.revalidateSessionContextById(sessionId)).toBeNull();
+    expect((await sessions.get(parent))?.status).toBe('active');
+  });
+
+  it('rejects a child if its parent changes tenant during revalidation', async () => {
+    const service = await SessionService.create(options);
+    const { sessionId: parent } = await service.createSession(userId, tenantId);
+    const { sessionId: child } = await service.createSession(userId, tenantId, {
+      parentSessionId: parent,
+    });
+    const resolve = PermissionResolver.prototype.resolvePermissions;
+    const spy = vi
+      .spyOn(PermissionResolver.prototype, 'resolvePermissions')
+      .mockImplementationOnce(async function (
+        this: PermissionResolver,
+        ...args
+      ) {
+        const result = await resolve.apply(this, args);
+        await service.switchTenant(parent, null);
+        return result;
+      });
+    try {
+      expect(await service.revalidateSessionContextById(child)).toBeNull();
+      expect((await sessions.get(child))?.tenantId).toBe(tenantId);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('reads membership changes in the supplied transaction without keeping rolled-back authority', async () => {
+    const service = await SessionService.create(options);
+    const { sessionId } = await service.createSession(userId, tenantId);
+    const db = service.getDatabase();
+    const discarded = new Error('Discard membership change');
+    if (!db.transaction) throw new Error('Expected transaction support');
+
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.query(
+          'UPDATE memberships SET status = ? WHERE id = ?',
+          'suspended',
+          membershipId,
+        );
+        const bound = await SessionService.create({ db: tx });
+        expect(await bound.revalidateSessionContextById(sessionId)).toBeNull();
+        throw discarded;
+      }),
+    ).rejects.toThrow(discarded);
+
+    expect(await service.revalidateSessionContextById(sessionId)).toMatchObject(
+      {
+        sessionId,
+        tenantId,
+      },
     );
   });
 

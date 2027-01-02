@@ -20,8 +20,6 @@
       "@happyvertical/smrt-assets-local",
       "@happyvertical/smrt-bookings",
       "@happyvertical/smrt-budgets",
-      "@happyvertical/smrt-capacitor-app",
-      "@happyvertical/smrt-capacitor-session",
       "@happyvertical/smrt-chat",
       "@happyvertical/smrt-comments",
       "@happyvertical/smrt-cli",

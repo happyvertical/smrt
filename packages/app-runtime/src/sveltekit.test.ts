@@ -1843,6 +1843,9 @@ describe('deployed SvelteKit runtime', () => {
       await make(false).hasApplicationPermission(owner.sessionId, permission),
     ).toBe(false);
     const runtime = make(true);
+    // Observe the session before calling either authority boundary so the
+    // checks cannot silently keep a session alive.
+    const before = await sessions.get(owner.sessionId);
     expect(
       await runtime.hasApplicationPermission(owner.sessionId, permission),
     ).toBe(true);
@@ -1877,6 +1880,9 @@ describe('deployed SvelteKit runtime', () => {
     expect(
       await owner.runtime.hasApplicationPermission(owner.sessionId, permission),
     ).toBe(true);
+    const after = await sessions.get(owner.sessionId);
+    expect(after?.lastAccessedAt).toEqual(before?.lastAccessedAt);
+    expect(after?.expiresAt).toEqual(before?.expiresAt);
   });
 
   it.each([

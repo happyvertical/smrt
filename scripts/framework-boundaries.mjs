@@ -5,7 +5,7 @@ import { blankNonCode, SKIP_DIRS, TEST_FILE } from './smrt-model-scan.mjs';
 
 // Freeze existing debt alongside the per-file checks. Lower this ceiling
 // when retiring exceptions. A new exception is never an admission path.
-const MAX_LEGACY_REFERENCES = 18;
+const MAX_LEGACY_REFERENCES = 14;
 
 const products =
   /^@(?:(?:tricia|ergot|arthur|hearth)\/|happyvertical\/(?:tricia|ergot|arthur|hearth)(?:[-/]|$))/;
@@ -25,7 +25,7 @@ const internalConsumers = new Map([
   ['smrt-mobile', new Set(['smrt-android', 'smrt-ios'])],
   ['smrt-desktop', new Set(['smrt-windows', 'smrt-macos', 'smrt-linux'])],
 ]);
-const retiring = new Set([
+const retired = new Set([
   'smrt-android-host',
   'smrt-ios-cloud-session',
   'smrt-capacitor-app',
@@ -67,7 +67,7 @@ function scope(file, manifests) {
     shell ||= platforms.has(name) || internalConsumers.has(name);
     platform ||=
       name === 'smrt-app-runtime' ||
-      retiring.has(name) ||
+      retired.has(name) ||
       (name === 'smrt-svelte' &&
         /^src\/components\/(?:app|workspace)\//.test(relative));
     starter ||=
@@ -89,7 +89,7 @@ function forbidden({ owner, shell, platform, starter }, specifier) {
   if (shell && specifier.startsWith('@capacitor/')) return true;
   const dependency = happyVerticalName(specifier);
   if (dependency !== owner) {
-    if (retiring.has(dependency)) return true;
+    if (retired.has(dependency)) return true;
     const allowed = internalConsumers.get(dependency);
     if (allowed && !allowed.has(owner)) return true;
   }
@@ -124,7 +124,7 @@ function* manifestReferences(dir, pkg, manifests) {
   // Removing an old package also removes its admission. Check nested manifests
   // too, since the workspace can include members below the package root.
   const name = happyVerticalName(pkg.name);
-  if (retiring.has(name) || alternativeShell.test(name) || presetShell.test(name)) {
+  if (retired.has(name) || alternativeShell.test(name) || presetShell.test(name)) {
     yield 'platform:' + name;
   }
   if (products.test(pkg.name) || editor.test(pkg.name) || builder.test(pkg.name)) yield pkg.name;

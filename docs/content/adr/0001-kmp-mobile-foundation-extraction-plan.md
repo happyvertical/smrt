@@ -1,5 +1,7 @@
 # ADR 0001 — Extraction Plan (companion)
 
+> Superseded by [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md#platform-packages). This plan records the retired implementation.
+
 Companion to [ADR 0001: A Reusable KMP Mobile Foundation](./0001-kmp-mobile-foundation.md).
 This is the phased task breakdown so a follow-up session can pick up **Phase 1**
 cold. Read the ADR first for the decision and the "productionize, not lift"

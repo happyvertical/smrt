@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-android",
-  "version": "0.83.4",
+  "version": "0.83.5",
   "description": "Packages one smrt application for Android with a local server, paired desktop or hosted HTTPS session",
   "author": "HappyVertical",
   "license": "MIT",
@@ -15,6 +15,7 @@
     "cloud/app/build.gradle.kts",
     "CLOUD-SESSION.md",
     "NATIVE-SESSION-RELEASE.md",
+    "PAIRED-API.md",
     "UPLOADS.md",
     "dist/device",
     "dist/computer"
@@ -22,14 +23,12 @@
   "scripts": {
     "build": "node --check bin/smrt-android.mjs && node scripts/validate-android.mjs && npm run build:device && npm run build:computer",
     "validate:android": "node scripts/validate-android.mjs",
-    "build:gradle": "./gradlew build",
-    "test:gradle": "./gradlew test",
-    "clean": "rm -rf build library/build sample/build .gradle .kotlin dist",
+    "clean": "rm -rf dist project/app/build project/build project/.gradle project/.kotlin cloud/app/build cloud/build cloud/.gradle cloud/.kotlin",
     "test": "vitest run",
     "test:connected": "vitest run test/computer.test.mjs",
     "test:packed": "node test/packed.mjs",
     "test:packed:release": "node test/packed-release.mjs",
-    "build:device": "tsc -p tsconfig.device.json",
+    "build:device": "tsc -p tsconfig.device.json && esbuild src/paired.ts --bundle --platform=browser --format=esm --target=es2022 --external:./media.js --external:./device-body.js --outfile=dist/device/smrt-android/src/paired.js",
     "prepack": "npm run build:device && npm run build:computer",
     "build:computer": "node scripts/bundle-computer.mjs"
   },
@@ -46,6 +45,7 @@
     "@happyvertical/smrt-access-relay": "workspace:*",
     "@happyvertical/smrt-connection-ticket": "workspace:*",
     "@peculiar/x509": "2.2.0",
+    "esbuild": "0.28.2",
     "fast-xml-parser": "5.12.1",
     "reflect-metadata": "0.2.2",
     "typescript": "6.0.3",
@@ -66,6 +66,10 @@
     "./media": {
       "types": "./dist/device/smrt-android/src/media.d.ts",
       "import": "./dist/device/smrt-android/src/media.js"
+    },
+    "./paired": {
+      "types": "./dist/device/smrt-android/src/paired.d.ts",
+      "import": "./dist/device/smrt-android/src/paired.js"
     },
     "./updates": {
       "types": "./dist/device/smrt-android/src/updates.d.ts",

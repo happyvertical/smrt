@@ -181,6 +181,7 @@ describe('Issue #2367: collection query bounds', () => {
         db,
         defaultListLimit: 2,
       });
+      expect(bounded.effectiveDefaultListLimit).toBe(2);
       expect(await bounded.list()).toHaveLength(2);
       // An explicit limit still wins over the default.
       expect(await bounded.list({ limit: 4 })).toHaveLength(4);
@@ -191,10 +192,23 @@ describe('Issue #2367: collection query bounds', () => {
         db,
         maxListLimit: 3,
       });
+      expect(bounded.effectiveDefaultListLimit).toBeUndefined();
+      expect(await bounded.list()).toHaveLength(5);
       expect(await bounded.list({ limit: 5000 })).toHaveLength(3);
     });
 
+    it('reports a default list limit after clamping it to the maximum', async () => {
+      const bounded = await QueryBoundsWidgetCollection.create({
+        db,
+        defaultListLimit: 4,
+        maxListLimit: 3,
+      });
+      expect(bounded.effectiveDefaultListLimit).toBe(3);
+      expect(await bounded.list()).toHaveLength(3);
+    });
+
     it('leaves list() unbounded when neither option is set', async () => {
+      expect(collection.effectiveDefaultListLimit).toBeUndefined();
       expect(await collection.list()).toHaveLength(5);
     });
 

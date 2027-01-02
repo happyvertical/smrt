@@ -499,8 +499,6 @@
         "packages/secrets/src/**/*.tsx",
         "packages/smrt-app-mcp/src/**/*.ts",
         "packages/smrt-app-mcp/src/**/*.tsx",
-        "packages/smrt-capacitor-app/src/**/*.ts",
-        "packages/smrt-capacitor-app/src/**/*.tsx",
         "packages/smrt-connection-ticket/src/**/*.ts",
         "packages/smrt-connection-ticket/src/**/*.tsx",
         "packages/smrt-desktop/src/**/*.ts",

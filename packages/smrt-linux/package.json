@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-linux",
-  "version": "0.83.4",
+  "version": "0.83.5",
   "description": "Package a standalone smrt application for Linux",
   "author": "HappyVertical",
   "license": "MIT",

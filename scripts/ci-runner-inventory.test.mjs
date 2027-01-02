@@ -119,7 +119,7 @@ function jobBlock(lines, job) {
   return lines.slice(start, end === -1 ? lines.length : end);
 }
 
-const expectedMacosJobs = new Set(['mobile.yml:gradle-macos', 'mobile.yml:xcode-ios']);
+const expectedMacosJobs = new Set(['mobile.yml:xcode-ios']);
 
 /**
  * Violations of the runner rules over every workflow. `overrides` maps a
@@ -188,7 +188,7 @@ function inventoryViolations(overrides = {}) {
     .sort();
   if (macosJobs.join() !== [...expectedMacosJobs].sort().join()) {
     unexpectedRunners.push(
-      `only Kotlin/Native and Xcode jobs may use macos-latest, got ${macosJobs.join(', ')}`,
+      `only the iOS job may use macos-latest, got ${macosJobs.join(', ')}`,
     );
   }
   // desktop-release.yml: exactly the expected jobs, each with the expected
@@ -203,6 +203,13 @@ test('workflow runner inventory permits only explicit Ubuntu and native macOS jo
   const { violations, declarations } = inventoryViolations();
   assert.ok(declarations.length > 0, 'workflow inventory must find runner declarations');
   assert.deepEqual(violations, []);
+});
+
+test('mobile CI runs the Android and Swift hosts independently', () => {
+  const { declarations } = runnerDeclarations('mobile.yml');
+  const runners = new Map(declarations.map(({ job, value }) => [job, value]));
+  assert.equal(runners.get('gradle-android-app'), 'ubuntu-latest');
+  assert.equal(runners.get('xcode-ios'), 'macos-latest');
 });
 
 const DESKTOP_MATRIX_JOBS = Object.freeze({

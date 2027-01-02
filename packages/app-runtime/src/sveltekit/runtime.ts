@@ -1982,9 +1982,8 @@ export function composeSmrtSvelteKitRuntime(
     const authorizer = options.applicationPermissionAuthorizer;
     if (!authorizer) return false;
     return withSystemContext(async () => {
-      const session = await (await sessionService()).loadSessionContextById(
-        sessionId,
-      );
+      const service = await sessionService();
+      const session = await service.revalidateSessionContextById(sessionId);
       if (
         !session ||
         (session.permissionCeiling &&
@@ -2084,9 +2083,9 @@ class TenantAuthorizingSessionService extends SessionService {
    * may become a guest.
    */
   async classify(sessionToken: string): Promise<'none' | 'valid' | 'rejected'> {
-    const sessionId = await this.findLiveSessionIdByToken(sessionToken);
-    const context =
-      sessionId === null ? null : await super.loadSessionContextById(sessionId);
+    const sessionId = await this.resolveSessionIdByToken(sessionToken);
+    if (sessionId === null) return 'none';
+    const context = await super.revalidateSessionContextById(sessionId);
     if (!context) {
       return (await this.isSessionTenantRefusedByToken(sessionToken))
         ? 'rejected'
@@ -2113,6 +2112,13 @@ class TenantAuthorizingSessionService extends SessionService {
     const context = await super.loadSessionContextById(sessionId);
     if (!context) return null;
     return this.admits(context) ? context : null;
+  }
+
+  override async revalidateSessionContextById(
+    sessionId: string,
+  ): ReturnType<SessionService['revalidateSessionContextById']> {
+    const context = await super.revalidateSessionContextById(sessionId);
+    return context && this.admits(context) ? context : null;
   }
 }
 

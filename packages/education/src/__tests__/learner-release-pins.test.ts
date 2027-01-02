@@ -352,6 +352,20 @@ describe('LearnerService release pins', () => {
     await expect(s.assertion(r1.b)).rejects.toBeInstanceOf(
       LearnerAuthorizationError,
     );
+    const materials = (lessonId: string) =>
+      s.f.as(s.f.own, () =>
+        s.submissions.getLessonMaterials(s.lessonRequest(lessonId)),
+      );
+    // The combined read accepts the same effective rows, even in an empty lesson.
+    const emptyMaterials = { materials: [], setup: [], steps: [] };
+    expect(await materials(r1.a)).toEqual(emptyMaterials);
+    expect(await materials(r2.b)).toEqual(emptyMaterials);
+    await expect(materials(r2.a)).rejects.toBeInstanceOf(
+      LearnerAuthorizationError,
+    );
+    await expect(materials(r1.b)).rejects.toBeInstanceOf(
+      LearnerAuthorizationError,
+    );
     // Starting an unstarted lesson creates progress on the new release's row.
     const second = await s.start(r2.b);
     expect(second.lessonId).toBe(r2.b);

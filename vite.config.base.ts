@@ -114,8 +114,6 @@ export function createPackageConfig(
     // Framework wrapper library — has no @smrt() classes of its own; it
     // consumes generated definitions passed in as arguments (#1761).
     'smrt-web',
-    // Bundled Capacitor app kit — no @smrt() classes or smrt-core dependency (#6569).
-    'smrt-capacitor-app',
     'smrt-workbench',
   ];
 
