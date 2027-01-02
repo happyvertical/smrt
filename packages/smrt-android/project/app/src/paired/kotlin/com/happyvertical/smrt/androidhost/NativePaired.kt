@@ -40,11 +40,16 @@ internal class NativePaired(
     private val pending = ConcurrentHashMap<String, PairedExchange>()
     private val executor = ThreadPoolExecutor(2, 2, 15, TimeUnit.SECONDS, ArrayBlockingQueue(4))
 
+    // Local revocation cannot wait behind network calls or compete for their queue.
+    private val removals = ThreadPoolExecutor(1, 1, 15, TimeUnit.SECONDS, ArrayBlockingQueue(8))
+    private val forgetting = ConcurrentHashMap.newKeySet<Pair<String, String>>()
+
     fun cancelAll() = pending.values.forEach { it.cancel() }
 
     fun close() {
         cancelAll()
         executor.shutdownNow()
+        removals.shutdown() // Finish accepted deletions even if the document has gone away.
         pending.clear()
     }
 
@@ -53,7 +58,8 @@ internal class NativePaired(
             reply.failure("unavailable", "Paired access is disabled.")
             return
         }
-        val id = if (method == "paired.forget") UUID.randomUUID().toString() else params.optString("requestId")
+        if (method == "paired.forget") return forget(params, reply)
+        val id = params.optString("requestId")
         if (!DevicePolicy.validId(id)) {
             reply.failure("desktop_invalid_request", "Invalid request ID.")
             return
@@ -63,7 +69,7 @@ internal class NativePaired(
             reply.success(JSONObject())
             return
         }
-        val exchange = PairedExchange(params.opt("pairingId") as? String, reply)
+        val exchange = PairedExchange(params.opt("pairingId") as? String, params.opt("pin") as? String, reply)
         if (pending.putIfAbsent(id, exchange) != null) {
             reply.failure("desktop_invalid_request", "Duplicate request ID.")
             return
@@ -76,19 +82,13 @@ internal class NativePaired(
                     require(PIN.matches(pin))
                     val result = when (method) {
                         "paired.pair" -> pair(params, pin, exchange)
-                        "paired.request", "paired.forget" -> {
+                        "paired.request" -> {
                             val pairingId = params.string("pairingId")
                             require(DevicePolicy.validId(pairingId))
-                            val saved = store.read(pairingId)?.let(::JSONObject)
-                            if (saved != null && saved.string("pin") != pin) throw IdentityMismatch()
-                            when {
-                                method == "paired.forget" -> {
-                                    forget(pairingId, exchange)
-                                    JSONObject()
-                                }
-                                saved == null -> missingPairing()
-                                else -> request(params, saved, pairingId, pin, exchange)
-                            }
+                            if ((pairingId to pin) in forgetting) throw IOException("Pairing removal in progress")
+                            val saved = stored(pairingId, pin)
+                            if (saved == null) missingPairing()
+                            else request(params, saved, pairingId, pin, exchange)
                         }
                         else -> throw IllegalArgumentException()
                     }
@@ -118,7 +118,47 @@ internal class NativePaired(
         }
     }
 
-    private fun forget(id: String, current: PairedExchange) {
+    private fun stored(id: String, pin: String): JSONObject? {
+        val saved = store.read(id)?.let(::JSONObject)
+        if (saved != null && saved.string("pin") != pin) throw IdentityMismatch()
+        return saved
+    }
+
+    private fun forget(params: JSONObject, reply: DeviceReply) {
+        val id = params.opt("pairingId") as? String
+        val pin = params.opt("pin") as? String
+        if (id == null || !DevicePolicy.validId(id) || pin == null || !PIN.matches(pin)) {
+            reply.failure("desktop_invalid_request", "Invalid desktop pairing.")
+            return
+        }
+        val handle = id to pin
+        if (!forgetting.add(handle)) {
+            reply.failure("desktop_busy", "Pairing removal in progress.")
+            return
+        }
+        // Cancel only this exact handle before a worker can dequeue another mutation.
+        // Verify the saved pin again off the UI thread before deleting any credential.
+        pending.values.filter { it.pairingId == id && it.pin == pin }.forEach { it.cancel() }
+        try {
+            removals.execute {
+                try {
+                    if (stored(id, pin) != null) store.remove(id)
+                    reply.success(JSONObject())
+                } catch (_: IdentityMismatch) {
+                    reply.failure("desktop_identity_mismatch", "Desktop identity changed.")
+                } catch (_: Exception) {
+                    reply.failure("desktop_request_failed", "Pairing removal failed.")
+                } finally {
+                    forgetting.remove(handle)
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            forgetting.remove(handle)
+            reply.failure("desktop_busy", "Too many pairing removals.")
+        }
+    }
+
+    private fun revoke(id: String, current: PairedExchange) {
         store.remove(id)
         pending.values.filter { it !== current && it.pairingId == id }.forEach { it.cancel() }
     }
@@ -190,7 +230,7 @@ internal class NativePaired(
         exchange.request(client(pin), addresses, path, method, headers.build(), bytes).use { response ->
             if (response.code in 300..399 && response.code != 304) throw IOException("Desktop redirect blocked")
             if (response.code == 401 && response.header(PAIRING_HEADER) == "none") {
-                forget(id, exchange)
+                revoke(id, exchange)
                 return missingPairing()
             }
             val output = JSONObject()

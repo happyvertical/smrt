@@ -24,12 +24,13 @@ class NativePairedTest {
     private val device = "smrt_bundled_phone_" + AuthPolicy.nonce()
     private val records = ConcurrentHashMap<String, String>()
     private var onWrite = {}
+    private var beforeRemove = {}
     private val store = object : PairedStore {
         override fun read(id: String) = records[id]
         override fun write(id: String, value: String) { records[id] = value; onWrite() }
-        override fun remove(id: String) { records.remove(id) }
+        override fun remove(id: String) { beforeRemove(); records.remove(id) }
     }
-    private val calls = mutableListOf<Request>()
+    private val calls = java.util.Collections.synchronizedList(mutableListOf<Request>())
     private var status = 200
     private var headers = Headers.headersOf()
     private var body = JSONObject().put("accessToken", device).toString()
@@ -154,6 +155,45 @@ class NativePairedTest {
         val pair = ticket()
         onWrite = { call("cancel", pair).await(); Unit }
         call("pair", pair).await("desktop_unavailable")
+        assertTrue(records.isEmpty())
+    }
+
+    @Test fun forgetPreemptsQueuedWritesWhenEveryNetworkSlotIsFull() {
+        val id = pair()
+        val started = CountDownLatch(2)
+        val resume = CountDownLatch(1)
+        beforeResponse = { started.countDown(); resume.await(15, TimeUnit.SECONDS); Unit }
+        body = "ok"
+        val running = List(2) { call("request", request(id)) }
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+        val writes = List(4) { call("request", request(id).put("method", "POST")) }
+        try {
+            call("request", request(id)).await("desktop_busy")
+            call("forget", request(id).put("pin", AuthPolicy.nonce())).await("desktop_identity_mismatch")
+            assertTrue(records.containsKey(id))
+            call("forget", request(id)).await()
+            assertTrue(records.isEmpty())
+        } finally {
+            resume.countDown()
+        }
+        for (reply in running + writes) reply.await("desktop_unavailable")
+        assertEquals(3, calls.size) // pairing and two already running reads, no queued writes
+    }
+
+    @Test fun blocksNewRequestsWhileTheCredentialIsBeingDeleted() {
+        val id = pair()
+        val started = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        beforeRemove = { started.countDown(); resume.await(15, TimeUnit.SECONDS); Unit }
+        val removal = call("forget", request(id))
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            call("request", request(id).put("method", "POST")).await("desktop_unavailable")
+            assertEquals(1, calls.size)
+        } finally {
+            resume.countDown()
+        }
+        removal.await()
         assertTrue(records.isEmpty())
     }
 

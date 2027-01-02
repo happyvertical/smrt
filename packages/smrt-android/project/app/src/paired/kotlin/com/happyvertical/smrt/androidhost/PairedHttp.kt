@@ -58,7 +58,9 @@ internal fun desktopClient(pin: String): OkHttpClient {
         .build()
 }
 
-internal class PairedExchange(val pairingId: String?, private val reply: DeviceReply) {
+internal class PairedExchange(
+    val pairingId: String?, val pin: String?, private val reply: DeviceReply,
+) {
     @Volatile private var cancelled = false
     @Volatile private var active: Call? = null
 
