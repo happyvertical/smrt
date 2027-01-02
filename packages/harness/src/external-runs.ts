@@ -33,7 +33,13 @@ export interface HarnessRunAuthority {
     report: AttemptReport,
     reference: ArtifactReference,
     revision: number,
-  ): Promise<void>;
+  ): Promise<number | undefined>;
+  /** Consume an owner answer once for a parked `needs-input` attempt. */
+  answer?(
+    context: AttemptContext,
+    reference: ArtifactReference,
+    revision: number,
+  ): Promise<number>;
   close(sessionId: string): Promise<void>;
 }
 
@@ -132,7 +138,7 @@ export class HarnessRuns implements HarnessRunAuthority {
     report: AttemptReport,
     reference: ArtifactReference,
     revision: number,
-  ) {
+  ): Promise<number> {
     if (
       context.sessionId !== this.sessionId ||
       context.attemptId !== this.previous
@@ -140,14 +146,41 @@ export class HarnessRuns implements HarnessRunAuthority {
       throw new Error('Foreign or stale attempt');
     }
     const runner = this.client(report.worker);
+    const outcome =
+      report.status === 'completed'
+        ? 'completed'
+        : report.status === 'waiting-input'
+          ? 'needs-input'
+          : 'failed';
     const receipt = await runner.report({
       sessionId: context.sessionId,
       attemptId: context.attemptId,
       revision,
-      outcome: report.status === 'completed' ? 'completed' : 'failed',
+      outcome,
       payloadRef: reference.ref,
     });
     this.cursor = receipt.sequence;
+    return receipt.revision;
+  }
+
+  async answer(
+    context: AttemptContext,
+    reference: ArtifactReference,
+    revision: number,
+  ): Promise<number> {
+    if (
+      context.sessionId !== this.sessionId ||
+      context.attemptId !== this.previous
+    ) {
+      throw new Error('Foreign or stale attempt');
+    }
+    const receipt = await this.session.answer({
+      sessionId: context.sessionId,
+      attemptId: context.attemptId,
+      revision,
+      answerRef: reference.ref,
+    });
+    return receipt.revision;
   }
 
   async close(sessionId: string) {

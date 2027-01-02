@@ -35,6 +35,9 @@ function testHost(
     maxOutputBytes?: number;
     args?: string[];
     beforeFinish?: (phase: FinishPhase) => Promise<void>;
+    onPermissionRequest?: AcpWorkerHost['onPermissionRequest'];
+    onUsage?: AcpWorkerHost['onUsage'];
+    onSessionOpened?: AcpWorkerHost['onSessionOpened'];
   } = {},
 ) {
   const events: SessionEvent[] = [];
@@ -153,6 +156,13 @@ function testHost(
       expect(processExited).toBe(true);
       return [{ kind: 'diff', ref: 'checked-diff' }];
     }),
+    ...(options.onPermissionRequest
+      ? { onPermissionRequest: options.onPermissionRequest }
+      : {}),
+    ...(options.onUsage ? { onUsage: options.onUsage } : {}),
+    ...(options.onSessionOpened
+      ? { onSessionOpened: options.onSessionOpened }
+      : {}),
   };
   const run = createAcpWorker(
     {
@@ -623,5 +633,137 @@ describe('configured ACP worker', () => {
       release.resolve();
       await outcome;
     }
+  });
+
+  it('extracts ACP token/cost usage keeping unknown fields null and attributing exclusive parent/child runs', async () => {
+    const usages: unknown[] = [];
+    const sessionInfos: unknown[] = [];
+    const { input, host, run, waitEvent, command } = testHost({
+      onUsage: (_inp, usage) => {
+        usages.push(usage);
+      },
+      onSessionOpened: (info) => {
+        sessionInfos.push(info.capabilities);
+      },
+    });
+    const opened = await waitEvent('opened');
+    await waitEvent('completed', opened.turnId);
+    await host.router.receive(
+      command(opened, 1, 'prompt', 'u1', 'usage-partial'),
+      input.job.scope,
+    );
+    await waitEvent('completed', 'u1');
+    await host.router.receive(
+      command(opened, 2, 'prompt', 'u2', 'usage-full'),
+      input.job.scope,
+    );
+    await waitEvent('completed', 'u2');
+    await host.router.receive(
+      command(opened, 3, 'finish', 'fin'),
+      input.job.scope,
+    );
+    const res = await run;
+    expect(res.status).toBe('completed');
+    expect(sessionInfos).toEqual([
+      {
+        providerSessionId: 'fixture-session',
+        loadSession: true,
+        resumed: false,
+      },
+    ]);
+    // Partial usage leaves totalTokens and costUsd as null (never 0) and costKnown=false.
+    expect(usages[0]).toMatchObject({
+      inputTokens: 120,
+      outputTokens: 45,
+      totalTokens: null,
+      costUsd: null,
+      costKnown: false,
+      scope: 'exclusive',
+      parentRunId: input.sessionId,
+      runId: input.attemptId,
+    });
+    // Full usage includes totalTokens and costUsd with costKnown=true.
+    expect(usages.at(-1)).toMatchObject({
+      inputTokens: 200,
+      outputTokens: 80,
+      totalTokens: 280,
+      costUsd: 0.012,
+      costKnown: true,
+      scope: 'exclusive',
+    });
+  });
+
+  it('routes structured permission cards through onPermissionRequest and fails closed to safe denial on error or unknown option', async () => {
+    let callIdx = 0;
+    const { input, host, run, waitEvent, command, events } = testHost({
+      onPermissionRequest: async (req) => {
+        callIdx++;
+        if (callIdx === 1) {
+          // Initial turn always requires reject_once on the fixture.
+          return { outcome: 'deny' };
+        }
+        if (callIdx === 2) {
+          // Host explicitly selects valid allow option.
+          expect(req.options.some((o) => o.optionId === 'allow')).toBe(true);
+          return { outcome: 'selected', optionId: 'allow' };
+        }
+        if (callIdx === 3) {
+          // Bogus optionId must safely fall back to reject_once.
+          return { outcome: 'selected', optionId: 'forged-option' };
+        }
+        // Thrown hook must safely fall back to reject_once.
+        throw new Error('policy service down');
+      },
+    });
+    const opened = await waitEvent('opened');
+    await waitEvent('completed', opened.turnId);
+
+    await host.router.receive(
+      command(opened, 1, 'prompt', 'p-allow', 'permission-card'),
+      input.job.scope,
+    );
+    await waitEvent('completed', 'p-allow');
+    expect(
+      events.some(
+        (e) =>
+          e.kind === 'update' &&
+          e.turnId === 'p-allow' &&
+          e.text.includes('perm-outcome:allow'),
+      ),
+    ).toBe(true);
+
+    await host.router.receive(
+      command(opened, 2, 'prompt', 'p-bogus', 'permission-card'),
+      input.job.scope,
+    );
+    await waitEvent('completed', 'p-bogus');
+    expect(
+      events.some(
+        (e) =>
+          e.kind === 'update' &&
+          e.turnId === 'p-bogus' &&
+          e.text.includes('perm-outcome:reject'),
+      ),
+    ).toBe(true);
+
+    await host.router.receive(
+      command(opened, 3, 'prompt', 'p-throw', 'permission-card'),
+      input.job.scope,
+    );
+    await waitEvent('completed', 'p-throw');
+    expect(
+      events.some(
+        (e) =>
+          e.kind === 'update' &&
+          e.turnId === 'p-throw' &&
+          e.text.includes('perm-outcome:reject'),
+      ),
+    ).toBe(true);
+
+    await host.router.receive(
+      command(opened, 4, 'finish', 'fin-perm'),
+      input.job.scope,
+    );
+    await expect(run).resolves.toMatchObject({ status: 'completed' });
   });
 });

@@ -21,6 +21,12 @@ for await (const line of input) {
   if (!method) {
     if (id === 'permission') denyVerified = message.result?.outcome?.optionId === 'reject';
     if (id === 'unknown') unsupportedVerified = message.error?.code === -32601;
+    if (id === 'perm-card' && active?.customPerm) {
+      update(`perm-outcome:${message.result?.outcome?.optionId ?? message.result?.outcome?.outcome}`);
+      result(active.id, { stopReason: 'end_turn' });
+      active = undefined;
+      continue;
+    }
     if (!(denyVerified || unsupportedVerified)) process.exit(41);
     complete();
     continue;
@@ -48,6 +54,20 @@ for await (const line of input) {
       // What a command with large output looks like: one very large update.
       send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'tool_call_update', toolCallId: 'bulk', status: 'completed', rawOutput: 'x'.repeat(250_000) } } });
       result(id, { stopReason: 'end_turn' });
+      continue;
+    }
+    if (text === 'usage-partial') {
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'usage_update', usage: { inputTokens: 120, outputTokens: 45 } } } });
+      result(id, { stopReason: 'end_turn', _meta: { usage: { inputTokens: 120, outputTokens: 45 } } });
+      continue;
+    }
+    if (text === 'usage-full') {
+      result(id, { stopReason: 'end_turn', _meta: { usage: { inputTokens: 200, outputTokens: 80, totalTokens: 280, costUsd: 0.012 } } });
+      continue;
+    }
+    if (text === 'permission-card') {
+      send({ id: 'perm-card', method: 'session/request_permission', params: { sessionId: session, toolCall: { toolCallId: 'card-1', title: 'Run check' }, options: [{ optionId: 'allow', name: 'Allow once', kind: 'allow_once' }, { optionId: 'reject', name: 'Reject once', kind: 'reject_once' }] } });
+      active = { id, customPerm: true };
       continue;
     }
     if (text === 'prompt-error') { send({ id, error: { code: -32603, message: 'provider text that must not travel' } }); continue; }

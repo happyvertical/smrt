@@ -1,7 +1,9 @@
 import type {
   ArtifactReference,
+  UsageMetrics,
   Worker,
   WorkerInput,
+  WorkerMetadata,
   WorkerResult,
 } from './contracts.js';
 import {
@@ -32,6 +34,13 @@ export interface ConfiguredWorkerHost extends RemoteSandboxHost {
   ): Promise<ArtifactReference>;
   /** Optional operator-registered parsers can reject exit-zero results. */
   resultParsers?: ReadonlyMap<string, (result: RemoteSandboxResult) => boolean>;
+  /** Optional thin-adapter hook to extract provider token/cost usage (unknown stays null). */
+  extractUsage?(
+    result: RemoteSandboxResult,
+    profile: ConfiguredWorkerProfile,
+  ): UsageMetrics | null | undefined;
+  /** Optional exclusive usage attribution hook. */
+  onUsage?(input: WorkerInput, usage: UsageMetrics): Promise<void> | void;
 }
 
 export function validateConfiguredWorkerProfile(
@@ -87,6 +96,7 @@ function checkedResult(
 export function createConfiguredWorker(
   config: unknown,
   host: ConfiguredWorkerHost,
+  metadata?: WorkerMetadata,
 ): Worker {
   const profile = validateConfiguredWorkerProfile(config);
   const parser = profile.resultParser
@@ -98,6 +108,11 @@ export function createConfiguredWorker(
   Object.freeze(profile);
   return {
     id: profile.id,
+    metadata: {
+      profileId: profile.id,
+      workspaceModes: [profile.workspaceMode],
+      ...metadata,
+    },
     async run(input): Promise<WorkerResult> {
       return withRemoteSandbox(
         input,
@@ -134,6 +149,21 @@ export function createConfiguredWorker(
             profile.maxOutputBytes,
           );
           await authority();
+          const extracted = host.extractUsage?.(
+            structuredClone(result),
+            profile,
+          );
+          const usage: UsageMetrics | undefined = extracted
+            ? {
+                ...extracted,
+                scope: 'exclusive',
+                parentRunId: scopedInput.sessionId,
+                runId: scopedInput.attemptId,
+              }
+            : undefined;
+          if (usage) {
+            await host.onUsage?.(scopedInput, usage);
+          }
           const log = await host.recordResult(
             scopedInput,
             profile,
@@ -142,7 +172,11 @@ export function createConfiguredWorker(
           if (!artifactReference(log))
             throw new Error('Invalid remote log reference');
           if (result.exitCode !== 0 || (parser && parser(result) !== true))
-            return { status: 'failed', feedback: [log] };
+            return {
+              status: 'failed',
+              feedback: [log],
+              ...(usage ? { usage } : {}),
+            };
           await authority();
           const artifacts = await host.collect(scopedInput, profile, handle);
           if (
@@ -154,6 +188,7 @@ export function createConfiguredWorker(
           return {
             status: 'completed',
             artifacts: [...structuredClone(artifacts), log],
+            ...(usage ? { usage } : {}),
           };
         },
       );

@@ -2,7 +2,8 @@
 
 Node-only, single-process orchestration. The public root exports job/worker,
 workspace, checker, publisher, transport and artifact contracts, registries,
-the principal-bound headless foreman, and the CLI adapters.
+the principal-bound headless foreman, first-party 4-tool sandbox worker,
+read-only review/investigation helpers, and the CLI/ACP adapters.
 
 - SMRT Agents' `ExternalCodingAgentRuns` owns sessions, attempts and outcomes.
   `HarnessRuns` adapts that public API without managing tables.

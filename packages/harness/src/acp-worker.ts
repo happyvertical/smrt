@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type AcpPermissionDecision,
+  type AcpPermissionRequest,
   AcpSession,
+  type AcpSessionCapabilities,
   type AcpSessionTarget,
   AcpTurnError,
 } from './acp-session.js';
 import type {
+  UsageMetrics,
   Worker,
   WorkerFailureDetail,
   WorkerInput,
+  WorkerMetadata,
   WorkerResult,
 } from './contracts.js';
 import {
@@ -21,6 +26,7 @@ import {
 } from './remote-sandbox.js';
 import {
   type ActiveSessionRouter,
+  type SessionBinding,
   type SessionCommand,
   type SessionEvent,
   type SessionEventDetails,
@@ -39,6 +45,19 @@ export interface AcpWorkerHost extends RemoteSandboxHost {
     profile: RemoteSandboxProfile,
     handle: RemoteSandboxHandle,
   ): Promise<AcpSessionTarget>;
+  /** Optional structured permission-card hook; defaults to safe denial on absence/error. */
+  onPermissionRequest?(
+    request: AcpPermissionRequest & { workerSessionId: string },
+    input: WorkerInput,
+  ): Promise<AcpPermissionDecision> | AcpPermissionDecision;
+  /** Optional exclusive usage attribution hook (parent/child never double-counted). */
+  onUsage?(input: WorkerInput, usage: UsageMetrics): Promise<void> | void;
+  /** Optional callback receiving negotiated capabilities and providerSessionId for load/reconnect. */
+  onSessionOpened?(info: {
+    input: WorkerInput;
+    binding: SessionBinding;
+    capabilities: AcpSessionCapabilities;
+  }): Promise<void> | void;
 }
 
 function validTarget(target: unknown): target is AcpSessionTarget {
@@ -110,6 +129,7 @@ async function runSession(
   let processStopped = false;
   let pollingAuthority = false;
   const binding = sessionBinding(input, randomUUID());
+  let lastUsage: UsageMetrics | undefined;
   const turns = new Set([initialTurn]);
   let settledTurn: string | undefined;
   let detail: WorkerFailureDetail | undefined;
@@ -300,6 +320,7 @@ async function runSession(
     ...(detail && !signal.aborted ? { detail } : {}),
   });
 
+  const onPermissionRequest = host.onPermissionRequest;
   try {
     signal.throwIfAborted();
     session = new AcpSession(
@@ -310,8 +331,31 @@ async function runSession(
           void emit({ kind: 'update', turnId: activeTurn, text });
       },
       () => fail('disconnected', 'agent-disconnected'),
+      {
+        ...(onPermissionRequest
+          ? {
+              onPermissionRequest: (req) =>
+                onPermissionRequest(
+                  { ...req, workerSessionId: binding.workerSessionId },
+                  input,
+                ),
+            }
+          : {}),
+        onUsage: (usage) => {
+          const attributed: UsageMetrics = {
+            ...usage,
+            scope: 'exclusive',
+            parentRunId: input.sessionId,
+            runId: input.attemptId,
+          };
+          lastUsage = attributed;
+          void host.onUsage?.(input, attributed);
+        },
+      },
     );
-    await session.initialize(target);
+    const capabilities = await session.initialize(target);
+    await authority();
+    await host.onSessionOpened?.({ input, binding, capabilities });
     await authority();
     if (closing) throw new Error('ACP disconnected during initialization');
     unregister = host.router.register(input, binding, receive);
@@ -364,7 +408,11 @@ async function runSession(
         throw error;
       });
       outbound++;
-      return { status: 'completed', artifacts };
+      return {
+        status: 'completed',
+        artifacts,
+        ...(lastUsage ? { usage: lastUsage } : {}),
+      };
     }
     await terminal(result.kind);
     return failed();
@@ -384,10 +432,18 @@ async function runSession(
 }
 
 /** Configured ACP worker holds its scoped allocation until owner finalization. */
-export function createAcpWorker(config: unknown, host: AcpWorkerHost): Worker {
+export function createAcpWorker(
+  config: unknown,
+  host: AcpWorkerHost,
+  metadata?: WorkerMetadata,
+): Worker {
   const profile = validateRemoteSandboxProfile(config);
   return {
     id: profile.id,
+    metadata: {
+      workspaceModes: [profile.workspaceMode],
+      ...metadata,
+    },
     async run(input) {
       return withRemoteSandbox(
         input,

@@ -1980,6 +1980,9 @@ importers:
       '@happyvertical/smrt-inference':
         specifier: workspace:*
         version: link:../inference
+      '@happyvertical/smrt-users':
+        specifier: workspace:*
+        version: link:../users
     devDependencies:
       '@happyvertical/smrt-core':
         specifier: workspace:*
