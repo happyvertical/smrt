@@ -334,4 +334,15 @@ class AuthRequestPolicyTest {
         assertEquals(ClientPolicy.ORIGIN, recordedHeaders["Origin"])
         assertEquals("*/*", recordedHeaders["Accept"])
     }
+
+    @Test fun extractsRequestIdFromOversizedAuthRequestPrefixOnly() {
+        val id = "0123456789abcdef:42"
+        val oversizedAuth = """{"id":"$id","method":"auth.request","params":{"url":"/x","body":"${"a".repeat(1000)}"}}"""
+        assertEquals(id, AuthRequestPolicy.oversizedAuthRequestId(oversizedAuth))
+        val oversizedOther = """{"id":"$id","method":"files.pick","params":{}}"""
+        assertNull(AuthRequestPolicy.oversizedAuthRequestId(oversizedOther))
+        val nestedSpoof = """{"id":"$id","method":"files.pick","params":{"method":"auth.request"}}"""
+        assertNull(AuthRequestPolicy.oversizedAuthRequestId(nestedSpoof))
+        assertNull(AuthRequestPolicy.oversizedAuthRequestId("""{"params":{}}"""))
+    }
 }

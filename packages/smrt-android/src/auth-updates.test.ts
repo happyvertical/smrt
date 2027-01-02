@@ -221,6 +221,68 @@ describe('createNativeAuth', () => {
       authFetch('/api/test', { method: 'GET', body: 'nope' }),
     ).rejects.toBeInstanceOf(TypeError);
   });
+
+  it('captures expectedOwner before async body reads and base64-encodes escaping-heavy text bodies', async () => {
+    const mock = vi.fn(async () => ({
+      status: 200,
+      statusText: 'OK',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+      bodyBase64: toBase64(new TextEncoder().encode('{}')),
+    }));
+
+    const ownerRef = { current: 'owner-a' };
+    let resolveBody!: (value: ArrayBuffer) => void;
+    const delayedBlob = new Blob([new Uint8Array([1, 2, 3])], {
+      type: 'application/octet-stream',
+    });
+    vi.spyOn(delayedBlob, 'arrayBuffer').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveBody = resolve;
+        }),
+    );
+
+    const auth = createNativeAuth(mock);
+    const pending = auth.createFetch({
+      expectedOwner: () => ownerRef.current,
+    })('/api/upload', { method: 'POST', body: delayedBlob });
+
+    ownerRef.current = 'owner-b';
+    resolveBody(new Uint8Array([1, 2, 3]).buffer);
+    await pending;
+
+    expect(mock).toHaveBeenLastCalledWith('auth.request', {
+      url: '/api/upload',
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      bodyBase64: toBase64(new Uint8Array([1, 2, 3])),
+      expectedOwner: 'owner-a',
+    });
+
+    const authCalls: Array<Record<string, unknown>> = [];
+    const escapingAuth = createNativeAuth(async (_method, params) => {
+      authCalls.push(params as Record<string, unknown>);
+      return {
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        body: '',
+        bodyBase64: '',
+      };
+    });
+    const escapingText = '\u0000'.repeat(2 * 1024 * 1024);
+    await escapingAuth.request({
+      url: '/api/nul',
+      method: 'POST',
+      body: escapingText,
+    });
+    expect(authCalls[0]?.body).toBeUndefined();
+    expect(typeof authCalls[0]?.bodyBase64).toBe('string');
+    expect(
+      Buffer.from(authCalls[0]?.bodyBase64 as string, 'base64').byteLength,
+    ).toBe(2 * 1024 * 1024);
+  });
 });
 
 describe('createNativeUpdates', () => {

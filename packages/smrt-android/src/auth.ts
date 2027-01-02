@@ -60,6 +60,8 @@ export interface NativeAuthFetchOptions {
 }
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
+const MAX_INLINE_BODY_JSON_CHARS = 6 * 1024 * 1024;
+const INLINE_BODY_CHECK_THRESHOLD_CHARS = 1024 * 1024;
 const AUTH_STATES = new Set<string>([
   'signedOut',
   'pending',
@@ -304,8 +306,34 @@ export function createNativeAuth(request: NativeRequest = unavailableRequest) {
       const params: Record<string, unknown> = { url: input.url };
       if (input.method !== undefined) params.method = input.method;
       if (input.headers !== undefined) params.headers = input.headers;
-      if (input.body !== undefined) params.body = input.body;
-      if (input.bodyBase64 !== undefined) params.bodyBase64 = input.bodyBase64;
+      if (input.body !== undefined && input.bodyBase64 !== undefined) {
+        params.body = input.body;
+        params.bodyBase64 = input.bodyBase64;
+      } else if (input.body !== undefined) {
+        if (input.body.length > MAX_BODY_BYTES) {
+          throw new NativeDeviceError(
+            'payload_too_large',
+            'Request body exceeds the 4 MiB limit.',
+          );
+        }
+        if (
+          input.body.length >= INLINE_BODY_CHECK_THRESHOLD_CHARS &&
+          JSON.stringify(input.body).length > MAX_INLINE_BODY_JSON_CHARS
+        ) {
+          const encoded = new TextEncoder().encode(input.body);
+          if (encoded.byteLength > MAX_BODY_BYTES) {
+            throw new NativeDeviceError(
+              'payload_too_large',
+              'Request body exceeds the 4 MiB limit.',
+            );
+          }
+          params.bodyBase64 = encodeBase64(encoded);
+        } else {
+          params.body = input.body;
+        }
+      } else if (input.bodyBase64 !== undefined) {
+        params.bodyBase64 = input.bodyBase64;
+      }
       if (input.expectedOwner !== undefined) {
         params.expectedOwner = input.expectedOwner;
       }
@@ -324,6 +352,13 @@ export function createNativeAuth(request: NativeRequest = unavailableRequest) {
           typeof Request !== 'undefined' && input instanceof Request;
         const signal = init?.signal ?? (isRequest ? input.signal : undefined);
         if (signal?.aborted) throw createAbortError(signal);
+
+        // Capture expectedOwner before any asynchronous body read so an account
+        // switch mid-read cannot send one account's payload under another owner.
+        const expectedOwner =
+          typeof options.expectedOwner === 'function'
+            ? options.expectedOwner()
+            : options.expectedOwner;
 
         const rawUrl: string =
           input instanceof URL
@@ -460,11 +495,6 @@ export function createNativeAuth(request: NativeRequest = unavailableRequest) {
           }
           bodyBase64 = encodeBase64(bytes);
         }
-
-        const expectedOwner =
-          typeof options.expectedOwner === 'function'
-            ? options.expectedOwner()
-            : options.expectedOwner;
 
         const reply = await withAbort(
           auth.request({

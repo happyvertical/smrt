@@ -30,6 +30,17 @@ internal object AuthRequestPolicy {
     const val MAX_RESPONSE_HEADERS = 128
     const val MAX_MESSAGE_CHARS = 16_384
     const val MAX_AUTH_REQUEST_MESSAGE_CHARS = 8 * 1024 * 1024
+    private val OVERSIZED_ID_THEN_METHOD =
+        Regex("""^\s*\{\s*"id"\s*:\s*"([^"\\\u0000-\u001f]{1,128})"\s*,\s*"method"\s*:\s*"auth\.request"\s*[,}]""")
+    private val OVERSIZED_METHOD_THEN_ID =
+        Regex("""^\s*\{\s*"method"\s*:\s*"auth\.request"\s*,\s*"id"\s*:\s*"([^"\\\u0000-\u001f]{1,128})"\s*[,}]""")
+
+    /** Extracts the request id from an oversized auth.request envelope prefix without parsing the full payload. */
+    fun oversizedAuthRequestId(raw: String): String? {
+        val prefix = raw.take(512)
+        return (OVERSIZED_ID_THEN_METHOD.find(prefix) ?: OVERSIZED_METHOD_THEN_ID.find(prefix))
+            ?.groupValues?.get(1)
+    }
 
     val ALLOWED_METHODS = setOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
     val FORBIDDEN_HEADERS = setOf(
