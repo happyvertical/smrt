@@ -95,6 +95,10 @@ export const support = createSupportSurface({
 - UI and WebMCP: `SupportCenter` from `@happyvertical/smrt-svelte/support`.
 - Navigation: `supportCookbookLinks(support.enabled)`.
 
+The optional `around` audit hook receives `[omitted]` in place of any screenshot,
+diagnostics, or log excerpt supplied with a report. The support request still
+receives those fields through its normal validation and delivery path.
+
 The three `WORK_SUPPORT_*` variables above configure it. Unset means disabled:
 no link, no tools, an empty page, and every other call answers 503.
 

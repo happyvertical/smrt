@@ -39,7 +39,7 @@ export interface LanguageSwitchSurfaceOptions
   database: () => SmrtClassOptions | Promise<SmrtClassOptions>;
   /** The application's message catalogs; their locales are what can be chosen. */
   catalogs: readonly LanguageCatalog[];
-  /** Used while neither the tenant nor the application stores a policy. */
+  /** Overrides the catalog-derived fallback used when no stored policy applies. */
   defaults?: LanguagePreferencesValue;
 }
 
@@ -84,6 +84,15 @@ export function createLanguageSwitchSurface(
       ),
     ),
   ].sort();
+  const [firstLocale] = availableLocales;
+  const defaults =
+    options.defaults ??
+    (firstLocale === undefined
+      ? undefined
+      : {
+          defaultLocale: availableLocales.includes('en') ? 'en' : firstLocale,
+          enabledLocales: availableLocales,
+        });
   const offered = (value: string): string => {
     const locale = canonical(value);
     if (!availableLocales.includes(locale))
@@ -101,7 +110,7 @@ export function createLanguageSwitchSurface(
     LanguageSettingsService.create(await options.database(), {
       scope: { type: 'tenant', tenantId: context.tenantId },
       catalogs: options.catalogs,
-      defaults: options.defaults,
+      defaults,
       configOverrides: {},
       authorize: ({ operation, scope }) =>
         scope.type === 'tenant' &&

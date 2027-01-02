@@ -13,16 +13,17 @@ import {
   languageSettingsRecipeSurface,
 } from './switching.js';
 
-const catalogs: LanguageCatalog[] = [
+const catalogsFor = (...locales: string[]): LanguageCatalog[] => [
   {
     packageName: 'test',
-    messages: ['en', 'es', 'fr'].map((locale) => ({
+    messages: locales.map((locale) => ({
       key: 'test.hello',
       locale,
       template: 'Hello',
     })),
   },
 ];
+const catalogs = catalogsFor('en', 'es', 'fr');
 const A = '00000000-0000-4000-8000-000000000001';
 const B = '00000000-0000-4000-8000-000000000002';
 const ALICE = '00000000-0000-4000-8000-00000000000a';
@@ -68,6 +69,87 @@ for (const type of ['sqlite', 'pglite'] as const)
         defaults: { defaultLocale: 'en', enabledLocales: ['en', 'es'] },
         permit,
       });
+
+    it.each([
+      'en',
+      'fr',
+    ])('starts with only %s and permits that personal choice when it is the only catalog locale', async (locale) => {
+      const alice = person(A, ALICE);
+      const s = createLanguageSwitchSurface({
+        database: () => ({ db }),
+        catalogs: catalogsFor(locale),
+        permit: () => true,
+      });
+
+      expect(await s.invoke('get', alice)).toMatchObject({
+        locale,
+        source: 'default',
+        preferences: { defaultLocale: locale, enabledLocales: [locale] },
+        availableLocales: [locale],
+      });
+      expect(await s.invoke('setMine', alice, { locale })).toMatchObject({
+        locale,
+        source: 'user',
+        userLocale: locale,
+      });
+    });
+
+    it('keeps explicit host defaults even when English is offered', async () => {
+      const defaults = { defaultLocale: 'fr', enabledLocales: ['fr'] };
+      const s = createLanguageSwitchSurface({
+        database: () => ({ db }),
+        catalogs,
+        defaults,
+        permit: () => true,
+      });
+
+      expect(await s.invoke('get', person(A, ALICE))).toMatchObject({
+        locale: 'fr',
+        source: 'default',
+        preferences: defaults,
+        availableLocales: ['en', 'es', 'fr'],
+      });
+    });
+
+    it('keeps the settings service fallback when there are no catalog messages', async () => {
+      const s = createLanguageSwitchSurface({
+        database: () => ({ db }),
+        catalogs: [],
+        permit: () => true,
+      });
+
+      expect(await s.invoke('get', person(A, ALICE))).toMatchObject({
+        locale: 'en',
+        source: 'default',
+        preferences: { defaultLocale: 'en', enabledLocales: ['en', 'es'] },
+        availableLocales: [],
+      });
+    });
+
+    it('resets the tenant to the sorted and canonical catalog policy', async () => {
+      const alice = person(A, ALICE);
+      const s = createLanguageSwitchSurface({
+        database: () => ({ db }),
+        catalogs: catalogsFor('fr-ca', 'en', 'FR-CA', 'de'),
+        permit: () => true,
+      });
+
+      expect(
+        await s.invoke('setTenant', alice, {
+          defaultLocale: 'fr-CA',
+          enabledLocales: ['fr-CA'],
+        }),
+      ).toMatchObject({ locale: 'fr-CA', source: 'tenant' });
+      expect(await s.invoke('resetTenant', alice)).toMatchObject({
+        locale: 'en',
+        source: 'default',
+        preferences: {
+          defaultLocale: 'en',
+          enabledLocales: ['de', 'en', 'fr-CA'],
+        },
+        availableLocales: ['de', 'en', 'fr-CA'],
+      });
+    });
 
     it('resolves a user choice over the tenant default, per tenant and user', async () => {
       const s = surface();

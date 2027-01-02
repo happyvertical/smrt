@@ -194,16 +194,15 @@ export function createSupportSurface(
     operations: SUPPORT_OPERATIONS,
     permit: options.permit,
     onUnexpected: options.onUnexpected,
-    // A screenshot is bytes, not something an audit record should hold.
     around:
       around &&
-      ((call, run) =>
-        around(
-          call.input.screenshot
-            ? { ...call, input: { ...call.input, screenshot: '[omitted]' } }
-            : call,
-          run,
-        )),
+      ((call, run) => {
+        const input = { ...call.input };
+        for (const field of ['screenshot', 'diagnostics', 'logExcerpt']) {
+          if (Object.hasOwn(input, field)) input[field] = '[omitted]';
+        }
+        return around({ ...call, input }, run);
+      }),
     async run(name, context, input) {
       if (name === 'status') return { enabled };
       if (!client) throw notConfigured();
