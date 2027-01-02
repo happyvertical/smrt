@@ -1,6 +1,6 @@
 # @happyvertical/smrt-web
 
-Browser client data runtime — the web twin of `smrt-mobile`. Materializes the
+Browser client data runtime. Materializes the
 manifest-generated web collection definitions (`@happyvertical/smrt-virt-web`)
 as cached, reactive collections over the generated SMRT REST surface.
 

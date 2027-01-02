@@ -308,3 +308,10 @@ handlers changed in each case. They no longer import or dispatch Cookbook
 tools. The runtime exposure gate still controls private caching and filters
 the sorted tool list. All 34 other outputs and both SQLite deployments retain
 their previous baselines.
+
+### Retiring the KMP application framework (#6725)
+
+The generated `sync/apply` route comment now names only the offline outbox.
+Restoring the previous two comment lines in the plain and STI outputs
+reproduced both original digests. Only these two route digests changed.
+All 38 other outputs and both SQLite deployments keep their prior baselines.

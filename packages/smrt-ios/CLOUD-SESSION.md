@@ -1,6 +1,6 @@
 # smrt Cloud Browser for iOS
 
-`SmrtIos` is the SwiftPM product for an iOS 17+ app that displays a cloud site in a persistent WKWebView and signs in through the system browser. The root package manifest lets Xcode resolve [the smrt Git repository](https://github.com/happyvertical/smrt) directly. Select the `SmrtIos` product at a released revision containing this package. An immutable Git revision works for pre-release integration. The product has no KMP, npm, or external SwiftPM dependency.
+`SmrtIos` is the SwiftPM product for an iOS 17+ app that displays a cloud site in a persistent WKWebView and signs in through the system browser. The root package manifest lets Xcode resolve [the smrt Git repository](https://github.com/happyvertical/smrt) directly. Select the `SmrtIos` product at a released revision containing this package. An immutable Git revision works for pre-release integration. The product has no npm or external SwiftPM dependency.
 
 Update the SwiftPM product selection and imports from the previous cloud-browser package to `SmrtIos`. Existing apps should keep the original bundle identifier, entitlements, and their app-owned shell UUID. That preserves access to the named WebKit store, device-only permit, and pending-return file.
 

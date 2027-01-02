@@ -1,5 +1,15 @@
 # @happyvertical/smrt-workbench
 
+## 0.84.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.84.0
+  - @happyvertical/smrt-svelte@0.84.0
+  - @happyvertical/smrt-playground@0.84.0
+  - @happyvertical/smrt-ui@0.84.0
+
 ## 0.83.5
 
 ### Patch Changes

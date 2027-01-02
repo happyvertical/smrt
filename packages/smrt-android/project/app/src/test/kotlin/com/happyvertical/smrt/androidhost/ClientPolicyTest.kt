@@ -6,6 +6,16 @@ import org.junit.Test
 class ClientPolicyTest {
     private val origin = ClientPolicy.ORIGIN
 
+    @Test fun pairedApiIsOnlyAnOptInOnTheInstalledDocument() {
+        val route = "/api/mobile/records"
+        assertTrue(ClientPolicy.allowsPairedApi(true, origin, route))
+        assertFalse(ClientPolicy.allowsPairedApi(true, origin, ""))
+        assertFalse(ClientPolicy.allowsPairedApi(false, origin, route))
+        for (other in listOf(null, "https://cloud.example", "http://127.0.0.1:48000")) {
+            assertFalse(ClientPolicy.allowsPairedApi(true, other, route))
+        }
+    }
+
     @Test fun onlyLiteralAssetsResolveAndNothingElseInTheApkIsServed() {
         assertEquals("smrt-client/index.html", ClientPolicy.asset("$origin/", "GET"))
         assertEquals("smrt-client/news/index.html", ClientPolicy.asset("$origin/news/", "GET"))

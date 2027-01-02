@@ -14,6 +14,8 @@ val server = product.getProperty("server", "true").toBooleanStrict()
 val cloud = product.getProperty("cloud", "false").toBooleanStrict()
 // Exercise all native adapters in the repository. Staged builds opt in separately.
 val checkout = !rootProject.file("product.properties").exists()
+val pairedRoutes = product.getProperty("pairedRoutes", "")
+val paired = checkout || (client && pairedRoutes.isNotEmpty())
 val scanner = checkout || product.getProperty("computer", "false").toBooleanStrict()
 val adapters = if (checkout) listOf("barcode", "speech", "nano")
     else product.getProperty("adapters", "").split(",").filter { it.isNotEmpty() }
@@ -24,6 +26,10 @@ android {
     compileSdk = 36
     val scannerSources = if (scanner) "src/scanner/kotlin" else "src/noScanner/kotlin"
     sourceSets.getByName("main").kotlin.directories.add(file(scannerSources).absolutePath)
+
+    val pairedSources = if (paired) "src/paired/kotlin" else "src/noPaired/kotlin"
+    sourceSets.getByName("main").kotlin.directories.add(file(pairedSources).absolutePath)
+    if (paired) sourceSets.getByName("test").kotlin.directories.add(file("src/paired/test").absolutePath)
 
     for (adapter in adapters) {
         sourceSets.getByName("main").kotlin.directories.add(file("src/$adapter/kotlin").absolutePath)
@@ -49,6 +55,8 @@ android {
         manifestPlaceholders["smrtServer"] = server.toString()
         manifestPlaceholders["smrtLocalActivity"] = (client && server).toString()
         buildConfigField("boolean", "SMRT_CLIENT", client.toString())
+        require(pairedRoutes.all { it in "abcdefghijklmnopqrstuvwxyz0123456789/-," })
+        buildConfigField("String", "SMRT_PAIRED_ROUTES", "\"$pairedRoutes\"")
         buildConfigField("boolean", "SMRT_SERVER", server.toString())
         buildConfigField("boolean", "SMRT_CLOUD", cloud.toString())
         buildConfigField("String", "SMRT_CLIENT_SITE", "\"${product.getProperty("CLOUD_HOME", "")}\"")
@@ -84,6 +92,10 @@ android {
     // JDK HttpURLConnection strips Origin unless restricted headers are enabled for JVM loopback tests.
     testOptions {
         unitTests.all {
+            if (checkout && project.hasProperty("pairedDesktopTest")) {
+                it.systemProperty("smrt.pairedDesktop", rootProject.file("../test/paired-desktop.mjs").absolutePath)
+                it.outputs.upToDateWhen { false }
+            }
             it.systemProperty("sun.net.http.allowRestrictedHeaders", "true")
         }
     }
@@ -102,6 +114,7 @@ dependencies {
         implementation("androidx.camera:camera-view:1.6.2")
         implementation("com.google.mlkit:barcode-scanning:17.3.0")
     }
+    if (paired) implementation("com.squareup.okhttp3:okhttp:4.12.0")
     if ("speech" in adapters) implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     if ("nano" in adapters) implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     testImplementation("junit:junit:4.13.2")

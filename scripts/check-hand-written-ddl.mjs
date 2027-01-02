@@ -46,7 +46,6 @@ export const MIGRATOR_PATHS = [
 
 /** Core's hand-written `_smrt_*` system tables, the known legitimate case. */
 export const SYSTEM_TABLE_PATHS = [
-  ['packages/smrt-capacitor-app/src/local-system-schema.ts', 'installed SQLite profile system tables tracked by check:new-surface and the Android locale schema check'],
   ['packages/core/src/system/', 'hand-written _smrt_* system tables and their compatibility checks'],
 ];
 

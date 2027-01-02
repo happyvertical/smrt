@@ -305,8 +305,7 @@ export function generateSyncApplyRouteTemplate(
   return `${AUTO_GENERATED_ROUTE_HEADER}
 // DO NOT EDIT - changes will be overwritten
 //
-// Idempotent sync-apply batch write contract (#1759) — the shared write path
-// for the web offline outbox (#1762) and the KMP mobile write queue (#1739).
+// Idempotent sync-apply batch write contract (#1759) for the offline outbox (#1762).
 // Contract: docs/content/architecture/sync-apply-contract.md
 
 import {

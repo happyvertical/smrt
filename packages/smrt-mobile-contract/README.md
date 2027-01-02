@@ -48,7 +48,7 @@ writeFileSync(
 
 Kotlin DTOs with decimal fields import `DecimalString`. Include
 `SupportTypes.kt` from `frameworkKotlinFiles()` once in the Android source
-set if it is not already present. This works without a KMP module.
+set if it is not already present.
 
 ### Allowlist rules
 
@@ -96,6 +96,5 @@ pnpm --filter @happyvertical/smrt-mobile-contract test
 CI=false node scripts/verify-packed-mobile-contract.mjs
 ```
 
-The packed check rebuilds in a producer without the KMP module and verifies
-the installed TypeScript wire types and both generators. The private
-[mobile consumer](../smrt-mobile/README.md#layout) checks its own Kotlin files.
+The packed check builds from source in a clean producer and verifies the
+installed TypeScript wire types and both generators outside the workspace.

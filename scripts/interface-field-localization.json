@@ -236,10 +236,6 @@
       "packageName": "@happyvertical/smrt-app-mcp",
       "fields": 10
     },
-    "smrt-capacitor-session": {
-      "packageName": "@happyvertical/smrt-capacitor-session",
-      "fields": 0
-    },
     "smrt-desktop": {
       "packageName": "@happyvertical/smrt-desktop",
       "fields": 0

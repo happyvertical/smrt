@@ -440,6 +440,7 @@ export async function stageHost({ config, work, bundleDir, nodeVersion, log = ()
   const name = server ? server.env.SMRT_APP_SHELL_NAME : app.displayName ?? app.name;
   await writeProduct(project, config, app.version, name, [
     `computer=${config.computer}`,
+    `pairedRoutes=${config.pairedApi?.routes.join(',') ?? ''}`,
     `adapters=${(config.adapters ?? []).join(',')}`,
     `client=${Boolean(config.clientDir)}`,
     `server=${Boolean(server)}`,

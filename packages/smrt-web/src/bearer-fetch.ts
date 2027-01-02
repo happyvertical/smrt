@@ -1,9 +1,9 @@
 /**
  * @happyvertical/smrt-web — bearer-authenticated fetch wrapper for bundled apps (#6569).
  *
- * Bundled Capacitor (and other bearer-only) web clients cannot rely on ambient
- * cookies: they hold an opaque bearer session token in secure storage and talk
- * to a cross-origin API server using `Authorization: Bearer <token>`.
+ * Bundled web clients using bearer authentication hold an opaque session
+ * token in secure storage. They call a cross-origin API server with
+ * `Authorization: Bearer <token>`.
  *
  * This leaf module has zero `@tanstack/*` and zero `@happyvertical/*` imports,
  * so lightweight shells can import `@happyvertical/smrt-web/bearer` without

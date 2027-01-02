@@ -1,5 +1,9 @@
 # @happyvertical/smrt-manual
 
+## 0.84.0
+
+No changes in this release.
+
 ## 0.83.5
 
 No changes in this release.

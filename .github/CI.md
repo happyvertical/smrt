@@ -29,8 +29,8 @@ never prevent the tests from running.
 - `postgres-tests.yml` and `test-suite.yml`'s `m5-postgres` (one of the M5
   gate's parts, see below) retain their PostgreSQL `services:` containers and their preflight and unprivileged-role
   behavior; GitHub-hosted Ubuntu supports those service containers.
-- `mobile.yml`'s `gradle-macos` and `xcode-ios` remain on `macos-latest`
-  because Kotlin/Native iOS compilation and Xcode require macOS.
+- `mobile.yml` runs `xcode-ios` on `macos-latest` for SwiftPM tests and the
+  unsigned simulator build. Both Android templates run on `ubuntu-latest`.
 - Every test matrix sets `max-parallel` to its shard count, so no shard waits
   for a slot: three for the core matrices, five for the package matrices and
   the PostgreSQL lane.
@@ -305,7 +305,7 @@ These jobs deliberately sit below their otherwise applicable ceiling, with the
 reason recorded next to the setting or here:
 
 - GitHub-hosted jobs that set a timeout (`dependency-audit` at 10,
-  `mobile.yml`'s two Linux Gradle jobs at 30, and `test-suite.yml`'s
+  `mobile.yml`'s Android job at 30, and `test-suite.yml`'s
   `affected-scope` and `lint` at 10). Hosted runners never enter the
   retired runner-pool queue, so their values can
   track observed runtime. The last two came down from the 90-minute heavy-suite
