@@ -1,6 +1,6 @@
 /**
  * Guards the credential scope of `.github/workflows/app-runtime-windows.yml`
- * (smrt#4837 W2). That job runs pull-request code on a Windows runner, so the
+ * (smrt#4837 W2). The dormant Windows job is designed to run pull-request code, so the
  * GitHub Packages token may exist in the install step only: never at workflow
  * or job level, never in a later step's environment, and never left in a
  * file for a later step to read.
@@ -115,9 +115,21 @@ describe.skipIf(!present)('app-runtime-windows workflow credentials', () => {
     expect(checkout?.with?.['persist-credentials']).toBe(false);
   });
 
-  it('runs on Windows and watches the cli app commands', () => {
+  it('blocks Windows custody until native capacity is verified and watches the CLI app commands', () => {
     expect(workflow.jobs.custody).toMatchObject({
-      'runs-on': 'windows-latest',
+      'runs-on': 'ubuntu-latest',
+      needs: 'native-capacity',
+    });
+    expect(workflow.jobs['native-capacity']).toMatchObject({
+      'runs-on': 'ubuntu-latest',
+      if: "github.event_name == 'workflow_dispatch'",
+      steps: [
+        {
+          run: expect.stringMatching(
+            /Nomad native runner capacity unavailable[\s\S]*exit 1/,
+          ),
+        },
+      ],
     });
     const on = (parse(source) as { on: { pull_request: { paths: string[] } } })
       .on;

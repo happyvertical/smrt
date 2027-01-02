@@ -113,7 +113,7 @@ const plan = (env: Record<string, string>) => {
         env: {
           ...process.env,
           APP_DIR: '.',
-          TARGETS: 'aarch64-apple-darwin',
+          TARGETS: 'x86_64-unknown-linux-gnu',
           BRIDGE_PATH:
             'node_modules/@happyvertical/smrt-app-cli/dist/bin/smrt-mcp-bridge.mjs',
           DESKTOP_VERSION: '',
@@ -656,84 +656,26 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     }
   });
 
-  it('plans native Windows x64 smoke alongside macOS and Linux for unsigned builds', () => {
-    const targets =
-      'aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-pc-windows-gnu';
-    const result = plan({ TARGETS: targets });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.outputs.get('targets')).toBe(targets);
-    expect(JSON.parse(result.outputs.get('matrix') ?? '')).toEqual({
-      include: [
-        { target: 'aarch64-apple-darwin', runner: 'macos-15', smoke: true },
-        {
-          target: 'x86_64-unknown-linux-gnu',
-          runner: 'ubuntu-latest',
-          smoke: true,
-        },
-        {
-          target: 'x86_64-pc-windows-gnu',
-          runner: 'windows-latest',
-          smoke: true,
-        },
-      ],
-    });
-    expect(result.outputs.get('sign_matrix')).toBe('{"include":[]}');
-    const arm = plan({
-      TARGETS: 'aarch64-unknown-linux-gnu',
-    });
-    expect(arm.status, arm.stderr).toBe(0);
-    expect(JSON.parse(arm.outputs.get('matrix') ?? '')).toEqual({
-      include: [
-        {
-          target: 'aarch64-unknown-linux-gnu',
-          runner: 'ubuntu-24.04-arm',
-          smoke: true,
-        },
-      ],
-    });
-    expect(plan({ TARGETS: 'unsupported' }).status).toBe(1);
-    expect(
-      plan({ TARGETS: 'x86_64-pc-windows-gnu,x86_64-pc-windows-gnu' }).status,
-    ).toBe(1);
-    for (const TARGETS of [
-      'x86_64-pc-windows-msvc',
-      'aarch64-pc-windows-msvc',
-      'aarch64-pc-windows-gnu',
-    ]) {
-      const refused = plan({ TARGETS });
-      expect(refused.status, TARGETS).toBe(1);
-      expect(refused.stderr).toContain(
-        'only x86_64-pc-windows-gnu and aarch64-pc-windows-gnullvm',
+  it.each([
+    'aarch64-apple-darwin',
+    'x86_64-apple-darwin',
+    'x86_64-pc-windows-gnu',
+    'aarch64-pc-windows-gnullvm',
+  ])('refuses a native %s build or release before producing plan outputs', (target) => {
+    for (const RELEASE of ['false', 'true']) {
+      const result = plan({
+        TARGETS: `x86_64-unknown-linux-gnu,${target}`,
+        RELEASE,
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        `Nomad native runner capacity unavailable for ${target}`,
       );
+      expect([...result.outputs]).toEqual([]);
     }
   });
 
-  it('builds Windows ARM64 on Linux and launches it in its own job', () => {
-    const TARGETS = 'aarch64-pc-windows-gnullvm';
-    const unsigned = plan({ TARGETS });
-    expect(unsigned.status, unsigned.stderr).toBe(0);
-    expect(JSON.parse(unsigned.outputs.get('matrix') ?? '')).toEqual({
-      include: [{ target: TARGETS, runner: 'ubuntu-latest', smoke: false }],
-    });
-    expect(unsigned.outputs.get('windows_arm64_smoke')).toBe('true');
-    expect(
-      plan({ TARGETS: 'x86_64-pc-windows-gnu' }).outputs.get(
-        'windows_arm64_smoke',
-      ),
-    ).toBe('false');
-    const release = plan({
-      TARGETS: `aarch64-apple-darwin,x86_64-pc-windows-gnu,${TARGETS}`,
-      RELEASE: 'true',
-    });
-    expect(release.status, release.stderr).toBe(0);
-    expect(release.outputs.get('windows_arm64_smoke')).toBe('false');
-    expect(JSON.parse(release.outputs.get('windows_matrix') ?? '')).toEqual({
-      include: [
-        { target: 'x86_64-pc-windows-gnu', runner: 'windows-latest' },
-        { target: TARGETS, runner: 'ubuntu-latest' },
-      ],
-    });
-
+  it('retains the dormant Windows ARM64 cross-build and separate native smoke', () => {
     // Both jobs that compile it get the same pinned toolchain.
     const toolchain = (id: string) =>
       job(id).steps.find((step) => step.name === 'Set up LLVM MinGW and NSIS')
@@ -742,64 +684,13 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(toolchain('repack-windows')).toBe(toolchain('build'));
     // The smoke gets everything as one artifact and builds nothing.
     const smoke = job('smoke-windows-arm').body.replace(/^ *#.*$/gm, '');
-    expect(smoke).toContain('runs-on: windows-11-arm');
+    expect(smoke).toContain("needs.plan.outputs.windows_arm64_smoke == 'true'");
     expect(smoke).toContain('--installed');
     expect(smoke).toContain("'/S'");
     expect(smoke).not.toMatch(/checkout|cargo|rustup|pnpm|secrets\./);
   });
 
-  it('plans a Windows release only alongside a macOS or Linux target', () => {
-    const windowsOnly = plan({
-      TARGETS: 'x86_64-pc-windows-gnu',
-      RELEASE: 'true',
-    });
-    expect(windowsOnly.status).toBe(1);
-    expect(windowsOnly.stderr).toContain(
-      'A Windows release needs a macOS or Linux target alongside it',
-    );
-    expect([...windowsOnly.outputs]).toEqual([]);
-    const mixed = plan({
-      TARGETS: 'aarch64-apple-darwin,x86_64-pc-windows-gnu',
-      RELEASE: 'true',
-    });
-    expect(mixed.status, mixed.stderr).toBe(0);
-    expect(mixed.outputs.get('windows')).toBe('true');
-    // the Windows leg has its own jobs; the generic signing matrix omits it
-    expect(JSON.parse(mixed.outputs.get('sign_matrix') ?? '')).toEqual({
-      include: [{ target: 'aarch64-apple-darwin', runner: 'macos-15' }],
-    });
-    expect(mixed.outputs.get('targets')).toBe(
-      'aarch64-apple-darwin,x86_64-pc-windows-gnu',
-    );
-    // unsigned builds and Windows-free releases never plan a Windows leg
-    expect(
-      plan({ TARGETS: 'x86_64-pc-windows-gnu' }).outputs.get('windows'),
-    ).toBe('false');
-    expect(
-      plan({ TARGETS: 'aarch64-apple-darwin', RELEASE: 'true' }).outputs.get(
-        'windows',
-      ),
-    ).toBe('false');
-  });
-
-  it('isolates the Windows release target and repacks it on its own runner', () => {
-    const result = plan({
-      TARGETS: 'aarch64-unknown-linux-gnu,x86_64-pc-windows-gnu',
-      RELEASE: 'true',
-    });
-    expect(result.status, result.stderr).toBe(0);
-    expect(JSON.parse(result.outputs.get('windows_matrix') ?? '')).toEqual({
-      include: [{ target: 'x86_64-pc-windows-gnu', runner: 'windows-latest' }],
-    });
-    expect(JSON.parse(result.outputs.get('sign_matrix') ?? '')).toEqual({
-      include: [
-        {
-          target: 'aarch64-unknown-linux-gnu',
-          runner: 'ubuntu-24.04-arm',
-          installer_dir: 'deb',
-        },
-      ],
-    });
+  it('retains Windows signing and repackaging artifact boundaries', () => {
     for (const id of [
       'sign-windows-binaries',
       'repack-windows',
@@ -835,17 +726,19 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     );
   });
 
-  it('keeps the macOS and Linux signing matrix for release requests', () => {
+  it('plans both Linux signing legs for an explicit Linux-only release', () => {
     const result = plan({
-      TARGETS:
-        'aarch64-apple-darwin,x86_64-apple-darwin,x86_64-unknown-linux-gnu',
+      TARGETS: 'aarch64-unknown-linux-gnu,x86_64-unknown-linux-gnu',
       RELEASE: 'true',
     });
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.outputs.get('sign_matrix') ?? '')).toEqual({
       include: [
-        { target: 'aarch64-apple-darwin', runner: 'macos-15' },
-        { target: 'x86_64-apple-darwin', runner: 'macos-15' },
+        {
+          target: 'aarch64-unknown-linux-gnu',
+          runner: 'ubuntu-24.04-arm',
+          installer_dir: 'deb',
+        },
         {
           target: 'x86_64-unknown-linux-gnu',
           runner: 'ubuntu-latest',
@@ -1076,22 +969,16 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     });
   });
 
-  it('runs on hosted runners only, with no runner variable', () => {
+  it('allows only the two Linux runners in the planner and no runner variable', () => {
     expect(text).not.toMatch(
       /DESKTOP_MACOS_SIGNING_RUNNER|self-hosted|\bvars\./,
     );
     expect(job('sign').body).toContain('runs-on: ${{ matrix.runner }}');
-    expect(job('sign').body).not.toContain('fromJSON(matrix.runner)');
-    for (const m of text.matchAll(/runner: "([^"]+)"/g)) {
-      expect([
-        'macos-15',
-        'macos-15-intel',
-        'ubuntu-latest',
-        'ubuntu-24.04-arm',
-        'windows-latest',
-        'windows-11-arm',
-      ]).toContain(m[1]);
-    }
+    expect(
+      [...job('plan').body.matchAll(/runner: "([^"]+)"/g)].map(
+        (match) => match[1],
+      ),
+    ).toEqual(['ubuntu-latest', 'ubuntu-24.04-arm']);
   });
 });
 
@@ -1120,13 +1007,16 @@ describe('the Windows signing legs (smrt#5954)', () => {
     }
   });
 
-  it('grants id-token only to the two environment jobs that sign', () => {
-    for (const j of jobs) {
-      const grants = /id-token:\s*write/.test(nonComment(j.body));
-      expect(grants, j.id).toBe(WINDOWS_JOBS.includes(j.id));
+  it('requests no OIDC token while Windows signing is dormant', () => {
+    expect(nonComment(text)).not.toMatch(/id-token:/);
+    for (const id of WINDOWS_JOBS) {
+      expect(job(id).body).toContain(
+        "inputs.release && needs.plan.outputs.windows == 'true'",
+      );
+      expect(job(id).body).toContain(
+        'environment: ${{ needs.plan.outputs.release_environment }}',
+      );
     }
-    // the caller must grant it too, and the header says so
-    expect(text).toContain('id-token: write');
   });
 
   it('runs no cargo, no smrt and no install of the caller in the signing jobs', () => {

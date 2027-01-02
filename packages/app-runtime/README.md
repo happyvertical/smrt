@@ -435,13 +435,11 @@ Administrators or SYSTEM (trusted like uid 0). Repairing the ACL of an existing 
 encrypting the database at rest, network shares, and Linux-in-WSL data roots on
 DrvFs/9p (POSIX uid and mode there are synthesized) are not handled here.
 
-**Not verified on Windows.** Everything above was written and tested without a
-Windows machine: the in-memory machine proves the policy and the control flow,
-not the operating system. **Every Windows claim in this package stays
-unverified until one green run of the `windows-latest` job
-(`app-runtime-windows.yml`) is attached to the pull request or recorded on
-smrt#4837.** The job is advisory, not a required check; its path filter covers
-`packages/app-runtime/**`, `packages/cli/src/app/**` and the workflow itself.
+**Native Windows validation awaits verified Nomad capacity.** The in-memory
+tests cover policy and control flow. Record a successful run of the native
+custody job in `app-runtime-windows.yml` on smrt#4837 after the runner is
+verified. The advisory job retains its path filters for app-runtime, CLI app
+and local services, and the workflow itself.
 
 *Known unverified risk: the RID-500 `LA` alias.* The `LA` handling above rests
 on how SDDL renders that account, which was not observed on a real machine. If
@@ -461,11 +459,11 @@ libuv reports non-symlink reparse tags and `nlink`; `realpath.native` on 8.3,
 `subst` and mapped drives; `fs.open` on a directory; the default DACLs of `C:\`,
 `C:\Users`, a secondary volume root and `%LOCALAPPDATA%` (the SDDL fixtures
 are from memory, and the first real run prints the true ones); the owner of
-objects created on the GitHub Windows runner (Administrators versus the user);
+objects created on the qualified Windows runner (Administrators versus the user);
 PowerShell 5.1 start-up cost, whether it starts with the minimal environment,
 and which calls survive Constrained Language Mode; whether `-InputFormat None`
 is accepted; and whether the monorepo installs and Vitest runs on
-`windows-latest`.
+the qualified Windows runner.
 
 **Decisions assumed, pending owner confirmation** (each is reversible):
 
@@ -477,7 +475,7 @@ is accepted; and whether the monorepo installs and Vitest runs on
 - *D8* Windows database acquisition was refused with a named error until
   `@happyvertical/sql` accepted a caller-supplied Windows verifier (sdk#1498,
   0.111.8); it now runs through `windowsCustody.verify` with the rule unchanged.
-  Unverified on a real Windows machine until one green `windows-latest` run.
+  A successful native custody test run will verify this on Windows.
 - *D9* The `app-runtime-windows` workflow is added but is not a required check.
 - *D10* The trusted-account set is exactly the current user, `SYSTEM` and
   `BUILTIN\Administrators` (plus `TrustedInstaller` for ancestors). A corporate

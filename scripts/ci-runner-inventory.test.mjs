@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -55,34 +56,24 @@ function runnerDeclarations(file, text = readFileSync(path.join(workflowsDir, fi
   return { declarations, problems };
 }
 
-// desktop-release.yml jobs whose runner comes from a matrix. The expression in
-// `runs-on` is matched exactly, and the matrix values are checked against an
-// explicit list (below), so a self-hosted label cannot hide behind
-// `${{ matrix.runner }}`.
 const DESKTOP_MATRIX_RUNS_ON = '${{ matrix.runner }}';
-const DESKTOP_SIGNING_RUNS_ON =
-  "${{ fromJSON(startsWith(matrix.runner, '[') && matrix.runner || format('[\"{0}\"]', matrix.runner)) }}";
-const DESKTOP_HOSTED_RUNNERS = Object.freeze([
-  'macos-15',
-  'macos-15-intel',
-  'windows-latest',
-  'ubuntu-latest',
-]);
-// The signing runner variable: documented to name a DEDICATED, EPHEMERAL runner
-// in its own runner group. Allowed on the macOS legs of the signing job only.
-const DESKTOP_SIGNING_RUNNER_EXPRESSION =
-  "${{ vars.DESKTOP_MACOS_SIGNING_RUNNER || 'macos-15' }}";
-
-// Exactly these jobs, each with exactly this runs-on. The matrix-driven ones
-// are checked value by value in desktopRunnerViolations.
 const DESKTOP_EXPECTED_RUNS_ON = Object.freeze({
-  'verify-build': DESKTOP_MATRIX_RUNS_ON,
+  'native-capacity': 'ubuntu-latest',
+  'verify-build': 'ubuntu-latest',
   'release-preflight': 'ubuntu-latest',
   'release-bundle': 'ubuntu-latest',
-  'release-build': DESKTOP_MATRIX_RUNS_ON,
-  release: DESKTOP_SIGNING_RUNS_ON,
+  'release-build': 'ubuntu-latest',
+  release: 'ubuntu-latest',
   'release-publish': 'ubuntu-latest',
 });
+
+// Every other job must use literal Ubuntu. The matrix sources for these
+// jobs are checked separately, including the reusable workflow's planner.
+const MATRIX_RUNNERS = new Set([
+  'desktop-consumer-build.yml:build',
+  'desktop-consumer-build.yml:sign',
+  'desktop-consumer-build.yml:repack-windows',
+]);
 
 /** Job ids and runs-on of desktop-release.yml against the expected table. */
 function desktopJobViolations(text) {
@@ -119,104 +110,33 @@ function jobBlock(lines, job) {
   return lines.slice(start, end === -1 ? lines.length : end);
 }
 
-const expectedMacosJobs = new Set(['mobile.yml:xcode-ios']);
-
 /**
- * Violations of the runner rules over every workflow. `overrides` maps a
- * workflow file name to replacement text (for the negative tests); every other
- * file is read from disk. Problems reading a file (invalid YAML, a job that is
- * not a mapping, a job with no runs-on) are violations too.
+ * Violations of the runner rules over every workflow. `overrides` supplies
+ * replacement text for the negative tests.
  */
 function inventoryViolations(overrides = {}) {
-  const unexpectedRunners = [];
-  // Native-OS jobs that cannot run on Ubuntu (smrt#4663, assumed decision
-  // pending owner confirmation): the Windows custody tests, and the desktop
-  // build/release legs, whose runner comes from the target matrix
-  // (macOS arm64/x64, Windows, Linux) or the signing-runner variable. Each
-  // exception is a single named job with an exact runner rule; nothing else
-  // may leave ubuntu-latest.
-  const expectedNativeJobs = new Map([
-    ['app-runtime-windows.yml:custody', (value) => value === 'windows-latest'],
-    // The matrix values behind these expressions are checked, one by one, in
-    // the desktop-release matrix test below.
-    ['desktop-release.yml:verify-build', (value) => value === DESKTOP_MATRIX_RUNS_ON],
-    ['desktop-release.yml:release-build', (value) => value === DESKTOP_MATRIX_RUNS_ON],
-    ['desktop-release.yml:release', (value) => value === DESKTOP_SIGNING_RUNS_ON],
-    // desktop-launch.yml (smrt#4835): the launch smoke runs the wrapper on
-    // each OS; its `bundle` job is a plain ubuntu-latest job. The matrix values
-    // are checked in the desktop-launch test below.
-    ['desktop-launch.yml:launch', (value) => value === DESKTOP_MATRIX_RUNS_ON],
-    ['desktop-launch.yml:launch-windows-arm64', (value) => value === 'windows-11-arm'],
-    // desktop-consumer-build.yml (smrt#4965): the reusable build for a
-    // consuming repository; its runner comes from the plan job's closed table,
-    // checked in the consumer-build test below.
-    ['desktop-consumer-build.yml:build', (value) => value === DESKTOP_MATRIX_RUNS_ON],
-    ['desktop-consumer-build.yml:sign', (value) => value === DESKTOP_MATRIX_RUNS_ON],
-    // Signing uses the hosted x64 runner; repacking uses the target's build runner.
-    ['desktop-consumer-build.yml:sign-windows-binaries', (value) => value === 'windows-latest'],
-    ['desktop-consumer-build.yml:repack-windows', (value) => value === DESKTOP_MATRIX_RUNS_ON],
-    ['desktop-consumer-build.yml:sign-windows', (value) => value === 'windows-latest'],
-    // Installs and launches what `build` cross-compiled on Linux; builds nothing.
-    ['desktop-consumer-build.yml:smoke-windows-arm', (value) => value === 'windows-11-arm'],
-  ]);
   const results = workflowFiles.map((file) => runnerDeclarations(file, overrides[file]));
   const declarations = results.flatMap((result) => result.declarations);
-  unexpectedRunners.push(...results.flatMap((result) => result.problems));
-
-  for (const declaration of declarations) {
-    const key = `${declaration.file}:${declaration.job}`;
-    const nativeRule = expectedNativeJobs.get(key);
-    if (nativeRule) {
-      if (!nativeRule(declaration.value)) {
-        unexpectedRunners.push(
-          `${declaration.file}:${declaration.line}:${declaration.job}: native job runner rule failed, got ${declaration.value}`,
-        );
-      }
-      continue;
-    }
-    const expectedRunner = expectedMacosJobs.has(key) ? 'macos-latest' : 'ubuntu-latest';
-    if (declaration.value !== expectedRunner) {
-      unexpectedRunners.push(
-        `${declaration.file}:${declaration.line}:${declaration.job}: expected ${expectedRunner}, got ${declaration.value || '<multiline>'}`,
-      );
-    }
+  const violations = results.flatMap((result) => result.problems);
+  for (const { file, job, line, value } of declarations) {
+    const expected = MATRIX_RUNNERS.has(`${file}:${job}`) ? DESKTOP_MATRIX_RUNS_ON : 'ubuntu-latest';
+    if (value !== expected) violations.push(`${file}:${line}:${job}: expected ${expected}, got ${value}`);
   }
-
-  const macosJobs = declarations
-    .filter(({ value }) => value === 'macos-latest')
-    .map(({ file, job }) => `${file}:${job}`)
-    .sort();
-  if (macosJobs.join() !== [...expectedMacosJobs].sort().join()) {
-    unexpectedRunners.push(
-      `only the iOS job may use macos-latest, got ${macosJobs.join(', ')}`,
-    );
-  }
-  // desktop-release.yml: exactly the expected jobs, each with the expected
-  // runs-on, read from the parsed document (a job the line reader of an older
-  // version of this test could not place is still a job here).
-  const desktopText = overrides['desktop-release.yml'] ?? desktopWorkflow();
-  unexpectedRunners.push(...desktopJobViolations(desktopText));
-  return { violations: unexpectedRunners, declarations };
+  violations.push(...desktopJobViolations(overrides['desktop-release.yml'] ?? desktopWorkflow()));
+  return { violations, declarations };
 }
 
-test('workflow runner inventory permits only explicit Ubuntu and native macOS jobs', () => {
+test('workflow runner inventory permits only Ubuntu or a checked desktop matrix', () => {
   const { violations, declarations } = inventoryViolations();
   assert.ok(declarations.length > 0, 'workflow inventory must find runner declarations');
   assert.deepEqual(violations, []);
 });
 
-test('mobile CI runs the Android and Swift hosts independently', () => {
-  const { declarations } = runnerDeclarations('mobile.yml');
-  const runners = new Map(declarations.map(({ job, value }) => [job, value]));
-  assert.equal(runners.get('gradle-android-app'), 'ubuntu-latest');
-  assert.equal(runners.get('xcode-ios'), 'macos-latest');
-});
-
 const DESKTOP_MATRIX_JOBS = Object.freeze({
-  // job -> keys a matrix entry may have (the first is its id, `runner` required)
-  'verify-build': ['label', 'runner', 'binary'],
-  'release-build': ['target', 'runner', 'bundles', 'artifact_path'],
-  release: ['target', 'runner', 'installer_dir'],
+  // Keys allowed in each matrix entry. Runners are fixed at job level.
+  'verify-build': ['label', 'binary'],
+  'release-build': ['target', 'bundles', 'artifact_path'],
+  release: ['target', 'installer_dir'],
 });
 
 /**
@@ -247,7 +167,7 @@ function parseDesktopWorkflow(text) {
 /**
  * Every matrix entry of one desktop-release.yml job. The matrix must be
  * exactly `include:` (no axis, no `exclude`) of block-style mappings that have
- * only the expected keys, and every `runner` must be a plain scalar. Anything
+ * only the expected keys, and each value must be a plain scalar. Anything
  * else is reported as a problem rather than guessed at.
  */
 function desktopMatrixRunners(text, job) {
@@ -287,9 +207,6 @@ function desktopMatrixRunners(text, job) {
       }
       entry[key] = String(pair.value.value);
     }
-    if (entry.runner === undefined || entry.runner === '') {
-      problems.push(`${job}: a matrix entry has no scalar runner`);
-    }
     entries.push(entry);
   }
   if (entries.length === 0) problems.push(`${job}: the matrix has no entries`);
@@ -302,36 +219,6 @@ function desktopRunnerViolations(text) {
   for (const job of Object.keys(DESKTOP_MATRIX_JOBS)) {
     const result = desktopMatrixRunners(text, job);
     violations.push(...result.problems);
-    for (const entry of result.entries) {
-      const runner = entry.runner;
-      const id = entry.target ?? entry.label ?? '?';
-      const isWindowsCompatibility =
-        job === 'verify-build' && id === 'windows-x64-server-2022' && runner === 'windows-2022';
-      if (DESKTOP_HOSTED_RUNNERS.includes(runner) || isWindowsCompatibility) continue;
-      const isSigningMac =
-        job === 'release' &&
-        runner === DESKTOP_SIGNING_RUNNER_EXPRESSION &&
-        String(entry.target ?? '').endsWith('-apple-darwin');
-      if (!isSigningMac) {
-        violations.push(`${job}: runner ${runner} for ${id} is not allowed`);
-      }
-    }
-  }
-  // The variable names a signing runner and nothing else may read it: every
-  // use in the document is the runner of a darwin leg of the release matrix.
-  const { doc } = parseDesktopWorkflow(text);
-  const variable = 'DESKTOP_MACOS_SIGNING_RUNNER';
-  const uses = (JSON.stringify(doc.toJS({ maxAliasCount: -1 })).match(new RegExp(variable, 'g')) ?? []).length;
-  const allowedUses = desktopMatrixRunners(text, 'release').entries.filter(
-    (entry) =>
-      entry.runner === DESKTOP_SIGNING_RUNNER_EXPRESSION &&
-      String(entry.target ?? '').endsWith('-apple-darwin'),
-  ).length;
-  if (uses !== allowedUses) {
-    violations.push(`${variable} is read outside the macOS legs of the release matrix`);
-  }
-  if (/self-hosted/i.test(JSON.stringify(doc.toJS({ maxAliasCount: -1 })))) {
-    violations.push('desktop-release.yml names a self-hosted runner');
   }
   return violations;
 }
@@ -339,299 +226,84 @@ function desktopRunnerViolations(text) {
 const desktopWorkflow = () =>
   readFileSync(path.join(workflowsDir, 'desktop-release.yml'), 'utf8');
 
-const DESKTOP_LAUNCH_JOBS = Object.freeze({
-  bundle: 'ubuntu-latest',
-  'installer-windows-arm64': 'ubuntu-latest',
-  // Test only (smrt#6429): installs and launches what the Linux job built.
-  'launch-windows-arm64': 'windows-11-arm',
-  launch: DESKTOP_MATRIX_RUNS_ON,
-});
-const DESKTOP_LAUNCH_MATRIX_KEYS = ['app', 'label', 'runner', 'target', 'binary', 'experimental'];
-
-/** Violations of the rules for desktop-launch.yml (exact jobs, hosted runners only). */
-function desktopLaunchViolations(text) {
-  const violations = [];
-  const doc = parseDocument(text, { uniqueKeys: true, merge: false });
-  for (const error of [...doc.errors, ...doc.warnings]) {
-    violations.push(`desktop-launch.yml is not plain YAML: ${error.message.split('\n')[0]}`);
-  }
-  visit(doc, {
-    Node(_key, node) {
-      if (isAlias(node) || node.anchor || node.tag) {
-        violations.push('desktop-launch.yml uses an alias, anchor or tag');
-      }
-    },
-  });
-  const jobs = doc.toJS({ maxAliasCount: -1 })?.jobs ?? {};
-  for (const id of Object.keys(jobs)) {
-    if (!(id in DESKTOP_LAUNCH_JOBS)) violations.push(`desktop-launch.yml: unexpected job ${id}`);
-  }
-  for (const [id, expected] of Object.entries(DESKTOP_LAUNCH_JOBS)) {
-    if (jobs[id]?.['runs-on'] !== expected) {
-      violations.push(`desktop-launch.yml: job ${id} runs-on is ${JSON.stringify(jobs[id]?.['runs-on'])}`);
-    }
-  }
-  const matrix = doc.getIn(['jobs', 'launch', 'strategy', 'matrix'], true);
-  if (!isMap(matrix) || matrix.flow || matrix.items.map((pair) => pair.key?.value).join() !== 'include') {
-    return [...violations, 'launch: the matrix must be a block mapping that is exactly an include list'];
-  }
-  const include = matrix.get('include', true);
-  if (!isSeq(include) || include.flow) return [...violations, 'launch: include must be a block list'];
-  const runners = [];
-  for (const item of include.items) {
-    if (!isMap(item) || item.flow) {
-      violations.push('launch: a matrix entry is not a block mapping');
-      continue;
-    }
-    for (const pair of item.items) {
-      const key = pair.key?.value;
-      if (!DESKTOP_LAUNCH_MATRIX_KEYS.includes(key)) {
-        violations.push(`launch: a matrix entry has the unexpected key ${String(key)}`);
-      } else if (key === 'runner') {
-        if (!isScalar(pair.value) || pair.value.type !== 'PLAIN') {
-          violations.push('launch: runner of a matrix entry is not a plain scalar');
-        } else if (!DESKTOP_HOSTED_RUNNERS.includes(String(pair.value.value))) {
-          violations.push(`launch: runner ${pair.value.value} is not allowed`);
-        } else {
-          runners.push(String(pair.value.value));
-        }
-      }
-    }
-  }
-  if (runners.length < 3) violations.push('launch: the matrix needs its three runners');
-  if (/self-hosted|DESKTOP_MACOS_SIGNING_RUNNER/i.test(JSON.stringify(doc.toJS({ maxAliasCount: -1 })))) {
-    violations.push('desktop-launch.yml names a self-hosted runner or the signing-runner variable');
-  }
-  return violations;
-}
-
-test('desktop-launch jobs and matrix runners come from the explicit list', () => {
-  const text = readFileSync(path.join(workflowsDir, 'desktop-launch.yml'), 'utf8');
-  assert.deepEqual(desktopLaunchViolations(text), []);
-  const mutate = (from, to) => {
-    assert.equal(text.split(from).length, 2, `anchor must occur once: ${from}`);
-    return text.replace(from, to);
-  };
-  for (const runner of ['self-hosted', 'macos-latest', '[self-hosted, macOS]']) {
-    assert.ok(
-      desktopLaunchViolations(mutate('app: generic\n            label: macos\n            runner: macos-15\n', `app: generic\n            label: macos\n            runner: ${runner}\n`)).length > 0,
-      runner,
-    );
-  }
-  assert.ok(
-    desktopLaunchViolations(
-      mutate('    runs-on: ${{ matrix.runner }}\n', '    runs-on: [self-hosted, macOS]\n'),
-    ).length > 0,
-  );
-  assert.ok(
-    desktopLaunchViolations(mutate('    name: Bundle ${{ matrix.app }} app (${{ matrix.target }})\n    runs-on: ubuntu-latest', '    name: Bundle ${{ matrix.app }} app (${{ matrix.target }})\n    runs-on: macos-15')).length > 0,
-  );
-  assert.ok(
-    desktopLaunchViolations(`${text}\n  extra:\n    runs-on: ubuntu-latest\n    steps: []\n`).some((v) =>
-      v.includes('unexpected job extra'),
-    ),
-  );
+test('desktop launch keeps Linux smoke tests and the Windows ARM64 Linux cross-build', () => {
+  const workflow = readWorkflow('desktop-launch');
+  const { bundle, launch, 'installer-windows-arm64': installer } = workflow.jobs;
+  assert.equal(bundle['runs-on'], 'ubuntu-latest');
+  assert.equal(installer['runs-on'], 'ubuntu-latest');
+  assert.ok(bundle.strategy.matrix.include.some(({ target }) => target === 'aarch64-pc-windows-gnullvm'));
+  assert.deepEqual(launch.strategy.matrix.include, ['cookbook', 'generic'].map((app) => ({
+    app,
+    label: 'linux',
+    target: 'x86_64-unknown-linux-gnu',
+    binary: 'smrt-desktop-wrapper',
+  })));
+  assert.equal(launch['runs-on'], 'ubuntu-latest');
+  assert.equal(launch.if, '${{ !cancelled() }}');
 });
 
-test('desktop-release matrix runners come from the explicit list', () => {
-  assert.deepEqual(desktopRunnerViolations(desktopWorkflow()), []);
-  for (const job of Object.keys(DESKTOP_MATRIX_JOBS)) {
-    assert.ok(
-      desktopMatrixRunners(desktopWorkflow(), job).entries.length >= 4,
-      `${job} must have its four matrix entries read`,
-    );
+test('manual native validation fails on Ubuntu independently of Linux checks', () => {
+  for (const [workflowName, job] of Object.entries({
+    'app-runtime-windows': 'custody',
+    'desktop-launch': 'launch-windows-arm64',
+    'desktop-release': 'release-preflight',
+    mobile: 'xcode-ios',
+  })) {
+    const { jobs } = readWorkflow(workflowName);
+    const gate = jobs['native-capacity'];
+    assert.equal(gate['runs-on'], 'ubuntu-latest', workflowName);
+    assert.equal(gate.if, "github.event_name == 'workflow_dispatch'", workflowName);
+    assert.equal(gate.environment, undefined, workflowName);
+    assert.equal(gate['continue-on-error'], undefined, workflowName);
+    assert.equal(gate.steps.length, 1, workflowName);
+    assert.doesNotMatch(gate.steps[0].run, /\$\{\{/);
+    const { status, stdout } = spawnSync('bash', ['-e', '-c', gate.steps[0].run], { encoding: 'utf8' });
+    assert.equal(status, 1, workflowName);
+    assert.match(stdout, /::error::Nomad native runner capacity unavailable/);
+    assert.equal(gate.steps[0]['continue-on-error'], undefined, workflowName);
+    assert.ok([jobs[job].needs].flat().includes('native-capacity'), workflowName);
+    assert.doesNotMatch(jobs[job].if ?? '', /always\(|failure\(/);
   }
+  assert.equal(readWorkflow('mobile').jobs['gradle-android-app'].needs, undefined);
+  assert.equal(readWorkflow('desktop-release').jobs['verify-build'].needs, undefined);
 });
 
-test('a self-hosted or unlisted runner in a desktop-release matrix fails', () => {
+test('the full SMRT release requires native capacity before protected preflight', () => {
   const text = desktopWorkflow();
-  const mutate = (from, to) => {
-    assert.equal(text.split(from).length, 2, `anchor must occur once: ${from}`);
-    return text.replace(from, to);
-  };
-  // verify-build runs on pull_request: no variable, no self-hosted label
-  for (const runner of ['self-hosted', '[self-hosted, macOS, ARM64]', 'macos-latest', 'macos-13']) {
-    assert.ok(
-      desktopRunnerViolations(
-        mutate('runner: macos-15-intel', `runner: ${runner}`),
-      ).length > 0,
-      runner,
-    );
+  assert.deepEqual(desktopRunnerViolations(text), []);
+  const { jobs } = readWorkflow('desktop-release');
+  const targets = [
+    'aarch64-apple-darwin', 'x86_64-apple-darwin',
+    'x86_64-pc-windows-gnu', 'x86_64-unknown-linux-gnu',
+  ];
+  for (const id of ['release-bundle', 'release-build', 'release']) {
+    const matrix = jobs[id].strategy.matrix;
+    assert.deepEqual(matrix.target ?? matrix.include.map(({ target }) => target), targets, id);
+    assert.ok([jobs[id].needs].flat().includes('release-preflight'), id);
+    assert.equal(jobs[id].if, undefined, id);
   }
-  assert.ok(
-    desktopRunnerViolations(
-      mutate(
-        'runner: macos-15-intel',
-        "runner: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER || 'macos-15' }}",
-      ),
-    ).length > 0,
-    'the signing-runner variable must not reach verify-build',
-  );
-  // release-build compiles with no secrets on hosted runners only
-  assert.ok(
-    desktopRunnerViolations(
-      mutate(
-        '            runner: windows-latest\n            bundles: nsis',
-        '            runner: self-hosted\n            bundles: nsis',
-      ),
-    ).some((v) => v.startsWith('release-build: runner')),
-  );
-  assert.ok(
-    desktopRunnerViolations(
-      mutate(
-        '            runner: ubuntu-latest\n            bundles: deb',
-        "            runner: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER || 'macos-15' }}\n            bundles: deb",
-      ),
-    ).length > 0,
-  );
-  // release: the variable is for the macOS legs only
-  assert.ok(
-    desktopRunnerViolations(
-      mutate(
-        '            runner: windows-latest\n            installer_dir: nsis',
-        "            runner: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER || 'macos-15' }}\n            installer_dir: nsis",
-      ),
-    ).some((v) => v.startsWith('release: runner')),
-  );
-  assert.ok(
-    desktopRunnerViolations(
-      mutate(
-        '            runner: ubuntu-latest\n            installer_dir: deb',
-        '            runner: self-hosted\n            installer_dir: deb',
-      ),
-    ).some((v) => v.startsWith('release: runner')),
-  );
-  // a different default for the variable is not the documented expression
-  assert.ok(
-    desktopRunnerViolations(
-      text.replace(
-        /\|\| 'macos-15' \}\}\n(\s+)- target: x86_64-apple-darwin/,
-        "|| 'self-hosted' }}\n$1- target: x86_64-apple-darwin",
-      ),
-    ).some((v) => v.startsWith('release: runner')),
-  );
+  assert.equal(jobs['release-publish'].needs, 'release');
+  assert.equal(jobs['release-publish'].if, undefined);
 });
 
-test('a matrix the reader would drop on the floor is refused, not skipped', () => {
+test('desktop-release refuses unsafe runner matrix YAML and selector changes', () => {
   const text = desktopWorkflow();
-  const mutate = (from, to) => {
-    assert.equal(text.split(from).length, 2, `anchor must occur once: ${from}`);
-    return text.replace(from, to);
-  };
-  const VERIFY = '      fail-fast: false\n      matrix:\n        include:\n          - label: macos-arm64';
-  const BUILD = '      fail-fast: true\n      matrix:\n        include:\n          # Both macOS targets build on the hosted arm64 runner; the x64 target\n          # is cross-compiled.\n          - target: aarch64-apple-darwin';
-  const SIGN = '      fail-fast: true\n      matrix:\n        include:\n          - target: aarch64-apple-darwin\n            runner: ${{ vars';
-  const refused = (mutated, pattern) => {
-    const violations = desktopRunnerViolations(mutated);
-    assert.ok(violations.length > 0, 'expected the mutation to be refused');
-    if (pattern) {
-      assert.ok(
-        violations.some((v) => pattern.test(v)),
-        `${pattern}: ${violations.join(' | ')}`,
-      );
-    }
-  };
-  for (const [anchor, job] of [[VERIFY, 'verify-build'], [BUILD, 'release-build'], [SIGN, 'release']]) {
-    // an extra axis at the matrix level (8 spaces), scalar or list
-    refused(
-      mutate(anchor, anchor.replace('        include:', '        runner: [my-mac-label]\n        include:')),
-      /exactly an include list/,
-    );
-    refused(
-      mutate(anchor, anchor.replace('        include:', '        runner: my-mac-label\n        include:')),
-      /exactly an include list/,
-    );
-    // exclude and a second include-like key
-    refused(
-      mutate(anchor, anchor.replace('        include:', '        exclude:\n          - runner: macos-15\n        include:')),
-      /exactly an include list/,
-    );
-    // a flow-form entry appended to the list
-    const flow = `          - {${job === 'verify-build' ? 'label' : 'target'}: x, runner: my-label}\n`;
-    refused(
-      mutate(anchor, anchor.replace('        include:\n', `        include:\n${flow}`)),
-      /not a block mapping|my-label/,
-    );
-    // an unexpected key on an entry (a label list the reader never looked at)
-    refused(
-      mutate(anchor, anchor.replace(/(- (label|target): [^\n]*)(\n|$)/, '$1\n            labels: [self-hosted]\n')),
-      /unexpected key labels/,
-    );
+  const native = '- target: aarch64-apple-darwin\n            bundles: app';
+  const mutations = [
+    [native, native.replace('bundles: app', 'bundles: "app"')],
+    [native, native.replace('bundles: app', 'bundles: !!str app')],
+    [native, native.replace('bundles: app', 'bundles: &kind app')],
+    [native, native.replace('bundles: app', 'bundles: [app]')],
+    [native, native.replace('bundles: app', 'bundles: |\n              app')],
+    [native, native.replace('bundles:', 'runner: macos-15\n            bundles:')],
+    [native, native.replace('bundles:', 'runner: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER }}\n            bundles:')],
+    ['        include:', '        runner: [macos-15]\n        include:'],
+    ['        include:', '        exclude: []\n        include:'],
+  ];
+  for (const [from, to] of mutations) {
+    assert.ok(text.includes(from), from);
+    assert.ok(desktopRunnerViolations(text.replace(from, to)).length > 0, to);
   }
-  // an axis or exclude AFTER the include list, where a line reader stops looking
-  refused(
-    mutate(
-      '            binary: smrt-desktop-wrapper\n    steps:',
-      '            binary: smrt-desktop-wrapper\n        runner: [my-mac-label]\n    steps:',
-    ),
-    /exactly an include list/,
-  );
-  refused(
-    mutate(
-      '            binary: smrt-desktop-wrapper\n    steps:',
-      '            binary: smrt-desktop-wrapper\n        exclude:\n          - runner: macos-15\n    steps:',
-    ),
-    /exactly an include list/,
-  );
-  // include written as a flow list, the whole matrix as flow, or as an expression
-  refused(
-    mutate(VERIFY, '      fail-fast: false\n      matrix: {include: [{label: x, runner: self-hosted}]}\n      _x: 1\n      #'),
-  );
-  refused(
-    mutate(VERIFY, "      fail-fast: false\n      matrix: ${{ fromJSON(vars.MATRIX) }}\n      #"),
-    /block mapping/,
-  );
-  // anchors and aliases put a runner somewhere the reader does not look
-  refused(
-    mutate('runner: macos-15-intel', 'runner: &r self-hosted').replace(
-      'runner: windows-latest\n            binary: smrt-desktop-wrapper.exe',
-      'runner: *r\n            binary: smrt-desktop-wrapper.exe',
-    ),
-    /anchor|alias/,
-  );
-  refused(mutate('runner: macos-15-intel', 'runner: !!str macos-15-intel'), /tag/);
-  // a quoted or block scalar runner is not a plain scalar
-  refused(mutate('runner: macos-15-intel', "runner: 'macos-15-intel'"), /not a plain scalar/);
-  refused(mutate('runner: macos-15-intel', 'runner: |\n              macos-15-intel'), /not a plain scalar/);
-  // an entry with no runner
-  refused(
-    mutate('            runner: macos-15-intel\n', ''),
-    /no scalar runner/,
-  );
-  // the signing variable read anywhere else
-  refused(
-    mutate(
-      '      - name: Upload the unsigned wrapper binary (verification only)\n',
-      "      - name: Read\n        env:\n          R: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER }}\n        run: echo hi\n      - name: Upload the unsigned wrapper binary (verification only)\n",
-    ),
-    /read outside/,
-  );
-});
-
-/** The `runs-on` value of each desktop-release.yml job, as parsed. */
-function desktopRunsOn(text) {
-  const { doc } = parseDesktopWorkflow(text);
-  const jobs = doc.toJS().jobs;
-  return Object.fromEntries(Object.entries(jobs).map(([job, body]) => [job, body['runs-on']]));
-}
-
-test('the runs-on expressions of the desktop-release matrix jobs are exact', () => {
-  const text = desktopWorkflow();
-  const runsOn = desktopRunsOn(text);
-  assert.equal(runsOn['verify-build'], DESKTOP_MATRIX_RUNS_ON);
-  assert.equal(runsOn['release-build'], DESKTOP_MATRIX_RUNS_ON);
-  assert.equal(runsOn.release, DESKTOP_SIGNING_RUNS_ON);
-  // Anything else on those jobs is a different runner rule, whatever the matrix.
-  const swapped = text.replace(
-    '    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 45',
-    '    runs-on: [self-hosted, macOS]\n    timeout-minutes: 45',
-  );
-  assert.notEqual(desktopRunsOn(swapped)['verify-build'], DESKTOP_MATRIX_RUNS_ON);
-  const signing = text.replace(
-    "runs-on: ${{ fromJSON(startsWith(matrix.runner, '[')",
-    "runs-on: ${{ fromJSON(vars.OTHER || startsWith(matrix.runner, '[')",
-  );
-  assert.notEqual(desktopRunsOn(signing).release, DESKTOP_SIGNING_RUNS_ON);
 });
 
 test('the desktop loader diagnostic runs only after a Windows updater unit-test failure', () => {
@@ -656,22 +328,16 @@ test('the desktop loader diagnostic runs only after a Windows updater unit-test 
   assert.equal(diagnostic['working-directory'], unitTests['working-directory']);
 });
 
-test('the pinned Windows comparison also runs the required updater unit tests', () => {
-  const text = desktopWorkflow();
-  const { doc } = parseDesktopWorkflow(text);
-  const verify = doc.toJS().jobs['verify-build'];
-  const windows = verify.strategy.matrix.include.filter(({ runner }) => runner.startsWith('windows-'));
-  assert.deepEqual(windows, [
-    { label: 'windows-x64', runner: 'windows-latest', binary: 'smrt-desktop-wrapper.exe' },
-    { label: 'windows-x64-server-2022', runner: 'windows-2022', binary: 'smrt-desktop-wrapper.exe' },
+test('desktop verification runs only Linux while keeping the Windows comparison steps', () => {
+  const verify = readWorkflow('desktop-release').jobs['verify-build'];
+  assert.deepEqual(verify.strategy.matrix.include, [
+    { label: 'linux-x64', binary: 'smrt-desktop-wrapper' },
   ]);
   assert.equal(verify['continue-on-error'], undefined);
   const build = verify.steps.find(({ name }) => name === 'Build the wrapper without a product (unsigned)');
   const upload = verify.steps.find(({ name }) => name === 'Upload the unsigned wrapper binary (verification only)');
-  assert.equal(build.if, "matrix.runner != 'windows-2022'");
-  assert.equal(upload.if, "github.event_name != 'pull_request' && matrix.runner != 'windows-2022'");
-  assert.ok(desktopRunnerViolations(text.replace('runner: windows-latest', 'runner: windows-2022'))
-    .some((violation) => violation.includes('runner windows-2022 for windows-x64 is not allowed')));
+  assert.equal(build.if, "matrix.label != 'windows-x64-server-2022'");
+  assert.equal(upload.if, "github.event_name != 'pull_request' && matrix.label != 'windows-x64-server-2022'");
 });
 
 test('a job header a line reader cannot place cannot hide a runs-on', () => {
@@ -685,6 +351,7 @@ test('a job header a line reader cannot place cannot hide a runs-on', () => {
     // a trailing comment after the header: the old reader skipped the header
     // and credited the runs-on below to the job before it
     '  evil: # c\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        runner: [self-hosted]\n    steps:\n      - run: echo hi\n',
+    '  evil: # c\n    runs-on: windows-latest\n    steps:\n      - run: echo hi\n',
     '  evil: # c\n    runs-on: [self-hosted]\n    steps:\n      - run: echo hi\n',
     '  "evil":\n    runs-on: self-hosted\n    steps:\n      - run: echo hi\n',
     '  evil :\n    runs-on: self-hosted\n    steps:\n      - run: echo hi\n',
@@ -816,34 +483,26 @@ test('Windows custody installs every package scheduled by its build and manifest
   }
 });
 
-// The extra ARM64 hosted runners belong only to the reusable consumer
-// workflow. Do not widen the internal release or launch runner allowlists. The
-// one exception is the test-only job `launch-windows-arm64` of
-// desktop-launch.yml (smrt#6429). It is provisional: the owner allowed it "for
-// now". To remove it, delete that job and the two lines that name it here.
-const CONSUMER_TARGET_RUNNERS = Object.freeze({
-  'aarch64-apple-darwin': 'macos-15',
-  'x86_64-apple-darwin': 'macos-15-intel',
-  'x86_64-unknown-linux-gnu': 'ubuntu-latest',
-  'aarch64-unknown-linux-gnu': 'ubuntu-24.04-arm',
-  'x86_64-pc-windows-gnu': 'windows-latest',
-  'aarch64-pc-windows-gnullvm': 'ubuntu-latest',
-});
-// Cross-compiled, so the build runner cannot launch it; smoke-windows-arm does.
-const CONSUMER_CROSS_COMPILED = ['aarch64-pc-windows-gnullvm'];
+function readWorkflow(name) {
+  return parseDocument(readFileSync(path.join(workflowsDir, `${name}.yml`), 'utf8')).toJS();
+}
 
-function assertConsumerRunnerPlan(text, workflow) {
+function assertConsumerRunnerPlan(workflow) {
   assert.equal(workflow.jobs.build['runs-on'], DESKTOP_MATRIX_RUNS_ON);
   assert.equal(workflow.jobs.sign['runs-on'], DESKTOP_MATRIX_RUNS_ON);
   assert.equal(workflow.jobs['repack-windows']['runs-on'], DESKTOP_MATRIX_RUNS_ON);
-  for (const id of ['sign-windows-binaries', 'sign-windows']) {
-    assert.equal(workflow.jobs[id]['runs-on'], 'windows-latest', id);
+  for (const id of ['sign-windows-binaries', 'sign-windows', 'repack-windows']) {
+    const job = workflow.jobs[id];
+    assert.equal(job.if, "inputs.release && needs.plan.outputs.windows == 'true'", id);
+    assert.ok(job.needs.includes('plan'), id);
+    if (id !== 'repack-windows') assert.equal(job['runs-on'], 'ubuntu-latest', id);
   }
   const armSmoke = workflow.jobs['smoke-windows-arm'];
-  assert.equal(armSmoke['runs-on'], 'windows-11-arm');
+  assert.equal(armSmoke['runs-on'], 'ubuntu-latest');
+  assert.equal(armSmoke.if, "${{ !cancelled() && needs.plan.outputs.windows_arm64_smoke == 'true' }}");
+  assert.ok(armSmoke.needs.includes('plan'));
   // Test only: it checks out nothing and runs no compiler or package manager.
   assert.ok(!/actions\/checkout|\b(cargo|rustup|tauri build|pnpm|npm)\b/.test(JSON.stringify(armSmoke)));
-  assert.equal(text.split('windows-11-arm').length, 2, 'one job uses the Windows ARM64 runner');
   const plan = workflow.jobs.plan;
   for (const [job, output] of Object.entries({
     build: 'matrix',
@@ -855,31 +514,17 @@ function assertConsumerRunnerPlan(text, workflow) {
     assert.equal(workflow.jobs[job].strategy.matrix, `\${{ fromJSON(needs.plan.outputs.${output}) }}`, job);
     assert.equal(plan.outputs[output], `\${{ steps.plan.outputs.${output} }}`, output);
   }
-  assert.ok(!/self-hosted|DESKTOP_MACOS_SIGNING_RUNNER|\bvars\./i.test(text));
+  for (const output of ['windows', 'windows_arm64_smoke']) {
+    assert.equal(plan.outputs[output], `\${{ steps.plan.outputs.${output} }}`, output);
+  }
   const planner = plan.steps.find((step) => step.id === 'plan')?.run;
   assert.equal(typeof planner, 'string');
-  const table = /const table = \{\n([\s\S]*?)\n\s*\};/.exec(planner)?.[1];
-  assert.ok(table, 'the target runner table must be literal');
-  const rows = table.trim().split('\n').map((line) => {
-    const row = /^\s*"([^"]+)": \{ runner: "([^"]+)", smoke: (true|false) \},$/.exec(line);
-    assert.ok(row, 'every target must declare a literal hosted runner');
-    assert.equal(row[3] === 'false', CONSUMER_CROSS_COMPILED.includes(row[1]), row[1]);
-    return row.slice(1, 3);
-  });
-  assert.deepEqual(rows, Object.entries(CONSUMER_TARGET_RUNNERS));
-  // The three runner expressions outside the closed table are the macOS
-  // signing runner and the target lookup for Linux signing/Windows repacking.
-  // Refuse other literal or computed runner expressions in the planner.
+  assert.doesNotMatch(planner, /self-hosted|DESKTOP_MACOS_SIGNING_RUNNER|\bvars\./i);
   const runnerExpressions = [...planner.matchAll(/\brunner:\s*([^,}\n]+)/g)].map((match) => match[1].trim());
-  assert.deepEqual(runnerExpressions, [
-    ...Object.values(CONSUMER_TARGET_RUNNERS).map((runner) => JSON.stringify(runner)),
-    '"macos-15"',
-    'table[target].runner',
-    'table[target].runner',
-  ]);
+  assert.deepEqual(runnerExpressions, ['"ubuntu-latest"', '"ubuntu-24.04-arm"', 'table[target].runner']);
 }
 
-test('the reusable consumer build has exactly its jobs, hosted runners and its named secret steps', () => {
+test('the reusable consumer build has exactly its jobs, runner rules and named secret steps', () => {
   const text = readFileSync(path.join(workflowsDir, 'desktop-consumer-build.yml'), 'utf8');
   const doc = parseDocument(text, { uniqueKeys: true, merge: false });
   assert.deepEqual([...doc.errors, ...doc.warnings], []);
@@ -899,7 +544,7 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
   for (const id of ['plan', 'tools', 'release-preflight', 'publish']) {
     assert.equal(workflow.jobs[id]['runs-on'], 'ubuntu-latest', id);
   }
-  assertConsumerRunnerPlan(text, workflow);
+  assertConsumerRunnerPlan(workflow);
   // workflow_call only, declared secrets are optional and valueless.
   assert.deepEqual(Object.keys(workflow.on), ['workflow_call']);
   for (const [name, secret] of Object.entries(workflow.on.workflow_call.secrets)) {
@@ -950,21 +595,94 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
 test('the consumer runner policy refuses arbitrary matrix expressions and unknown runners', () => {
   const text = readFileSync(path.join(workflowsDir, 'desktop-consumer-build.yml'), 'utf8');
   const mutations = [
-    ['runner: "ubuntu-24.04-arm"', 'runner: "ubuntu-custom-arm"'],
-    ['runner: "windows-latest"', 'runner: "windows-11-arm"'],
-    ['runner: "windows-latest"', 'runner: process.env.TARGETS'],
-    ['runner: "ubuntu-latest", smoke: false', 'runner: "windows-11-arm", smoke: false'],
-    ['runner: "ubuntu-latest", smoke: false', 'runner: "ubuntu-latest", smoke: true'],
-    ['runs-on: windows-11-arm', 'runs-on: ubuntu-latest'],
+    ['runner: "ubuntu-24.04-arm"', 'runner: "macos-15"'],
+    ['runner: "ubuntu-latest"', 'runner: "windows-latest"'],
+    ['runner: "ubuntu-latest"', 'runner: process.env.TARGETS'],
     ['runner: table[target].runner', 'runner: process.env.TARGETS'],
     ['matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}', 'matrix: ${{ fromJSON(inputs.targets) }}'],
     ['windows_matrix: ${{ steps.plan.outputs.windows_matrix }}', 'windows_matrix: ${{ steps.other.outputs.matrix }}'],
     ['    runs-on: ${{ matrix.runner }}', '    runs-on: ${{ inputs.targets }}'],
-    ['matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}\n    runs-on: ${{ matrix.runner }}', 'matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}\n    runs-on: windows-latest'],
+    ["if: inputs.release && needs.plan.outputs.windows == 'true'", "if: inputs.release && needs.plan.outputs.windows != 'true'"],
+    ["needs.plan.outputs.windows_arm64_smoke == 'true'", "needs.plan.outputs.windows_arm64_smoke != 'true'"],
   ];
   for (const [from, to] of mutations) {
     assert.ok(text.includes(from), from);
     const mutated = text.replace(from, to);
-    assert.throws(() => assertConsumerRunnerPlan(mutated, parseDocument(mutated).toJS()), undefined, to);
+    assert.throws(() => assertConsumerRunnerPlan(parseDocument(mutated).toJS()), undefined, to);
+  }
+});
+
+function runConsumerPlan(targets, release = false) {
+  const workflow = readWorkflow('desktop-consumer-build');
+  const { run } = workflow.jobs.plan.steps.find((step) => step.id === 'plan');
+  const directory = mkdtempSync(path.join(tmpdir(), 'smrt-consumer-plan-'));
+  const output = path.join(directory, 'output');
+  try {
+    const result = spawnSync('bash', ['-e', '-c', run], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        APP_DIR: '.',
+        BRIDGE_PATH: 'dist/bridge.mjs',
+        DESKTOP_VERSION: '',
+        TARGETS: targets ?? workflow.on.workflow_call.inputs.targets.default,
+        RELEASE: String(release),
+        USE_MANUAL_RELEASE_ENVIRONMENT: 'false',
+        GITHUB_OUTPUT: output,
+      },
+    });
+    assert.ifError(result.error);
+    const outputs = existsSync(output)
+      ? Object.fromEntries(readFileSync(output, 'utf8').trimEnd().split('\n').map((line) => line.split(/=(.*)/s).slice(0, 2)))
+      : {};
+    return { status: result.status, stderr: result.stderr, outputs };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test('consumer planner rejects every requested native target before emitting any outputs', () => {
+  for (const release of [false, true]) {
+    for (const target of ['aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-pc-windows-gnu', 'aarch64-pc-windows-gnullvm']) {
+      for (const targets of [target, `x86_64-unknown-linux-gnu,${target}`]) {
+        const { status, stderr, outputs } = runConsumerPlan(targets, release);
+        assert.equal(status, 1, targets);
+        assert.match(stderr, /Nomad.*runner.*unavailable/i, targets);
+        assert.ok(stderr.includes(target), stderr);
+        assert.deepEqual(outputs, {}, targets);
+      }
+    }
+  }
+});
+
+test('consumer planner emits both Linux arches for explicit build and release requests', () => {
+  const targets = 'x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu';
+  const linux = [
+    { target: 'x86_64-unknown-linux-gnu', runner: 'ubuntu-latest' },
+    { target: 'aarch64-unknown-linux-gnu', runner: 'ubuntu-24.04-arm' },
+  ];
+  for (const release of [false, true]) {
+    const { status, stderr, outputs } = runConsumerPlan(targets, release);
+    assert.equal(status, 0, stderr);
+    assert.equal(outputs.targets, targets);
+    assert.deepEqual(JSON.parse(outputs.matrix).include, linux.map((leg) => ({ ...leg, smoke: true })));
+    assert.deepEqual(JSON.parse(outputs.sign_matrix).include, release ? linux.map((leg) => ({ ...leg, installer_dir: 'deb' })) : []);
+    assert.deepEqual(JSON.parse(outputs.windows_matrix).include, []);
+    assert.equal(outputs.windows, 'false');
+    assert.equal(outputs.windows_arm64_smoke, 'false');
+  }
+});
+
+
+test('consumer planner fails closed on the default targets and rejects invalid input', () => {
+  const defaults = runConsumerPlan();
+  assert.equal(defaults.status, 1);
+  assert.match(defaults.stderr, /Nomad.*runner.*unavailable/i);
+  assert.deepEqual(defaults.outputs, {});
+  for (const targets of ['', 'x86_64-unknown-linux-gnu,', 'x86_64-unknown-linux-gnu,x86_64-unknown-linux-gnu', 'toString', 'linux']) {
+    const { status, stderr, outputs } = runConsumerPlan(targets);
+    assert.equal(status, 1, targets);
+    assert.match(stderr, /targets must be|unsupported target/);
+    assert.deepEqual(outputs, {}, targets);
   }
 });

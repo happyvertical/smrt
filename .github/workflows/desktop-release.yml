@@ -95,7 +95,7 @@ on:
       release:
         description: >-
           Sign, notarize and publish to the rolling desktop-latest release.
-          Fails closed unless every owner input exists. Main only.
+          Currently blocked pending verified Nomad native runners. Main only.
         type: boolean
         default: false
       product_dir:
@@ -129,9 +129,20 @@ env:
   NODE_VERSION: 24.11.1
 
 jobs:
+  native-capacity:
+    name: Report unavailable Nomad native capacity
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require verified native runners
+        run: |
+          echo "::error::Nomad native runner capacity unavailable for macOS and Windows desktop verification and release. Verify architecture-compatible runners and isolated, ephemeral signing runners for this repository and update this workflow. The rolling release requires all targets."
+          exit 1
+
   verify-build:
     name: Verify build (${{ matrix.label }}, unsigned)
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
       run:
@@ -140,21 +151,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: macos-arm64
-            runner: macos-15
-            binary: smrt-desktop-wrapper
-          - label: macos-x64
-            runner: macos-15-intel
-            binary: smrt-desktop-wrapper
-          - label: windows-x64
-            runner: windows-latest
-            binary: smrt-desktop-wrapper.exe
-          # Compare the same unit tests on a separate supported Windows image.
-          - label: windows-x64-server-2022
-            runner: windows-2022
-            binary: smrt-desktop-wrapper.exe
+          # Restore macOS arm64/x64 and Windows x64 verification and the
+          # Windows Server 2022 comparison when compatible routes are verified.
           - label: linux-x64
-            runner: ubuntu-latest
             binary: smrt-desktop-wrapper
     steps:
       - name: Checkout
@@ -272,7 +271,7 @@ jobs:
       # release path below. This is a compile/link smoke, not a product build.
       # `--locked` refuses a Cargo.lock that would need to change.
       - name: Build the wrapper without a product (unsigned)
-        if: matrix.runner != 'windows-2022'
+        if: matrix.label != 'windows-x64-server-2022'
         working-directory: packages/smrt-desktop/wrapper
         run: tauri build --no-bundle -- --locked
 
@@ -293,7 +292,7 @@ jobs:
           fi
 
       - name: Upload the unsigned wrapper binary (verification only)
-        if: github.event_name != 'pull_request' && matrix.runner != 'windows-2022'
+        if: github.event_name != 'pull_request' && matrix.label != 'windows-x64-server-2022'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: desktop-wrapper-unsigned-${{ matrix.label }}
@@ -305,11 +304,12 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Release path. Everything below is skipped unless a person dispatched this
-  # workflow on main with `release` set.
+  # workflow on main with `release` set and the native capacity gate passed.
   # ---------------------------------------------------------------------------
   release-preflight:
     name: Release preflight (fails closed)
     if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: native-capacity
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Secrets live in this environment, not in the repository. The owner
@@ -456,13 +456,13 @@ jobs:
   # Compiles the wrapper with the verified bundle. This is the job that runs
   # every crate's build script and every proc macro in Cargo.lock, so it has
   # NO environment, NO secrets and only `contents: read`, on a fresh
-  # GitHub-hosted runner (never the signing-runner variable). It builds cold:
+  # runner separate from signing. It builds cold:
   # no cache is restored into it. It signs nothing (`--no-sign`, no updater
   # artifacts) and hands the unsigned output to `release` as a directory.
   release-build:
     name: Build unsigned (${{ matrix.target }})
     needs: [release-preflight, release-bundle]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest # Required by the job schema. The capacity gate prevents dispatch.
     timeout-minutes: 90
     permissions:
       contents: read
@@ -473,23 +473,19 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          # Both macOS targets build on the hosted arm64 runner; the x64 target
-          # is cross-compiled.
+          # The capacity gate blocks all four release legs. Restore verified
+          # per-target selectors when reactivating this matrix.
           - target: aarch64-apple-darwin
-            runner: macos-15
             bundles: app
             artifact_path: packages/smrt-desktop/wrapper/target/aarch64-apple-darwin/release/bundle/macos
           - target: x86_64-apple-darwin
-            runner: macos-15
             bundles: app
             artifact_path: packages/smrt-desktop/wrapper/target/x86_64-apple-darwin/release/bundle/macos
           - target: x86_64-pc-windows-gnu
-            runner: windows-latest
             bundles: nsis
             artifact_path: packages/smrt-desktop/wrapper/target/x86_64-pc-windows-gnu/release/bundle/nsis/*-setup.exe
           # AppImage is excluded: the launcher does not support it in v1.
           - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
             bundles: deb
             artifact_path: packages/smrt-desktop/wrapper/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
     steps:
@@ -605,17 +601,10 @@ jobs:
   release:
     name: Sign and verify (${{ matrix.target }})
     needs: [release-preflight, release-bundle, release-build]
-    # macOS signing runs on the runner named by the REPOSITORY (or
-    # organization) variable DESKTOP_MACOS_SIGNING_RUNNER, default the
-    # GitHub-hosted macos-15. strategy.matrix and runs-on are evaluated before
-    # the environment is bound, so an environment variable of that name is not
-    # visible here. The variable may name ONLY a DEDICATED, EPHEMERAL runner
-    # (one job, then gone) in its own runner group limited to this repository
-    # and this workflow. It must never be a shared runner: not the one that
-    # runs other repositories' pull request builds, not a persistent
-    # workstation. Everything this job writes is also removed by the final
-    # always() step. See the Release pipeline README.
-    runs-on: ${{ fromJSON(startsWith(matrix.runner, '[') && matrix.runner || format('["{0}"]', matrix.runner)) }}
+    # Native signing must use dedicated, ephemeral runners in a group scoped
+    # to this repository and workflow. Assign per-target selectors when
+    # reactivating this matrix.
+    runs-on: ubuntu-latest # Required by the job schema. The capacity gate prevents dispatch.
     timeout-minutes: 90
     environment: desktop-release
     permissions:
@@ -631,14 +620,10 @@ jobs:
       matrix:
         include:
           - target: aarch64-apple-darwin
-            runner: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER || 'macos-15' }}
           - target: x86_64-apple-darwin
-            runner: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER || 'macos-15' }}
           - target: x86_64-pc-windows-gnu
-            runner: windows-latest
             installer_dir: nsis
           - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
             installer_dir: deb
     steps:
       - name: Checkout

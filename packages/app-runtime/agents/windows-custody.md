@@ -28,8 +28,9 @@ for destination custody (packages/cli). Lease, state root,
 Administrator as `LA`: it is trusted (`ALIAS:LA`) only when the current
 user's SID is a machine `S-1-5-21-…-500` SID (`trustedPrincipals`);
 unverified on a real runner. `windows-custody.test.ts` runs anywhere;
-`windows-custody.win32.test.ts` runs only in the advisory
-`app-runtime-windows.yml` job.
+`windows-custody.win32.test.ts` needs the advisory
+`app-runtime-windows.yml` job, suspended pending verified Windows Nomad
+capacity.
 
 ## Additional local SQLite files
 

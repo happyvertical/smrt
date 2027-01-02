@@ -75,6 +75,17 @@ env:
   NODE_VERSION: 24.11.1
 
 jobs:
+  native-capacity:
+    name: Report unavailable Nomad native capacity
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require verified native runners
+        run: |
+          echo "::error::Nomad native runner capacity unavailable for macOS and Windows desktop launch tests. Verify matching macOS, Windows x64 and Windows ARM64 runners for this repository and update this workflow. Linux smoke and the Windows ARM64 Linux cross-build still run."
+          exit 1
+
   # One leg per target, so a bundling failure for one platform cannot skip the
   # launch legs of the others. All legs run on Linux and cross-bundle (the
   # build script is POSIX-only).
@@ -273,12 +284,12 @@ jobs:
 
   # The only job here on a Windows ARM64 runner, and a test only: it installs what
   # the Linux job above built and launches it. It compiles nothing. Provisional
-  # (smrt#6429): see the exception in scripts/ci-runner-inventory.test.mjs.
+  # (smrt#6429), suspended pending Windows ARM64 Nomad capacity.
   launch-windows-arm64:
     name: Install and launch generic app (windows arm64)
-    needs: [bundle, installer-windows-arm64]
-    if: ${{ !cancelled() && needs.installer-windows-arm64.result == 'success' }}
-    runs-on: windows-11-arm
+    needs: [native-capacity, bundle, installer-windows-arm64]
+    if: ${{ !cancelled() && needs.native-capacity.result == 'success' && needs.installer-windows-arm64.result == 'success' }}
+    runs-on: ubuntu-latest # Required by the job schema. This job never dispatches.
     timeout-minutes: 30
     defaults:
       run:
@@ -337,7 +348,7 @@ jobs:
     # failed: this leg downloads only its own target's bundle and fails on its
     # own if that one is missing.
     if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
       run:
@@ -346,33 +357,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The CLI generates a standalone starter with a public home page.
-          - app: cookbook
-            label: macos
-            runner: macos-15
-            target: aarch64-apple-darwin
-            binary: smrt-desktop-wrapper
+          # Native smoke steps below are retained. Restore macOS cookbook and
+          # generic rows and the Windows x64 generic row with verified routes.
           - app: cookbook
             label: linux
-            runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             binary: smrt-desktop-wrapper
-          # Verified by running it on a macOS arm64 machine.
-          - app: generic
-            label: macos
-            runner: macos-15
-            target: aarch64-apple-darwin
-            binary: smrt-desktop-wrapper
-          # The Windows quit is forced (taskkill), as a GUI process has no
-          # portable graceful signal.
-          - app: generic
-            label: windows
-            runner: windows-latest
-            target: x86_64-pc-windows-gnu
-            binary: smrt-desktop-wrapper.exe
           - app: generic
             label: linux
-            runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             binary: smrt-desktop-wrapper
     steps:
