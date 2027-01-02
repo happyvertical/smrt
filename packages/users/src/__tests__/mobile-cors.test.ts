@@ -59,14 +59,12 @@ describe('mobile CORS and cross-origin bearer guard (#6569)', () => {
     dbPath = '';
   });
 
-  it('defaults to https://localhost and capacitor://localhost and rejects unsafe origins', () => {
-    expect(DEFAULT_MOBILE_ALLOWED_ORIGINS).toEqual([
-      'https://localhost',
-      'capacitor://localhost',
-    ]);
+  it('defaults to HTTPS localhost and rejects custom schemes and unsafe origins', () => {
+    expect(DEFAULT_MOBILE_ALLOWED_ORIGINS).toEqual(['https://localhost']);
     expect(isAllowedMobileOrigin('https://localhost')).toBe(true);
     expect(isAllowedMobileOrigin('HTTPS://LOCALHOST:443')).toBe(true);
-    expect(isAllowedMobileOrigin('capacitor://localhost')).toBe(true);
+    expect(isAllowedMobileOrigin('http://127.0.0.1:5173')).toBe(false);
+    expect(isAllowedMobileOrigin('capacitor://localhost')).toBe(false);
     expect(isAllowedMobileOrigin('https://evil.example')).toBe(false);
     expect(isAllowedMobileOrigin('null')).toBe(false);
     expect(isAllowedMobileOrigin('*')).toBe(false);
@@ -79,6 +77,7 @@ describe('mobile CORS and cross-origin bearer guard (#6569)', () => {
       ['https://user:pass@app.example'],
       ['https://app.example?x=1'],
       ['ftp://localhost'],
+      ['capacitor://localhost'],
     ]) {
       expect(() => normalizeMobileAllowedOrigins(bad)).toThrow(TypeError);
     }
@@ -93,18 +92,18 @@ describe('mobile CORS and cross-origin bearer guard (#6569)', () => {
 
   it('handles OPTIONS preflight for allowed origins with no credentials and refuses unlisted origins', async () => {
     const preflight = createMobileCorsPreflightHandler({
-      allowedOrigins: ['https://localhost', 'capacitor://localhost'],
+      allowedOrigins: ['https://localhost', 'http://127.0.0.1:5173'],
     });
 
     const allowed = await preflight({
       request: new Request('https://api.example.test/api/mobile/captures', {
         method: 'OPTIONS',
-        headers: { origin: 'capacitor://localhost' },
+        headers: { origin: 'http://127.0.0.1:5173' },
       }),
     });
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get('access-control-allow-origin')).toBe(
-      'capacitor://localhost',
+      'http://127.0.0.1:5173',
     );
     expect(allowed.headers.get('access-control-allow-credentials')).toBeNull();
     expect(allowed.headers.get('access-control-allow-headers')).toContain(
@@ -209,15 +208,19 @@ describe('mobile CORS and cross-origin bearer guard (#6569)', () => {
     expect(noBearer.headers.get('access-control-allow-credentials')).toBeNull();
     expect((await noBearer.json()).code).toBe('missing_bearer_token');
 
-    const foreign = await guarded(
-      makeMultipart('https://evil.example', {
-        authorization: `Bearer ${token}`,
-      }),
-    );
-    expect(foreign.status).toBe(403);
-    expect(foreign.headers.get('access-control-allow-origin')).toBeNull();
-    expect(foreign.headers.get('access-control-allow-credentials')).toBeNull();
-    expect((await foreign.json()).code).toBe('origin_not_allowed');
+    for (const origin of ['https://evil.example', 'capacitor://localhost']) {
+      const foreign = await guarded(
+        makeMultipart(origin, {
+          authorization: `Bearer ${token}`,
+        }),
+      );
+      expect(foreign.status).toBe(403);
+      expect(foreign.headers.get('access-control-allow-origin')).toBeNull();
+      expect(
+        foreign.headers.get('access-control-allow-credentials'),
+      ).toBeNull();
+      expect((await foreign.json()).code).toBe('origin_not_allowed');
+    }
 
     const opt = await handlers.OPTIONS({
       request: new Request('https://api.example.test/api/mobile/captures', {
@@ -235,7 +238,7 @@ describe('mobile CORS and cross-origin bearer guard (#6569)', () => {
   it('scopes createMobileCorsHandle strictly to mobile routes and enforces bearer on cross-origin writes', async () => {
     const handle = createMobileCorsHandle({
       basePath: '/api/mobile',
-      allowedOrigins: ['https://localhost', 'capacitor://localhost'],
+      allowedOrigins: ['https://localhost', 'http://127.0.0.1:5173'],
     });
 
     // Non-mobile route is completely untouched.
@@ -257,14 +260,14 @@ describe('mobile CORS and cross-origin bearer guard (#6569)', () => {
         url: { pathname: '/api/mobile/auth/start' },
         request: new Request('https://api.example.test/api/mobile/auth/start', {
           method: 'POST',
-          headers: { origin: 'capacitor://localhost' },
+          headers: { origin: 'http://127.0.0.1:5173' },
         }),
       },
       resolve: async () => new Response('started'),
     });
     expect(startRes.status).toBe(200);
     expect(startRes.headers.get('access-control-allow-origin')).toBe(
-      'capacitor://localhost',
+      'http://127.0.0.1:5173',
     );
     expect(startRes.headers.get('access-control-allow-credentials')).toBeNull();
 
