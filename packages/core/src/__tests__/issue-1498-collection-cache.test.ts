@@ -35,6 +35,7 @@ import {
 } from '../collection-cache';
 import { GlobalInterceptors } from '../interceptors';
 import { SmrtObject } from '../object';
+import { withPageReadScope } from '../page-read';
 import { ObjectRegistry, smrt } from '../registry';
 import { getTestDatabase } from '../testing/database';
 
@@ -474,6 +475,37 @@ describe('collection read cache (issue #1498)', () => {
   describe('interceptor-controlled cache option', () => {
     afterEach(() => {
       GlobalInterceptors.clear();
+    });
+
+    it('shares only identical page queries and keeps hydration and hooks per call', async () => {
+      const products = await CacheTestProductCollection.create({ db });
+      const item = await products.create({ name: 'Widget', price: 15 });
+      await item.save();
+      let name = 'Widget';
+      const afterList = vi.fn((_name, rows) => rows);
+      GlobalInterceptors.register({
+        name: 'page-filter',
+        beforeList(_className, options) {
+          return { ...options, where: { name } };
+        },
+        afterList,
+      });
+      const querySpy = vi.spyOn(db, 'query');
+      const list = () => products.list({ pageRead: true, cache: false });
+      await withPageReadScope(async () => {
+        const [first, second] = await Promise.all([list(), list()]);
+        first[0].name = 'changed';
+        expect(second[0].name).toBe('Widget');
+        expect((await list())[0].name).toBe('Widget');
+        name = 'other';
+        expect(await list()).toEqual([]);
+        expect(afterList).toHaveBeenCalledTimes(4);
+        expect(countSelectsAgainst(querySpy, 'cache_test_products')).toBe(2);
+        await products.list();
+        await products.list();
+      });
+      await withPageReadScope(list);
+      expect(countSelectsAgainst(querySpy, 'cache_test_products')).toBe(5);
     });
 
     it('honors a cache option injected by a beforeList interceptor', async () => {

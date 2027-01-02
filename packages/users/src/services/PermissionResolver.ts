@@ -255,10 +255,8 @@ export class PermissionResolver {
    *
    * Resolved per call rather than cached on the instance so a configuration
    * change (or a test's `setConfig`) takes effect without rebuilding long-lived
-   * resolvers. Resolution itself is uncached — the resolver reads live rows on
-   * every call — so there is no permission cache to invalidate when a
-   * membership, role, or the policy itself changes; request-scoped contexts
-   * pick up the new answer on their next resolution.
+   * resolvers. Only selected source rows can be reused within an opted-in
+   * read-only page scope. Resolution always computes a fresh result.
    */
   private readonly localTenantId?: string;
 
@@ -279,7 +277,10 @@ export class PermissionResolver {
         'INVALID_OPERATION',
       );
     }
-    const tenant = await this.tenantCollection.get({ id: tenantId });
+    const tenant = await this.tenantCollection.get(
+      { id: tenantId },
+      { pageRead: true, cache: false },
+    );
     if (
       !tenant ||
       tenant.parentTenantId ||
@@ -367,7 +368,10 @@ export class PermissionResolver {
       deniedPermissions: new Set<string>(),
     };
 
-    const tenant = await this.tenantCollection.get({ id: tenantId });
+    const tenant = await this.tenantCollection.get(
+      { id: tenantId },
+      { pageRead: true, cache: false },
+    );
     if (!tenant) {
       return result;
     }
@@ -564,7 +568,12 @@ export class PermissionResolver {
         );
       }
       seen.add(cursor);
-      const parent = await this.tenantCollection.get({ id: cursor });
+      const parent = await this.tenantCollection.get(
+        { id: cursor },
+        options.unreadableAncestor === 'truncate'
+          ? undefined
+          : { pageRead: true, cache: false },
+      );
       if (!parent?.id) {
         // Outside system context a missing row may only be invisible to the
         // caller, not absent: the display path stops at the nearest ancestor
@@ -876,6 +885,8 @@ export class PermissionResolver {
         where: { 'id in': chunk },
         select: ['id', 'slug'],
         limit: chunk.length,
+        pageRead: true,
+        cache: false,
       });
       for (const { id, slug } of rows) {
         if (typeof id === 'string' && id && typeof slug === 'string' && slug) {
@@ -1197,7 +1208,10 @@ export class PermissionResolver {
     userId: string,
     tenantId: string,
   ): Promise<Membership | null> {
-    const tenant = await this.tenantCollection.get({ id: tenantId });
+    const tenant = await this.tenantCollection.get(
+      { id: tenantId },
+      { pageRead: true, cache: false },
+    );
     if (!tenant?.id) {
       return null;
     }

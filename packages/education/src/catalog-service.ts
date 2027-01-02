@@ -32,7 +32,7 @@ export interface CatalogReadRequest {
   tenantId: string;
   actorUserId: string;
   includePrivate?: boolean;
-  options?: Omit<Parameters<CourseCollection['list']>[0], 'where'>;
+  options?: Omit<Parameters<CourseCollection['list']>[0], 'where' | 'pageRead'>;
 }
 
 export interface CatalogProjection {
@@ -82,7 +82,11 @@ export class CatalogService {
     > &
       Partial<Pick<TenantCollection, 'withTenantLocalReadScope'>>,
     private readonly authorize: CatalogAuthorizer,
-    private readonly options: { scope?: 'hierarchical' | 'local' } = {},
+    private readonly options: {
+      scope?: 'hierarchical' | 'local';
+      /** Share only the scoped rows during an opted-in read-only page. */
+      pageRead?: boolean;
+    } = {},
   ) {}
   private readScope: TenantCatalogReadScope = (scope, operation) => {
     if (this.options.scope === 'local') {
@@ -158,6 +162,7 @@ export class CatalogService {
     return this.readScope(scope, async () =>
       this.courses.list({
         ...options,
+        pageRead: this.options.pageRead,
         // Apply visibility in SQL before limit/offset consume page slots.
         where: [
           [{ 'licenseKind !=': 'personal-use-copy' }],
@@ -207,27 +212,36 @@ export class CatalogService {
     const sections = await this.sections.list({
       where: { courseId: course.id },
       orderBy: ['sortOrder ASC', 'id ASC'],
+      pageRead: this.options.pageRead,
     });
     return sections.filter((section) => section.tenantId === course.tenantId);
   }
 
-  private async listLessonsBySection(
+  private async listLessonsBySection<
+    T extends Pick<Lesson, 'id' | 'sectionId' | 'tenantId'>,
+  >(
     course: Course,
     sections: readonly CourseSection[],
-  ): Promise<Map<string, Lesson[]>> {
+    list: (options: {
+      where: { sectionId: string } | { 'sectionId in': string[] };
+      orderBy: string[];
+      pageRead?: boolean;
+    }) => Promise<T[]>,
+  ): Promise<Map<string, T[]>> {
     const sectionIds = sections.map((section) => String(section.id));
-    const lessonsBySection = new Map<string, Lesson[]>(
+    const lessonsBySection = new Map<string, T[]>(
       sectionIds.map((id) => [id, []]),
     );
     const useDefaultLimit =
       this.lessons.effectiveDefaultListLimit !== undefined;
     const batchSize = useDefaultLimit ? 1 : CATALOG_PARENT_BATCH_SIZE;
     for (let i = 0; i < sectionIds.length; i += batchSize) {
-      const lessons = await this.lessons.list({
+      const lessons = await list({
         where: useDefaultLimit
           ? { sectionId: sectionIds[i] }
           : { 'sectionId in': sectionIds.slice(i, i + batchSize) },
         orderBy: ['sortOrder ASC', 'id ASC'],
+        pageRead: this.options.pageRead,
       });
       for (const lesson of lessons) {
         if (lesson.tenantId === course.tenantId)
@@ -259,6 +273,7 @@ export class CatalogService {
           const lessonsBySection = await this.listLessonsBySection(
             course,
             sections,
+            (options) => this.lessons.list(options),
           );
           for (const lessons of lessonsBySection.values()) {
             const lesson = lessons.find(({ id }) => id === request.lessonId);
@@ -268,11 +283,13 @@ export class CatalogService {
         }
         const [lesson] = await this.lessons.list({
           where: { id: request.lessonId },
+          pageRead: this.options.pageRead,
         });
         if (!lesson || lesson.tenantId !== course.tenantId)
           return { course, lesson: null };
         const [section] = await this.sections.list({
           where: { id: lesson.sectionId, courseId: course.id },
+          pageRead: this.options.pageRead,
         });
         return {
           course,
@@ -316,6 +333,52 @@ export class CatalogService {
     return assetsByLesson;
   }
 
+  /** Only learner-visible materials in course order. No lesson content or answer keys. */
+  async projectCourseMaterials(
+    request: CatalogReadRequest & { courseId: string },
+  ) {
+    const course = await this.findVisibleCourse(request);
+    if (!course?.id) return null;
+    return this.readCourseChildren(
+      request,
+      [
+        '@happyvertical/smrt-education:CourseSection',
+        '@happyvertical/smrt-education:Lesson',
+        '@happyvertical/smrt-education:LessonAsset',
+      ],
+      async () => {
+        const sections = await this.listSections(course);
+        const bySection = await this.listLessonsBySection(
+          course,
+          sections,
+          (options) =>
+            this.lessons.list({
+              ...options,
+              select: ['id', 'sectionId', 'tenantId'],
+            }),
+        );
+        const assets = await this.listAssetsByLesson(
+          [...bySection.values()].flatMap((rows) =>
+            rows.map((row) => String(row.id)),
+          ),
+          course,
+          false,
+        );
+        return {
+          course,
+          sections: sections.map((section) => ({
+            lessons: (bySection.get(String(section.id)) ?? []).map(
+              ({ id }) => ({
+                lesson: { id },
+                assets: assets.get(String(id)) ?? [],
+              }),
+            ),
+          })),
+        };
+      },
+    );
+  }
+
   /** Project one already-visible course without exposing answer-key assets by default. */
   async projectCourse(
     request: CatalogReadRequest & {
@@ -353,6 +416,7 @@ export class CatalogService {
         const lessonsBySection = await this.listLessonsBySection(
           course,
           sections,
+          (options) => this.lessons.list(options),
         );
         const assetsByLesson =
           request.includeAssets === false

@@ -1,3 +1,4 @@
+import { createPageRead } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { CourseModality } from './catalog.js';
 import { CatalogAuthorizationError } from './catalog-service.js';
@@ -66,6 +67,13 @@ function safeSourceUrl(value: string): string | undefined {
   }
 }
 
+type FilingHeads = ReadonlyMap<
+  string,
+  ReadonlyArray<Readonly<{ enrollmentId: string; lessonId: string }>>
+>;
+const readFilingHeads = createPageRead<FilingHeads>();
+const readActivityStorageExists = createPageRead<boolean>();
+
 /** Actor-bound display reads and private parent notes for an exact enrollment. */
 export class LearnerPlanService extends EnrollmentNoteService {
   protected override createTransactionService(db: DatabaseInterface): this {
@@ -102,35 +110,25 @@ export class LearnerPlanService extends EnrollmentNoteService {
     enrollmentId: string,
   ): Promise<ReadonlyMap<string, string>> {
     const placed = new Map<string, string>();
-    if (!(await this.db.tableExists('workbook_activities'))) return placed;
-    const heads = new Map<
-      string,
-      { enrollmentId: string; lessonId: string }[]
-    >();
-    if (await this.db.tableExists('lesson_work_filings')) {
-      const filings = await this.db.list('lesson_work_filings', {
-        tenant_id: request.tenantId,
-        learner_id: request.learnerId,
-      });
-      const superseded = new Set(
-        filings.map((filing) => String(filing.previous_revision_id ?? '')),
-      );
-      for (const filing of filings) {
-        if (superseded.has(String(filing.id))) continue;
-        const key = String(filing.source_activity_id);
-        heads.set(key, [
-          ...(heads.get(key) ?? []),
-          {
-            enrollmentId: String(filing.enrollment_id),
-            lessonId: String(filing.lesson_id),
-          },
-        ]);
-      }
-    }
+    const pageRead = this.canSharePageReads;
+    const storageExists = () => this.db.tableExists('workbook_activities');
+    const exists = await (pageRead
+      ? readActivityStorageExists(this.db, [], storageExists)
+      : storageExists());
+    if (!exists) return placed;
+    const readHeads = () => this.filingHeads(request);
+    const heads = await (pageRead
+      ? readFilingHeads(
+          this.db,
+          [request.tenantId, request.learnerId],
+          readHeads,
+        )
+      : readHeads());
     const activities = await (
       await LessonActivityCollection.create({ db: this.db })
     ).list({
       where: { tenantId: request.tenantId, learnerId: request.learnerId },
+      pageRead,
     });
     for (const activity of activities.sort((a, b) =>
       String(a.id).localeCompare(String(b.id)),
@@ -149,6 +147,33 @@ export class LearnerPlanService extends EnrollmentNoteService {
         placed.set(at.lessonId, String(activity.id));
     }
     return placed;
+  }
+
+  private async filingHeads(request: LearnerRequest): Promise<FilingHeads> {
+    const heads = new Map<
+      string,
+      { enrollmentId: string; lessonId: string }[]
+    >();
+    if (!(await this.db.tableExists('lesson_work_filings'))) return heads;
+    const filings = await this.db.list('lesson_work_filings', {
+      tenant_id: request.tenantId,
+      learner_id: request.learnerId,
+    });
+    const superseded = new Set(
+      filings.map((filing) => String(filing.previous_revision_id ?? '')),
+    );
+    for (const filing of filings) {
+      if (superseded.has(String(filing.id))) continue;
+      const key = String(filing.source_activity_id);
+      heads.set(key, [
+        ...(heads.get(key) ?? []),
+        {
+          enrollmentId: String(filing.enrollment_id),
+          lessonId: String(filing.lesson_id),
+        },
+      ]);
+    }
+    return heads;
   }
 
   async getEnrollmentPlan(

@@ -1,3 +1,5 @@
+import { createPageRead } from '@happyvertical/smrt-core';
+import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { LessonProgressCollection } from './collections.js';
 import type { EffectiveLessonView } from './course-authoring-contracts.js';
@@ -28,6 +30,8 @@ export type EnrollmentLessonSelection = Readonly<{
   pinLearnerIds: ReadonlySet<string>;
 }>;
 
+const readPageSelection = createPageRead<EnrollmentLessonSelection | null>();
+
 /**
  * Started lessons stay on the immutable row they were started on, in every
  * release the enrollment has followed; unstarted lessons follow the current
@@ -37,6 +41,29 @@ export async function resolveEnrollmentLessons(
   db: DatabaseInterface,
   tenantId: string,
   enrollmentId: string,
+  pageRead = false,
+): Promise<EnrollmentLessonSelection | null> {
+  if (!pageRead) return readSelection(db, tenantId, enrollmentId, false);
+  const actor = getCurrentTenant();
+  const selection = await readPageSelection(
+    db,
+    [
+      tenantId,
+      enrollmentId,
+      actor?.tenantId ?? null,
+      actor?.userId ?? null,
+      actor?.superAdminBypass === true,
+    ],
+    () => readSelection(db, tenantId, enrollmentId, true),
+  );
+  return structuredClone(selection);
+}
+
+async function readSelection(
+  db: DatabaseInterface,
+  tenantId: string,
+  enrollmentId: string,
+  pageRead: boolean,
 ): Promise<EnrollmentLessonSelection | null> {
   const pins = (
     await (
@@ -52,11 +79,20 @@ export async function resolveEnrollmentLessons(
   for (const releaseId of lineage) {
     const rows = await releasedLessons.list({
       where: { tenantId, releaseId },
+      select: ['tenantId', 'releaseId', 'lessonKey', 'lessonId'],
       limit: 100000,
+      cache: false,
+      pageRead,
     });
     keysByRelease.set(
       releaseId,
-      new Map(rows.map((row) => [row.lessonKey, row.lessonId])),
+      new Map(
+        rows
+          .filter(
+            (row) => row.tenantId === tenantId && row.releaseId === releaseId,
+          )
+          .map((row) => [row.lessonKey, row.lessonId]),
+      ),
     );
   }
   const progress = await (await LessonProgressCollection.create({ db })).list({

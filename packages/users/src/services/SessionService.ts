@@ -8,6 +8,7 @@ import {
   isEmbeddedDatabase,
   type SmrtClassOptions,
   withEmbeddedWriteTransaction,
+  withoutPageReadScope,
 } from '@happyvertical/smrt-core';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import {
@@ -352,7 +353,9 @@ export class SessionService {
   async loadSessionContextById(
     sessionId: string,
   ): Promise<SessionContext | null> {
-    return this.resolveSessionContext(sessionId, true);
+    return withoutPageReadScope(() =>
+      this.resolveSessionContext(sessionId, true),
+    );
   }
 
   /**
@@ -365,7 +368,9 @@ export class SessionService {
   async revalidateSessionContextById(
     sessionId: string,
   ): Promise<SessionContext | null> {
-    return this.resolveSessionContext(sessionId, false);
+    return withoutPageReadScope(() =>
+      this.resolveSessionContext(sessionId, false),
+    );
   }
 
   private async resolveSessionContext(

@@ -7,6 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  withoutPageReadScope,
+  withPageReadScope,
+} from '@happyvertical/smrt-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../models/index.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
@@ -278,6 +282,46 @@ describe('session tenant requires membership (#6044)', () => {
     expect(await service.isSessionTenantRefusedByToken(layeredToken)).toBe(
       true,
     );
+  });
+
+  it('revalidates revoked grants and membership during a page read without touching activity', async () => {
+    const service = await SessionService.create(options);
+    const db = service.getDatabase();
+    const resolver = await PermissionResolver.create({ db });
+    const grants = await RolePermissionCollection.create(options);
+    const catalog = await PermissionCollection.create(options);
+    const read = await catalog.create({ name: 'Read', slug: 'courses.read' });
+    await grants.addPermission(roleId, read.id as string);
+    const { sessionId } = await service.createSession(userId, tenantId);
+    const before = await stamps(sessionId);
+    pass(10);
+
+    await withPageReadScope(async () => {
+      const page = await resolver.resolvePermissions(userId, tenantId);
+      expect(page.permissions.has('courses.read')).toBe(true);
+
+      // An administrator revokes access while the page is rendering.
+      await withoutPageReadScope(() =>
+        grants.removePermission(roleId, read.id as string),
+      );
+      expect(
+        await service.revalidateSessionContextById(sessionId),
+      ).toMatchObject({
+        tenantId,
+        permissions: [],
+      });
+
+      await withoutPageReadScope(() =>
+        db.query(
+          'UPDATE memberships SET status = ? WHERE id = ?',
+          'suspended',
+          membershipId,
+        ),
+      );
+      expect(await service.revalidateSessionContextById(sessionId)).toBeNull();
+    });
+
+    expect(await stamps(sessionId)).toEqual(before);
   });
 
   it('checks live grants, parent expiry, and ceilings on every revalidation', async () => {

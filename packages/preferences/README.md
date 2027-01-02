@@ -133,3 +133,8 @@ await preferences.save('board-columns', 'projects.board', {
   revision: state.user?.revision ?? null,
 });
 ```
+
+When a server groups read-only loads with smrt core's `withPageReadScope`,
+preference loads for one principal and executor reuse permission catalog
+metadata. Each surface still reads its own settings and checks write access
+independently. Save and reset belong outside this scope.

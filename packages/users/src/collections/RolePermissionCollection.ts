@@ -297,6 +297,8 @@ export class RolePermissionCollection extends SmrtCollection<RolePermission> {
     const rows = await this.list({
       where: { roleId },
       select: ['permissionId'],
+      pageRead: true,
+      cache: false,
     });
     return rows.map((row) => row.permissionId as string);
   }

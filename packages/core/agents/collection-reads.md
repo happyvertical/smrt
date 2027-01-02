@@ -454,3 +454,21 @@ Test matrix (all reads, no new transaction/write algorithm):
 No equality-based localization is permitted. Locale switching, custom title
 clearing and malformed sidecar rendering are covered by the consuming screen
 owner. Rollback/idempotency are N/A: this provenance is read-only and ephemeral.
+
+## Repeated reads in one page
+
+After session admission, wrap an audited, read-only page load in
+`withPageReadScope(async () => ...)`. A collection `get` or `list` with
+`pageRead: true` then shares raw results for matching executor, tenant, user,
+SQL, and scalar bindings. Each caller gets its own copy and follows the usual
+interceptor and hydration path. A process cache is unnecessary. Without the
+scope, normal cache options apply.
+
+Declare a private `createPageRead<T>()` once per operation for immutable facts
+outside collections. Include all actor, tenant and read inputs in its key.
+Never share a mutable model, an authorization decision, or a database handle.
+Failed reads are retried. The scope ends when its callback settles. Transactions
+bypass sharing. Keep actions, endpoints, jobs and mutations outside the scope,
+including any check that must observe writes. Use `withoutPageReadScope` at
+fresh authorization boundaries. This optimization provides no database snapshot
+or write invalidation.

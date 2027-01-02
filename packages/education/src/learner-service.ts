@@ -1,7 +1,9 @@
 import {
+  createPageRead,
   isEmbeddedDatabase,
   isPostgresDatabase,
   withEmbeddedWriteTransaction,
+  withoutPageReadScope,
 } from '@happyvertical/smrt-core';
 import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
 import { TenantCollection } from '@happyvertical/smrt-users/mobile-local';
@@ -425,6 +427,23 @@ function progressView(row: LessonProgress): LessonProgressView {
   };
 }
 
+const readActiveMembership = createPageRead<boolean>();
+const readLearnerProfileLink = createPageRead<boolean>();
+const readGuardianRelationshipType = createPageRead<string | null>();
+const readEnrollmentCurriculum = createPageRead<boolean>();
+const readPinStorageExists = createPageRead<boolean>();
+const readReleaseGatedEnrollment = createPageRead<boolean>();
+
+function isIdentityReadAction(
+  action: Parameters<LearnerAuthorizer>[0]['action'],
+) {
+  return (
+    action === 'education.learner.read' ||
+    action === 'education.learner.notes.read' ||
+    action === 'education.tutor.read'
+  );
+}
+
 /** Closed models are exposed only through this actor-bound resource boundary. */
 export class LearnerService {
   private transactionState:
@@ -456,7 +475,7 @@ export class LearnerService {
     if (this.transactionState) {
       if (this.transactionState !== 'active')
         throw new Error('Learner transaction scope is closed');
-      return operation(this);
+      return withoutPageReadScope(() => operation(this));
     }
     let bound: this | undefined;
     return withEmbeddedWriteTransaction(
@@ -468,7 +487,7 @@ export class LearnerService {
         service.transactionState = 'active';
         service.postgres = this.postgres;
         try {
-          const result = await operation(service);
+          const result = await withoutPageReadScope(() => operation(service));
           // Stop accepting work, but finish already-enqueued operations before
           // committing. A swallowed mutation failure still aborts the unit.
           if (service.transactionState === 'active')
@@ -511,7 +530,7 @@ export class LearnerService {
     service.executorBorrowed = true;
     service.postgres = isPostgresDatabase(executor);
     try {
-      const result = await operation(service);
+      const result = await withoutPageReadScope(() => operation(service));
       service.transactionState = 'draining';
       await service.compositeTail;
       await service.writeTail;
@@ -620,6 +639,33 @@ export class LearnerService {
     )
       throw new Error('Learner transaction scope is closed');
   }
+
+  protected get canSharePageReads(): boolean {
+    return !this.transactionState;
+  }
+
+  private activeMember(
+    request: { tenantId: string; actorUserId: string },
+    userId: string,
+    share: boolean,
+  ) {
+    const read = async () =>
+      Boolean(
+        await this.db.get('memberships', {
+          tenant_id: request.tenantId,
+          user_id: userId,
+          status: 'active',
+        }),
+      );
+    return share
+      ? readActiveMembership(
+          this.db,
+          [request.tenantId, request.actorUserId, userId],
+          read,
+        )
+      : read();
+  }
+
   protected async requireActor(
     request: LearnerRequest,
     action: Parameters<LearnerAuthorizer>[0]['action'],
@@ -629,6 +675,7 @@ export class LearnerService {
           operation?: 'create-curriculum' | 'enroll';
         })
       | null = null,
+    pageRead = isIdentityReadAction(action),
   ): Promise<Learner> {
     this.assertServiceOpen();
     const context = getCurrentTenant();
@@ -642,31 +689,37 @@ export class LearnerService {
       context.superAdminBypass
     )
       throw new LearnerAuthorizationError();
+    const shareFacts = !delegation && pageRead && this.canSharePageReads;
     const learners = await LearnerCollection.create({ db: this.db });
     const learner = await learners.get(
       { id: request.learnerId, tenantId: request.tenantId },
-      { cache: false },
+      { cache: false, pageRead: shareFacts },
     );
+    if (!learner) throw new LearnerAuthorizationError();
     if (
-      !learner ||
-      !(await this.db.get('memberships', {
-        tenant_id: request.tenantId,
-        user_id: request.actorUserId,
-        status: 'active',
-      })) ||
-      !(await this.db.get('memberships', {
-        tenant_id: request.tenantId,
-        user_id: learner.userId,
-        status: 'active',
-      })) ||
-      !(await this.db.get('users', {
-        id: learner.userId,
-        profile_id: learner.profileId,
-      })) ||
-      !(await this.db.get('profiles', {
-        id: learner.profileId,
-        _meta_type: '@happyvertical/smrt-profiles:Person',
-      }))
+      !(await this.activeMember(request, request.actorUserId, shareFacts)) ||
+      !(await this.activeMember(request, learner.userId, shareFacts))
+    )
+      throw new LearnerAuthorizationError();
+    const linkedPerson = async () =>
+      Boolean(
+        (await this.db.get('users', {
+          id: learner.userId,
+          profile_id: learner.profileId,
+        })) &&
+          (await this.db.get('profiles', {
+            id: learner.profileId,
+            _meta_type: '@happyvertical/smrt-profiles:Person',
+          })),
+      );
+    if (
+      !(await (shareFacts
+        ? readLearnerProfileLink(
+            this.db,
+            [request.tenantId, learner.userId, learner.profileId],
+            linkedPerson,
+          )
+        : linkedPerson()))
     )
       throw new LearnerAuthorizationError();
     // A delegated agent holds no learner or guardian authority of its own: the
@@ -718,21 +771,36 @@ export class LearnerService {
     const own = learner.userId === holder;
     let relationshipTypeId: string | undefined;
     if (!own) {
-      const user = await this.db.get('users', {
-        id: holder,
-        ...(delegation ? { status: 'active' } : {}),
-      });
-      const relationship =
-        user && request.guardianRelationshipId
-          ? await this.db.get('profile_relationships', {
-              id: request.guardianRelationshipId,
-              tenant_id: request.tenantId,
-              from_profile_id: user.profile_id,
-              to_profile_id: learner.profileId,
-            })
-          : null;
-      if (!relationship) throw new LearnerAuthorizationError();
-      relationshipTypeId = String(relationship.type_id);
+      const readRelationship = async () => {
+        const user = await this.db.get('users', {
+          id: holder,
+          ...(delegation ? { status: 'active' } : {}),
+        });
+        const relationship =
+          user && request.guardianRelationshipId
+            ? await this.db.get('profile_relationships', {
+                id: request.guardianRelationshipId,
+                tenant_id: request.tenantId,
+                from_profile_id: user.profile_id,
+                to_profile_id: learner.profileId,
+              })
+            : null;
+        return relationship ? String(relationship.type_id) : null;
+      };
+      const type = await (shareFacts
+        ? readGuardianRelationshipType(
+            this.db,
+            [
+              request.tenantId,
+              holder,
+              learner.profileId,
+              request.guardianRelationshipId ?? null,
+            ],
+            readRelationship,
+          )
+        : readRelationship());
+      if (type === null) throw new LearnerAuthorizationError();
+      relationshipTypeId = type;
     }
     // A self-attestation is the learner's own statement; guardians use attestLesson.
     if (!own && action === 'education.learner.attest-own')
@@ -829,16 +897,16 @@ export class LearnerService {
     )
       throw new LearnerAuthorizationError();
     if (
-      !(await this.db.get('memberships', {
-        tenant_id: request.tenantId,
-        user_id: request.actorUserId,
-        status: 'active',
-      })) ||
-      !(await this.db.get('memberships', {
-        tenant_id: request.tenantId,
-        user_id: request.learnerUserId,
-        status: 'active',
-      })) ||
+      !(await this.activeMember(
+        request,
+        request.actorUserId,
+        this.canSharePageReads,
+      )) ||
+      !(await this.activeMember(
+        request,
+        request.learnerUserId,
+        this.canSharePageReads,
+      )) ||
       !(await this.db.get('users', { id: request.learnerUserId }))
     )
       throw new LearnerAuthorizationError();
@@ -1032,7 +1100,10 @@ export class LearnerService {
       await LessonAssetCollection.create({ db: this.db }),
       await TenantCollection.create({ db: this.db }),
       this.authorizeCatalog,
-      { scope: this.learnerOptions.catalogScope },
+      {
+        scope: this.learnerOptions.catalogScope,
+        pageRead: this.canSharePageReads,
+      },
     );
   }
 
@@ -1057,11 +1128,16 @@ export class LearnerService {
     request: LearnerRequest,
     enrollment: Enrollment,
   ) {
-    const selection = (await this.db.tableExists('enrollment_release_pins'))
+    const storageExists = () => this.db.tableExists('enrollment_release_pins');
+    const exists = await (this.canSharePageReads
+      ? readPinStorageExists(this.db, [], storageExists)
+      : storageExists());
+    const selection = exists
       ? await resolveEnrollmentLessons(
           this.db,
           request.tenantId,
           String(enrollment.id),
+          this.canSharePageReads,
         )
       : null;
     // Pins always belong to the enrollment's own learner.
@@ -1294,15 +1370,19 @@ export class LearnerService {
   protected async requireEnrollment(
     request: LearnerRequest & { enrollmentId: string },
     action: Parameters<LearnerAuthorizer>[0]['action'],
+    pageRead?: boolean,
   ): Promise<Enrollment> {
-    return (await this.requireEnrollmentAccess(request, action)).enrollment;
+    return (await this.requireEnrollmentAccess(request, action, pageRead))
+      .enrollment;
   }
 
   protected async requireEnrollmentAccess(
     request: LearnerRequest & { enrollmentId: string },
     action: Parameters<LearnerAuthorizer>[0]['action'],
+    pageRead = isIdentityReadAction(action),
   ): Promise<{ enrollment: Enrollment; learner: Learner }> {
-    const learner = await this.requireActor(request, action);
+    const learner = await this.requireActor(request, action, null, pageRead);
+    const shareFacts = pageRead && this.canSharePageReads;
     const enrollment = await (
       await EnrollmentCollection.create({ db: this.db })
     ).get(
@@ -1311,15 +1391,25 @@ export class LearnerService {
         learnerId: String(learner.id),
         tenantId: request.tenantId,
       },
-      { cache: false },
+      { cache: false, pageRead: shareFacts },
     );
+    if (!enrollment) throw new LearnerAuthorizationError();
+    const readCurriculum = async () =>
+      Boolean(
+        await this.db.get('curricula', {
+          id: enrollment.curriculumId,
+          learner_id: String(learner.id),
+          tenant_id: request.tenantId,
+        }),
+      );
     if (
-      !enrollment ||
-      !(await this.db.get('curricula', {
-        id: enrollment.curriculumId,
-        learner_id: String(learner.id),
-        tenant_id: request.tenantId,
-      }))
+      !(await (shareFacts
+        ? readEnrollmentCurriculum(
+            this.db,
+            [request.tenantId, String(learner.id), enrollment.curriculumId],
+            readCurriculum,
+          )
+        : readCurriculum()))
     )
       throw new LearnerAuthorizationError();
     return { enrollment, learner };
@@ -1357,14 +1447,19 @@ export class LearnerService {
     tenantId: string,
     enrollmentId: string,
   ): Promise<boolean> {
-    const enrollment = await this.db.get('enrollments', {
-      id: enrollmentId,
-      tenant_id: tenantId,
-    });
-    const course =
-      enrollment &&
-      (await this.db.get('courses', { id: enrollment.course_id }));
-    return Boolean(course?.book_key) || course?.source_key === 'unfiled-work';
+    const read = async () => {
+      const enrollment = await this.db.get('enrollments', {
+        id: enrollmentId,
+        tenant_id: tenantId,
+      });
+      const course =
+        enrollment &&
+        (await this.db.get('courses', { id: enrollment.course_id }));
+      return Boolean(course?.book_key) || course?.source_key === 'unfiled-work';
+    };
+    return this.transactionState
+      ? read()
+      : readReleaseGatedEnrollment(this.db, [tenantId, enrollmentId], read);
   }
 
   /**
@@ -1481,6 +1576,8 @@ export class LearnerService {
     ).list({
       where: { tenantId: request.tenantId, learnerId: String(learner.id) },
       orderBy: 'sortOrder',
+      cache: false,
+      pageRead: this.canSharePageReads,
     });
     return rows.map(enrollmentView);
   }
@@ -1519,6 +1616,8 @@ export class LearnerService {
       : await (await EnrollmentCollection.create({ db: this.db })).list({
           where: { tenantId: request.tenantId, learnerId: request.learnerId },
           orderBy: 'sortOrder',
+          cache: false,
+          pageRead: this.canSharePageReads,
         });
     await this.requireActor(request, 'education.learner.read');
     const result: Array<{
