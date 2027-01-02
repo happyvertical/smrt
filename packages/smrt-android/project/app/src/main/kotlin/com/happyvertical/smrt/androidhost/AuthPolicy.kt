@@ -11,7 +11,10 @@ internal object AuthPolicy {
     const val ATTEMPT_MS = 10 * 60 * 1000L
     private val entropy = SecureRandom()
     private val queryName = Regex("[A-Za-z_][A-Za-z0-9_-]*")
+    private val tokenPattern = Regex("^[a-zA-Z0-9._~+/=-]+$")
     private val encoder = Base64.getUrlEncoder().withoutPadding()
+
+    fun validBearerToken(token: String): Boolean = token.length in 1..4096 && tokenPattern.matches(token)
 
     fun nonce() = encoder.encodeToString(ByteArray(32).also(entropy::nextBytes))
     fun challenge(verifier: String): String =

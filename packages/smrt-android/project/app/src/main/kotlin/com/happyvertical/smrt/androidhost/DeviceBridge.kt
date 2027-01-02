@@ -41,10 +41,33 @@ internal class DeviceBridge(
             ) return@addWebMessageListener
 
             if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
-            val value = message.data?.takeIf { it.length <= 16_384 } ?: return@addWebMessageListener
+            val raw = message.data ?: return@addWebMessageListener
+            if (raw.length > AuthRequestPolicy.MAX_AUTH_REQUEST_MESSAGE_CHARS) {
+                val oversizedId = AuthRequestPolicy.oversizedAuthRequestId(raw)
+                if (oversizedId != null && !closed && current()) {
+                    runCatching {
+                        proxy.postMessage(
+                            JSONObject()
+                                .put("id", oversizedId)
+                                .put(
+                                    "error",
+                                    JSONObject()
+                                        .put("code", "payload_too_large")
+                                        .put("message", "Request payload exceeds the maximum message size."),
+                                )
+                                .toString(),
+                        )
+                    }
+                }
+                return@addWebMessageListener
+            }
+            val value = raw
             val request = try { JSONObject(value) } catch (_: org.json.JSONException) { return@addWebMessageListener }
             val id = (request.opt("id") as? String)?.takeIf { it.length in 1..128 } ?: return@addWebMessageListener
             val method = request.opt("method") as? String
+            if (value.length > AuthRequestPolicy.MAX_MESSAGE_CHARS && method != "auth.request") {
+                return@addWebMessageListener
+            }
             val params = request.opt("params")
             val issued = generation
             val reply = object : DeviceReply {

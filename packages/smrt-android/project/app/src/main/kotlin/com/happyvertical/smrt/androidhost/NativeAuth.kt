@@ -5,10 +5,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import org.json.JSONObject
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 internal class NativeAuth(private val activity: Activity) {
     fun call(method: String, params: JSONObject, reply: DeviceReply) {
+        if (method == "auth.request") {
+            request(params, reply)
+            return
+        }
         if (params.length() != 0) {
             reply.failure("invalid_request", "This sign-in operation takes no arguments.")
             return
@@ -42,6 +50,53 @@ internal class NativeAuth(private val activity: Activity) {
             } catch (_: Exception) {
                 reply.failure("auth_failed", "The sign-in operation could not be completed.")
             }
+        }
+    }
+
+    private fun request(params: JSONObject, reply: DeviceReply) {
+        try {
+            authHttpRequests.execute {
+                if (!reply.active) return@execute
+                try {
+                    val clientSite = if (BuildConfig.SMRT_CLIENT) BuildConfig.SMRT_CLIENT_SITE else ""
+                    val allowedOrigin = AuthRequestPolicy.allowedOrigin(clientSite)
+                    if (allowedOrigin == null) {
+                        reply.failure("unsupported", "Authenticated API requests require a configured client origin.")
+                        return@execute
+                    }
+                    if (AuthSettings.read(activity) == null) {
+                        reply.failure("unavailable", "Sign-in is not configured.")
+                        return@execute
+                    }
+                    val prepared = AuthRequestPolicy.parse(params, allowedOrigin)
+                    val store = AndroidSessionStore(activity)
+                    val token = when (val lookup = store.apiAccessToken(prepared.expectedOwner)) {
+                        is AndroidSessionStore.ApiTokenResult.Token -> lookup
+                        AndroidSessionStore.ApiTokenResult.Unauthorized -> {
+                            reply.failure("unauthorized", "Sign in to make authenticated requests.")
+                            return@execute
+                        }
+                        AndroidSessionStore.ApiTokenResult.OwnerMismatch -> {
+                            reply.failure("owner_mismatch", "The active session owner does not match expectedOwner.")
+                            return@execute
+                        }
+                    }
+                    if (!reply.active) return@execute
+                    val response = AuthRequestPolicy.execute(prepared, token.accessToken)
+                    if (!reply.active) return@execute
+                    if (!store.matchesSession(token.owner, token.epoch)) {
+                        reply.failure("unauthorized", "The native session changed.")
+                        return@execute
+                    }
+                    reply.success(response)
+                } catch (error: AuthRequestException) {
+                    reply.failure(error.code, error.message)
+                } catch (_: Exception) {
+                    reply.failure("auth_failed", "The authenticated request could not be completed.")
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            reply.failure("busy", "Too many authenticated requests are already running.")
         }
     }
 
@@ -92,6 +147,13 @@ internal class NativeAuth(private val activity: Activity) {
 
 internal val authRequests = Executors.newSingleThreadExecutor()
 internal val authExchanges = Executors.newSingleThreadExecutor()
+internal val authHttpRequests = ThreadPoolExecutor(
+    4,
+    4,
+    0L,
+    TimeUnit.MILLISECONDS,
+    ArrayBlockingQueue(8),
+)
 
 internal fun exchangeAuthCode(
     settings: AuthSettings,
@@ -116,7 +178,7 @@ internal fun exchangeAuthCode(
         val token = response.get("access_token") as String
         val expires = response.strictLong("expires_in")
         check(response.getString("token_type").equals("Bearer", true))
-        check(token.length in 1..4096 && token.matches(Regex("^[a-zA-Z0-9._~+/=-]+$")))
+        check(AuthPolicy.validBearerToken(token))
         check(expires in 1..86_400)
         val scope = (response.opt("scope") as? String)?.also { check(it.length <= 1024) }.orEmpty()
         val audience = (response.opt("audience") as? String)?.takeIf { it == settings.uploadOrigin }.orEmpty()
