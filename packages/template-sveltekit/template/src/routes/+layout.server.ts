@@ -1,5 +1,6 @@
 import { createSessionLayoutLoad } from '@happyvertical/smrt-app-runtime/sveltekit';
 import type { ServerLoadEvent } from '@sveltejs/kit';
+import { applicationTitle } from '#lib/application.js';
 import { loadLanguageState } from '#lib/server/i18n.js';
 
 const sessionLoad = createSessionLayoutLoad();
@@ -13,5 +14,6 @@ export const load = async (
 ) => ({
   ...sessionLoad(event),
   ...(await loadLanguageState(event)),
-  productName: process.env.SMRT_APP_SHELL_NAME?.trim() || null,
+  productName:
+    applicationTitle ?? (process.env.SMRT_APP_SHELL_NAME?.trim() || null),
 });

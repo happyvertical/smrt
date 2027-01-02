@@ -1,8 +1,6 @@
 /**
- * `_smrt_app_model_changes`: the host-owned journal of run-time app model
- * edits (`cookbook/model-history.ts`). A core `_smrt_*` system table, so its
- * statements live with the other system tables (#4930). The journal provisions
- * it lazily through the migration tracker, in these two tracked steps.
+ * Historical journal migrations retained for migration and data protection fixtures.
+ * Production code reads existing journals without provisioning them.
  */
 import { createMigrationDefinition } from '../migrations/generator.js';
 import type { MigrationDefinition } from '../schema/types.js';

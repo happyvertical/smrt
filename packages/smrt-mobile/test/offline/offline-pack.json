@@ -1,0 +1,64 @@
+{
+  "manifest": "{\"packId\":\"guide\",\"version\":1}",
+  "sha256": "2a7027b9a84ee5eb60c9533ffce7db12683ecbe2d78f05a8062d3d2b77788f4b",
+  "language": {
+    "requestedLocales": [
+      "fr-CA"
+    ],
+    "fallbackLocale": "en-US"
+  },
+  "bundles": [
+    {
+      "locale": "fr-CA",
+      "reviewState": "approved",
+      "strings": {
+        "title": "Guide local"
+      }
+    },
+    {
+      "locale": "en-US",
+      "reviewState": "approved",
+      "strings": {
+        "warning": "Sample warning"
+      },
+      "sourceRefs": {
+        "warning": {
+          "sourceLocale": "en-US",
+          "reviewState": "source_fallback",
+          "fallbackReason": "awaiting_review",
+          "safetyCritical": true
+        }
+      }
+    }
+  ],
+  "cases": [
+    {
+      "key": "title",
+      "text": "Guide local",
+      "locale": "fr-CA",
+      "reviewState": "approved",
+      "fallbackReason": "",
+      "safetyCritical": false,
+      "usedFallback": false
+    },
+    {
+      "key": "warning",
+      "text": "Sample warning",
+      "locale": "en-US",
+      "reviewState": "source_fallback",
+      "fallbackReason": "awaiting_review",
+      "safetyCritical": true,
+      "usedFallback": true
+    },
+    {
+      "key": "note",
+      "sourceText": "Original note",
+      "text": "Original note",
+      "locale": "en-US",
+      "reviewState": "missing",
+      "fallbackReason": "source_text",
+      "safetyCritical": false,
+      "usedFallback": true
+    }
+  ]
+}

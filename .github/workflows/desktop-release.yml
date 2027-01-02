@@ -78,11 +78,17 @@ on:
   pull_request:
     paths:
       - 'packages/smrt-desktop/**'
+      - 'packages/smrt-linux/**'
+      - 'packages/smrt-macos/**'
+      - 'packages/smrt-windows/**'
       - '.github/workflows/desktop-release.yml'
   push:
     branches: [main]
     paths:
       - 'packages/smrt-desktop/**'
+      - 'packages/smrt-linux/**'
+      - 'packages/smrt-macos/**'
+      - 'packages/smrt-windows/**'
       - '.github/workflows/desktop-release.yml'
   workflow_dispatch:
     inputs:
@@ -775,7 +781,7 @@ jobs:
           # exact Node executable derived from the verified bundle overlay.
           node="$app/Contents/MacOS/$NODE_SIDECAR"
           test -f "$node"
-          file -b "$node" | grep -q 'Mach-O'
+          file -b "$node" | grep 'Mach-O' >/dev/null
           node_entitlements="$RUNNER_TEMP/desktop-node-entitlements.plist"
           cat > "$node_entitlements" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -807,7 +813,7 @@ jobs:
             if [ "$file" = "$main" ]; then continue; fi
             if [ "$file" = "$node" ]; then
               sign "$file" --entitlements "$node_entitlements"
-            elif file -b "$file" | grep -q 'Mach-O'; then
+            elif file -b "$file" | grep 'Mach-O' >/dev/null; then
               sign "$file"
             fi
           done < <(find "$app/Contents" -type f -print0)

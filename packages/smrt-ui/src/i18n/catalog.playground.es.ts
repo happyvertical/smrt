@@ -103,6 +103,20 @@ export const playgroundSpanishMessages: readonly ApplicationMessage[] =
     'ui.playground.circular': 'Circular',
     'ui.playground.meter': 'Medidor',
     'ui.playground.layered_interaction': 'Interacción por capas',
+    'ui.playground.agent_confirm': 'Confirmar la acción de un agente',
+    'ui.playground.agent_confirm_ask': 'Pedir confirmación',
+    'ui.playground.agent_confirm_ask_long': 'Pedir con una solicitud larga',
+    'ui.playground.agent_confirm_script_click':
+      'Pedir y pulsar Permitir con un script',
+    'ui.playground.agent_confirm_action': 'Eliminar proyecto',
+    'ui.playground.agent_confirm_target': 'Boletín de primavera',
+    'ui.playground.agent_confirm_reason': 'Motivo',
+    'ui.playground.agent_confirm_reason_text':
+      'El boletín fue reemplazado y nadie lo ha abierto desde marzo.',
+    'ui.playground.agent_confirm_label': 'Eliminar',
+    'ui.playground.agent_confirm_waiting': 'Esperando a la persona',
+    'ui.playground.agent_confirm_allowed': 'Permitido',
+    'ui.playground.agent_confirm_refused': 'Rechazado',
     'ui.playground.quick_filters': 'Filtros rápidos',
     'ui.playground.use_a_popover_for_lightweight_contextual_controls':
       'Use un cuadro emergente para controles contextuales sencillos.',

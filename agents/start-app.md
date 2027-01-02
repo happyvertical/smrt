@@ -1,25 +1,27 @@
 # Start here for SMRT app work
 
-For a new app, a dashboard, or a UI rebuild, inspect the project's existing
-models, routes and permissions, then choose the pieces that fit the job.
+Read [ADR 0007](../docs/adr/0007-framework-and-application-boundaries.md).
+Keep product behavior in the application's repository or its own SDK.
+Use the project's existing models, routes and permissions for ordinary edits.
 
 | Need | Start with |
 | --- | --- |
-| Scaffold a recipe-based app | Run `smrt cookbook validate <file>`, then `smrt cookbook apply <file> <dir>`. Apply defaults to the CLI-bundled SvelteKit template, `bundled:sveltekit`, built from [template-sveltekit](../packages/template-sveltekit) and its [Cookbook overlay](../packages/template-sveltekit/cookbook-template). |
-| Review a production app template | See [smrt-start](https://github.com/happyvertical/smrt-start) for a production-shaped application reference and an explicit git-template option. |
-| Plan a Cookbook with an agent | Use [SMRT Kitchen](../plugins/smrt-kitchen/README.md) to choose recipes, edit and validate a Cookbook and apply it in a confirmed folder. The [Cookbook contract](../packages/core/agents/cookbook.md) and [engine](../packages/core/agents/cookbook-engine.md) also support direct use. |
-| Render a Cookbook | Use `CookbookApp` from `@happyvertical/smrt-svelte/cookbook` for recipe-driven navigation, routes and screens. See [Cookbook shell integration](../packages/smrt-svelte/agents/cookbook-shell.md). |
-| Inspect a dynamic shell example | See [smrt-app-shell](../packages/app-shell) for an installed application host that builds owner-defined sections from a versioned definition. |
-| Build or update an app-owned UI | Reuse `AppShell` from `@happyvertical/smrt-svelte/app` and the [model-driven screens](../packages/smrt-svelte/agents/screens.md) for list, detail and edit views. Keep the existing app's routes, session setup, preferences and authorized model exposure as the source of truth. |
-| Decide who may do something | `can(person, permission, tenant, { db })` and, for the whole installation, `isInstallationOwner(person, { db })`. See [May this person do this?](../packages/users/README.md#may-this-person-do-this). |
+| Define an application | Use authored TypeScript, `smrt.config.ts` and application-owned routes. Keep package exposure explicit. |
+| Build a UI | Compose [AppShell](../packages/smrt-svelte/src/components/app) and [model-driven screens](../packages/smrt-svelte/agents/screens.md) where useful. The app owns its layout, navigation, pages and platform overrides. |
+| Target a platform | Use one platform shell per app. Select [capabilities](../packages/smrt-web/agents/shell-capabilities.md) for trusted and remote UI, execution targets and offline work. A single-user app can use a local tenant without a cloud account. |
+| Migrate a legacy mobile app | Review the [mobile retirement checklist](mobile-retirement.md) before replacing Capacitor or Kotlin Multiplatform integrations. |
+| Plan a project | Use [SMRT Kitchen](../plugins/smrt-kitchen/README.md) for recipe selection. `smrt cookbook validate <file>` checks a blueprint. |
+| Check access | Use `can(person, permission, tenant, { db })` and [installation ownership](../packages/users/README.md#may-this-person-do-this). |
 
-A cookbook seeds the bundled starter. Add production navigation and features
-in the app's SvelteKit layout and routes, and declare hosted package models
-in `smrt.application.json`. Pass `--runtime-composition` when the app should use
-`smrt.cookbook.json` for recipe composition and onboarding. Existing bundled
-hosts can adopt the app-owned configuration through [Cookbook graduation](../packages/cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host).
+## Recipe scaffolding
 
-For unrelated architecture and package-fit questions, use
-[architecture discovery](architecture-discovery.md). For an ordinary edit in an
-existing app, start with its own guidance and the model, page or flow under
-change.
+`smrt cookbook apply <file> <new-directory>` writes the bundled SvelteKit
+starter (`bundled:sveltekit`) and its initial application source. Edit `smrt.config.ts` to change
+provider packages and API exposure. Edit `src/lib/application.ts` and the app
+routes to change the navigation.
+The generated app can build and run after the cookbook file is removed.
+
+The [smrt-start reference](https://github.com/happyvertical/smrt-start) shows
+a separate code-first application.
+
+For package fit, use [architecture discovery](architecture-discovery.md).

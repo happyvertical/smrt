@@ -640,35 +640,24 @@ async function extractFromArchive(
   return license ? { binary, license } : { binary };
 }
 
-/**
- * Acquire, verify and write the Node executable for `target`.
- * Throws `NodeDistError` (fixed messages). On any failure nothing is left at
- * `destination` / `licenseDestination` and no partial file remains.
- */
-export async function acquireNodeBinary(
-  options: AcquireNodeBinaryOptions,
-): Promise<AcquiredNodeBinary> {
-  const fs = options.fs ?? nodeDistFs;
-  const limits: NodeDistLimits = {
-    ...DEFAULT_NODE_DIST_LIMITS,
-    ...options.limits,
-  };
-  const random = options.random ?? (() => randomBytes(8).toString('hex'));
-
-  // 1. Version, target, pin. Nothing else is touched before this passes.
-  const layout = nodeDistLayout(options.version, options.target);
-  const pin = lookupPin(
-    options.version,
-    layout.distFile,
-    options.pins ?? NODE_PINS,
-  );
-  if (!isAbsolute(options.cacheDir)) throw new NodeDistError('invalid_path');
-  if (!isAbsolute(options.destination)) throw new NodeDistError('invalid_path');
-  if (options.licenseDestination && !isAbsolute(options.licenseDestination)) {
-    throw new NodeDistError('invalid_path');
-  }
-
-  // 2. Obtain verified archive bytes.
+async function verifiedArchive(
+  options: Pick<
+    AcquireNodeBinaryOptions,
+    | 'version'
+    | 'cacheDir'
+    | 'offline'
+    | 'archivePath'
+    | 'env'
+    | 'distBaseUrl'
+    | 'fetch'
+    | 'nodeArchiveTransfer'
+  >,
+  layout: NodeDistLayout,
+  pin: string,
+  fs: NodeDistFs,
+  limits: NodeDistLimits,
+  random: () => string,
+): Promise<Buffer> {
   let archive: Buffer;
   if (options.archivePath !== undefined) {
     const outcome = await readWholeFile(
@@ -732,6 +721,88 @@ export async function acquireNodeBinary(
     }
     archive = cached.bytes;
   }
+  return archive;
+}
+
+/**
+ * The Windows distribution is a bare executable. Take only LICENSE from
+ * the same signed release's Linux archive, using the same cache verifier.
+ */
+export async function acquireNodeLicense(
+  {
+    version,
+    cacheDir,
+    offline,
+  }: Pick<AcquireNodeBinaryOptions, 'version' | 'cacheDir' | 'offline'>,
+  layout: NodeDistLayout,
+): Promise<{
+  bytes: Buffer;
+  distFile: string;
+  archiveSha256: string;
+}> {
+  const name = layout.licenseMember;
+  if (!name) throw new NodeDistError('member_missing');
+  const pin = lookupPin(version, layout.distFile);
+  const limits = DEFAULT_NODE_DIST_LIMITS;
+  const archive = await verifiedArchive(
+    { version, cacheDir, ...(offline === undefined ? {} : { offline }) },
+    layout,
+    pin,
+    nodeDistFs,
+    limits,
+    () => randomBytes(8).toString('hex'),
+  );
+  const gunzip = createGunzip();
+  pipeline(Readable.from(slices(archive)), gunzip, () => undefined);
+  const members = await extractTarMembers(
+    gunzip,
+    [{ name, maxBytes: limits.maxLicenseBytes }],
+    {
+      maxArchiveBytes: limits.maxExpandedBytes,
+    },
+  );
+  const license = members.get(name);
+  if (!license?.length) throw new NodeDistError('member_missing');
+  return { bytes: license, distFile: layout.distFile, archiveSha256: pin };
+}
+
+/**
+ * Acquire, verify and write the Node executable for `target`.
+ * Throws `NodeDistError` (fixed messages). On any failure nothing is left at
+ * `destination` / `licenseDestination` and no partial file remains.
+ */
+export async function acquireNodeBinary(
+  options: AcquireNodeBinaryOptions,
+): Promise<AcquiredNodeBinary> {
+  const fs = options.fs ?? nodeDistFs;
+  const limits: NodeDistLimits = {
+    ...DEFAULT_NODE_DIST_LIMITS,
+    ...options.limits,
+  };
+  const random = options.random ?? (() => randomBytes(8).toString('hex'));
+
+  // 1. Version, target, pin. Nothing else is touched before this passes.
+  const layout = nodeDistLayout(options.version, options.target);
+  const pin = lookupPin(
+    options.version,
+    layout.distFile,
+    options.pins ?? NODE_PINS,
+  );
+  if (!isAbsolute(options.cacheDir)) throw new NodeDistError('invalid_path');
+  if (!isAbsolute(options.destination)) throw new NodeDistError('invalid_path');
+  if (options.licenseDestination && !isAbsolute(options.licenseDestination)) {
+    throw new NodeDistError('invalid_path');
+  }
+
+  // 2. Obtain verified archive bytes.
+  const archive = await verifiedArchive(
+    options,
+    layout,
+    pin,
+    fs,
+    limits,
+    random,
+  );
 
   // 3. Extract only from the verified bytes.
   let binary: Buffer;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  currentPhoneTabIds,
   isTabCurrent,
   phoneTabNavEntries,
   planPhoneTabs,
@@ -53,5 +54,83 @@ describe('phone tab selection', () => {
     expect(isTabCurrent('/a', '/a')).toBe(true);
     expect(isTabCurrent('/a', '/a/b')).toBe(true);
     expect(isTabCurrent('/a', '/ab')).toBe(false);
+  });
+});
+
+describe('current phone tab', () => {
+  const overview = { href: '/app', label: 'Overview' };
+  const projects = {
+    id: 'projects',
+    heading: 'Projects',
+    href: '/app/projects/overview',
+    items: [{ href: '/app/board', label: 'Board' }],
+  };
+  const current = (
+    nav: Parameters<typeof phoneTabNavEntries>[0],
+    groups: Parameters<typeof phoneTabNavEntries>[1],
+    href: string,
+    mode: 'items' | 'sections' | 'sections-with-items' = 'sections',
+  ) => [...currentPhoneTabIds(phoneTabNavEntries(nav, groups, mode), href)];
+
+  it('takes only the longest matching href', () => {
+    const settings = { href: '/app/settings', label: 'Settings' };
+    expect(current([overview, settings], [], '/app/settings/team')).toEqual([
+      '/app/settings',
+    ]);
+    expect(current([overview, settings], [], '/app/other')).toEqual(['/app']);
+    expect(current([overview, settings], [], '/elsewhere')).toEqual([]);
+  });
+
+  it('matches an exact item only on its own href', () => {
+    const settings = { href: '/app/settings', label: 'Settings', exact: true };
+    const nav = [overview, settings];
+    expect(current(nav, [], '/app/settings/team')).toEqual(['/app']);
+    expect(current(nav, [], '/app/settings')).toEqual(['/app/settings']);
+    expect(
+      current([overview, { ...settings, current: true }], [], '/app/x'),
+    ).toEqual(['/app/settings']);
+  });
+
+  it.each([
+    'sections',
+    'sections-with-items',
+  ] as const)('uses a current group over the path in %s mode', (mode) => {
+    const groups = [{ ...projects, current: true }];
+    for (const href of ['/app/projects', '/app/board']) {
+      expect(current([overview], groups, href, mode)).toEqual(['projects']);
+    }
+  });
+
+  it('flags a section whose item is explicitly current', () => {
+    const groups = [
+      {
+        ...projects,
+        items: [{ href: '/app/board', label: 'Board', current: true }],
+      },
+    ];
+    expect(current([overview], groups, '/app/board')).toEqual(['projects']);
+  });
+
+  it('keeps the path fallback when flags are only false', () => {
+    const groups = [{ ...projects, current: false }];
+    expect(current([overview], groups, '/app')).toEqual(['/app']);
+    expect(current([overview], groups, '/app/projects/overview')).toEqual([]);
+    expect(current([{ ...overview, current: false }], [], '/app')).toEqual([]);
+  });
+
+  it('ignores the group flag and uses item flags in items mode', () => {
+    const groups = [{ ...projects, current: true }];
+    expect(current([overview], groups, '/app/board', 'items')).toEqual([
+      '/app/board',
+    ]);
+    const flagged = [
+      {
+        ...projects,
+        items: [{ href: '/app/board', label: 'Board', current: true }],
+      },
+    ];
+    expect(current([overview], flagged, '/app/x', 'items')).toEqual([
+      '/app/board',
+    ]);
   });
 });

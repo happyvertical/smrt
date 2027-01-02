@@ -1,17 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   frameworkKotlinFiles,
   frameworkSwiftFiles,
 } from '../emit-framework.js';
 import { verifyFileSet, writeFileSet } from '../file-set.js';
-
-const SMRT_MOBILE_CONTRACT_DIR = resolve(
-  import.meta.dirname,
-  '../../../smrt-mobile/src/commonMain/kotlin/com/happyvertical/smrt/mobile/contract',
-);
 
 describe('frameworkKotlinFiles', () => {
   const files = frameworkKotlinFiles();
@@ -32,12 +27,6 @@ describe('frameworkKotlinFiles', () => {
         'package com.happyvertical.smrt.mobile.contract',
       );
     }
-  });
-
-  it('matches the files checked into @happyvertical/smrt-mobile', () => {
-    // The build script also verifies this; the test keeps drift red in the
-    // test lane even when the build task replays from cache.
-    expect(verifyFileSet(SMRT_MOBILE_CONTRACT_DIR, files)).toEqual([]);
   });
 });
 

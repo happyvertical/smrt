@@ -5,8 +5,8 @@
 // library-mode lib bundle. createPackageConfig is library-mode only.
 
 import { defineConfig } from 'vite';
-import { cpSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { cpSync, existsSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { declarations } from '../../scripts/declarations.js';
 
@@ -67,6 +67,9 @@ export default defineConfig({
         /^@happyvertical\/smrt-core\//,
         '@happyvertical/smrt-desktop',
         /^@happyvertical\/smrt-desktop\//,
+        '@happyvertical/smrt-linux',
+        '@happyvertical/smrt-macos',
+        '@happyvertical/smrt-windows',
         '@happyvertical/smrt-dev-mcp',
         /^@happyvertical\/smrt-dev-mcp\//,
         '@happyvertical/smrt-scanner',
@@ -108,62 +111,18 @@ export default defineConfig({
       async closeBundle() {
         const target = resolve(__dirname, 'dist/templates/cookbook');
         const template = resolve(__dirname, '../template-sveltekit');
+        rmSync(target, { recursive: true, force: true });
         cpSync(resolve(template, 'template'), target, {
           recursive: true,
           filter: (file) => !/(?:^|\/)(node_modules|\.svelte-kit|\.gitignore)(?:\/|$)/.test(file),
         });
-        const overlay = resolve(template, 'cookbook-template');
-        const authoredRoutes = new Set<string>();
-        cpSync(overlay, target, {
-          recursive: true,
-          filter: (file) => {
-            const path = relative(overlay, file).replaceAll('\\', '/');
-            if (path.startsWith('src/routes/api/') && path.endsWith('/+server.ts'))
-              authoredRoutes.add(path);
-            return !/(?:^|\/)\.gitignore$/.test(file);
-          },
-        });
-        // pnpm pack treats nested .gitignore as an exclusion list. Ship only
-        // the renamed template, and keep authored routes tracked after apply.
-        rmSync(resolve(target, '.gitignore'), { force: true });
-        // The desktop bundler refuses any file named `.env.*` in an app's
-        // dependencies, and an app that uses `./app` carries this package.
-        // Ship the examples under another name; `cookbook apply` restores it.
+        // Keep environment examples portable when the CLI is a runtime
+        // dependency. Apply restores their dotfile names in the new app.
         for (const name of readdirSync(target)) {
           if (/^\.env(\..+)?\.example$/.test(name))
             renameSync(resolve(target, name), resolve(target, `${name.slice(1)}.template`));
         }
-        const file = resolve(target, 'package.json');
-        const pkg = JSON.parse(readFileSync(file, 'utf8'));
-        pkg.smrt = { ...pkg.smrt, cookbookHost: true };
-        for (const name of ['agents', 'app-mcp', 'chat', 'types'])
-          pkg.dependencies[`@happyvertical/smrt-${name}`] = pkg.dependencies['@happyvertical/smrt-core'];
-        // The CLI can finish before other providers on a cold parallel build.
-        // Resolve their runtime closure from authored metadata, never whichever
-        // generated manifests happen to exist when this bundle completes.
-        const dependencies = new Map<string, string[]>();
-        const packagesDir = resolve(__dirname, '..');
-        for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
-          if (!entry.isDirectory()) continue;
-          const metadata = resolve(packagesDir, entry.name, 'package.json');
-          if (!existsSync(metadata)) continue;
-          const provider = JSON.parse(readFileSync(metadata, 'utf8'));
-          dependencies.set(provider.name, Object.keys({ ...provider.dependencies, ...provider.optionalDependencies })
-            .filter((name) => name.startsWith('@happyvertical/smrt-') || name === '@happyvertical/smrter'));
-        }
-        const providers = new Set<string>(Object.keys(pkg.dependencies));
-        for (const name of providers) {
-          for (const dependency of dependencies.get(name) ?? []) {
-            providers.add(dependency);
-            pkg.dependencies[dependency] ??= pkg.dependencies['@happyvertical/smrt-core'];
-          }
-        }
-        pkg.scripts.build = 'vite build';
-        pkg.scripts['smrt:build'] = 'smrt source build';
-        writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`);
-        rmSync(resolve(target, 'src/lib/objects'), { recursive: true, force: true });
-        const ignore = resolve(target, 'gitignore.template');
-        writeFileSync(ignore, `${readFileSync(ignore, 'utf8')}\n${[...authoredRoutes].sort().map((path) => `!${path}`).join('\n')}\n.smrt-local\n`);
+        cpSync(resolve(template, 'generation/pnpmfile.cjs'), resolve(target, 'pnpmfile.template'));
         const monorepoRoot = resolve(__dirname, '..', '..');
         const shipper = resolve(monorepoRoot, 'scripts', 'ship-knowledge-pages.mjs');
         const intentsDir = resolve(monorepoRoot, 'docs', 'knowledge', 'intents');

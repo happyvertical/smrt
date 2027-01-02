@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "types": [],
+    "strict": true,
+    "declaration": true,
+    "rootDir": "..",
+    "outDir": "dist/device"
+  },
+  "files": [
+    "src/auth.ts",
+    "src/media.ts",
+    "src/updates.ts",
+    "src/uploads.ts"
+  ]
+}

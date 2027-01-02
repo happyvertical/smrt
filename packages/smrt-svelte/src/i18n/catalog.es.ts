@@ -72,6 +72,28 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.list_surface.find': 'Buscar',
   'ui.list_surface.find_description':
     'Busca filas por {labels}. Carga útil: {payload}. Las filas que contienen el texto, sin distinguir mayúsculas y minúsculas, se publican en state.rows. Envía texto vacío para borrar la búsqueda.',
+  'ui.application_data_inspection.title':
+    'Inspección de datos de la aplicación',
+  'ui.application_data_inspection.refresh': 'Actualizar diagnóstico',
+  'ui.application_data_inspection.unavailable': 'Diagnóstico no disponible',
+  'ui.application_data_inspection.total':
+    'Se muestran {shown} de {total} vistas',
+  'ui.application_data_inspection.dependencies': 'Dependencias',
+  'ui.application_data_inspection.policy': 'Política',
+  'ui.application_data_inspection.status': 'Estado',
+  'ui.application_data_inspection.subscribers': 'Suscriptores',
+  'ui.application_data_inspection.inFlight': 'En curso',
+  'ui.application_data_inspection.yes': 'Sí',
+  'ui.application_data_inspection.no': 'No',
+  'ui.application_data_inspection.updatedAt': 'Actualización (ms Unix)',
+  'ui.application_data_inspection.source': 'Origen',
+  'ui.application_data_inspection.reason': 'Motivo',
+  'ui.application_data_inspection.hits': 'Aciertos',
+  'ui.application_data_inspection.misses': 'Fallos de caché',
+  'ui.application_data_inspection.failure': 'Error',
+  'ui.application_data_inspection.lastRefreshAt':
+    'Última actualización (ms Unix)',
+  'ui.application_data_inspection.ageMs': 'Antigüedad (ms)',
   'ui.webmcp_ui.list_form_controls':
     'Lista los controles montados actualmente en los formularios de smrt.',
   'ui.webmcp_ui.inspect_form_control':
@@ -588,6 +610,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.form.failed_to_extract_fields':
     'No se pudieron extraer los campos',
   'ui.form.listening_button': 'Escuchando... (di «done» para terminar)',
+  'ui.form.proposed_one': '{count} cambio propuesto espera su revisión.',
+  'ui.form.proposed_other': '{count} cambios propuestos esperan su revisión.',
   'ui.form.listening_status': 'Escuchando. Di «done» para terminar.',
   'ui.localized.form.microphone_access_failed': 'Falló el acceso al micrófono',
   'ui.localized.form.microphone_monitoring_unavailable':
@@ -1342,6 +1366,20 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.voice_input.start_listening': 'Empezar a escuchar',
   'ui.localized.voice_input.stop_listening': 'Dejar de escuchar',
   'ui.workspace_account_menu.current_tenant': '{tenant} — actual',
+  'ui.shell_controls.connect': 'Conectarse a {label}',
+  'ui.shell_controls.connection': 'Conexión',
+  'ui.shell_controls.connecting': 'Conectando…',
+  'ui.shell_controls.reauthorize': 'Volver a iniciar sesión',
+  'ui.shell_controls.unsent': 'Sin enviar ({count})',
+  'ui.shell_controls.syncing': 'Sincronizando…',
+  'ui.shell_controls.sync': 'Sincronizar ahora',
+  'ui.shell_controls.conflicts': 'Conflictos ({count})',
+  'ui.shell_controls.failed': 'Errores ({count})',
+  'ui.shell_controls.review': 'Revisar trabajo pendiente',
+  'ui.shell_controls.review_conflicts': 'Revisar conflictos',
+  'ui.shell_controls.unavailable': 'El trabajo pendiente no está disponible.',
+  'ui.shell_controls.action_failed':
+    'No se pudo completar la acción. Vuelve a intentarlo.',
   'ui.workspace_account_menu.open': 'Abrir menú de cuenta',
   'ui.workspace_account_menu.pending': '{count} pendientes',
   'ui.workspace_account_menu.sign_out': 'Cerrar sesión',
@@ -1447,6 +1485,9 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Tus registros de {model}, en un solo lugar.',
   'ui.cookbook.section_overview': 'Resumen de {title}',
   'ui.browser_ai.no_adapter': 'Ninguno',
+  'ui.page_action.yes': 'Sí',
+  'ui.page_action.no': 'No',
+  'ui.page_action.empty': '(vacío)',
   'ui.form.staged_one': '{count} cambio propuesto para revisión',
   'ui.form.staged_other': '{count} cambios propuestos para revisión',
   'ui.form.staged_rejected':

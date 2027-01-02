@@ -31,12 +31,8 @@ import {
   ObjectRegistry,
   resolveDatabase,
 } from '@happyvertical/smrt-core';
-import { createCookbookEngine } from '@happyvertical/smrt-core/cookbook/engine';
 import { InferenceUnavailableError } from '@happyvertical/smrt-core/inference-availability';
-import {
-  createCookbookRuntimeExposure,
-  setRuntimeExposureGate,
-} from '@happyvertical/smrt-core/runtime-exposure';
+import { setRuntimeExposureGate } from '@happyvertical/smrt-core/runtime-exposure';
 import { clearPromptCache } from '@happyvertical/smrt-prompts';
 import {
   MembershipCollection,
@@ -5161,24 +5157,20 @@ describe('mountAssistantRoutes', () => {
   it.each([
     'disabled',
     'unreadable',
-  ] as const)('refuses a saved manifest delete after its cookbook becomes %s without expanding the approval projection', async (state) => {
+  ] as const)('refuses a saved manifest delete after its application exposure becomes %s without expanding the approval projection', async (state) => {
     const model = '@happyvertical/smrt-profiles:Profile';
-    const catalog = {
-      models: [
-        { id: model, name: 'Profile', packageId: 'profiles', exposed: true },
-      ],
-      recipes: [],
-    };
-    const engine = createCookbookEngine({ catalog });
-    expect(
-      engine.run({ name: 'add_features', input: { ids: [model] } }).ok,
-    ).toBe(true);
     let readable = true;
-    const gate = createCookbookRuntimeExposure({
-      catalog,
-      engineFor: ({ tenantId: requested }) =>
-        requested === tenantId && readable ? engine : null,
-    });
+    let enabled = true;
+    const gate = {
+      isEnabled: (
+        target: { qualifiedName?: string },
+        context: { tenantId?: string | null },
+      ) =>
+        readable &&
+        enabled &&
+        context.tenantId === tenantId &&
+        target.qualifiedName === model,
+    };
     const collection = await ObjectRegistry.getCollection(model, { db });
     const types = await ObjectRegistry.getCollection(
       '@happyvertical/smrt-profiles:ProfileType',
@@ -5248,9 +5240,7 @@ describe('mountAssistantRoutes', () => {
       const before = (await (await call(routes, 'GET', 'approvals')).json())
         .approvals;
       if (state === 'disabled') {
-        expect(
-          engine.run({ name: 'remove_features', input: { ids: [model] } }).ok,
-        ).toBe(true);
+        enabled = false;
       } else readable = false;
       for (const path of ['approvals', `threads/${threadId}/approvals`]) {
         const listing = (await (await call(routes, 'GET', path)).json())
@@ -5296,7 +5286,6 @@ describe('mountAssistantRoutes', () => {
       ).toBe(409);
     } finally {
       setRuntimeExposureGate(undefined);
-      gate.dispose();
     }
   });
 

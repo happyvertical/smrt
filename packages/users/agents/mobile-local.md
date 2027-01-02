@@ -23,12 +23,15 @@ Core retains validation, interceptors, per-row change records, and per-record
 fallback for lifecycle overrides or auditing. Other seeding callers retain their
 existing default path.
 
-The real Capacitor query contract backed by SQLite is exercised in
-`mobile-local-seeding.test.ts`: a 555-permission/1,189-grant fixture used 5,415 query
-calls before batching and 288 after (94.7% fewer), with 22 on an unchanged retry.
-This is a bridge-call measurement, not a physical-device latency claim. The test
-compares the full stored catalog and role grants, verifies each change record,
-and covers caller rollback/retry and lifecycle fallback.
+`mobile-local-seeding.test.ts` uses file-backed SQLite through `getTestDatabase`.
+It counts public query and data access calls on the caller's transaction and
+nested savepoints, excluding transaction control, setup and verification reads.
+With 559 permissions and 1,197 grants, ordinary seeding made 5,498 calls, bulk
+seeding made 338 (93.9% fewer), and an unchanged retry made 20. These counts
+measure work at the database API boundary. They do not predict native bridge
+traffic or device latency. The test compares the full stored catalog and role
+grants, verifies each change record, and covers caller rollback, retry and
+lifecycle fallback.
 
 The owner signs in through `PasswordCredentialService.signIn({ identifier,
 password, tenantId })`. Construct both password and session services with the

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-assets-local",
-  "version": "0.81.7",
+  "version": "0.83.5",
   "description": "Local image metadata and variant processor for smrt assets",
   "type": "module",
   "main": "./dist/index.js",

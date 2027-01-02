@@ -9,6 +9,7 @@ import { SMRT_CASCADE_LAYERS_CSS } from '../styles/layers.js';
 import {
   generateBaselineVariables,
   generateDensityVariables,
+  generateGeometryResetVariables,
 } from './derive.js';
 import { generateThemePaletteVariables } from './palette-tokens.js';
 import type { Palette } from './palettes.js';
@@ -318,6 +319,9 @@ export function generateThemeVariables(
     // features (#3865)
     ...generateBaselineVariables(theme, isDark, prefix),
     ...(density ? generateDensityVariables(density, prefix) : {}),
+    ...(density === 'touch'
+      ? generateGeometryResetVariables(theme.geometry, prefix)
+      : {}),
   };
 }
 
@@ -415,10 +419,20 @@ export function generateSystemAccentCSS(theme: Theme): string {
 }`;
 }
 
-/** Generate the opt-in compact rule shared by every preset. */
+/**
+ * Generate the opt-in compact rule shared by every preset. A theme that sets
+ * `geometry` also gets a touch rule restoring the defaults it overrode.
+ */
 export function generateCompactDensityCSS(theme: Theme): string {
-  const declarations = Object.entries(generateDensityVariables('compact'))
-    .map(([key, value]) => `  ${key}: ${value};`)
-    .join('\n');
-  return `[data-theme="${theme.id}"][data-density="compact"] {\n${declarations}\n}`;
+  const rule = (density: string, variables: Record<string, string>) => {
+    const declarations = Object.entries(variables)
+      .map(([key, value]) => `  ${key}: ${value};`)
+      .join('\n');
+    return `[data-theme="${theme.id}"][data-density="${density}"] {\n${declarations}\n}`;
+  };
+  const compact = rule('compact', generateDensityVariables('compact'));
+  const touch = generateGeometryResetVariables(theme.geometry);
+  return Object.keys(touch).length > 0
+    ? `${compact}\n${rule('touch', touch)}`
+    : compact;
 }

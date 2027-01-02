@@ -73,6 +73,8 @@ export function envelopeKindToOp(
  * the caller). `namespace` is the {@link durableStoreNamespace} string.
  */
 export interface OutboxEngineConfig {
+  /** Shell submissions survive terminal failures and conflicts for review. */
+  retainUnapplied?: boolean;
   /** The durable-store namespace string — the IDB dbName + lock-name root. */
   namespace: string;
   /** Resolved backoff parameters. */
@@ -524,6 +526,15 @@ export class OutboxEngine {
     return itemId;
   }
 
+  /** Internal store access for a scoped shell, never a normal cache namespace. */
+  async draftStore(): Promise<DurableOutboxQueue> {
+    await this.ready;
+    if (!this.config.retainUnapplied || !this.queue || this.disposed) {
+      throw new Error('[smrt-web] Draft storage unavailable');
+    }
+    return this.queue;
+  }
+
   /**
    * Force a retry of a specific queued item now: clears its backoff gate and
    * wakes the loop. The bridge `OutboxHandle.retry(itemId)` calls this so an app
@@ -537,6 +548,12 @@ export class OutboxEngine {
     const row = rows.find((r) => r.itemId === itemId && r.state === 'pending');
     if (!row || row.seq === undefined) return;
     await this.queue.markState(row.seq, { nextAttemptAt: 0 });
+    this.wake();
+  }
+
+  /** Re-read durable work without changing any other row's backoff or leadership. */
+  wake(): void {
+    if (this.disposed) return;
     this.paused = false;
     void this.drain();
   }
@@ -556,7 +573,14 @@ export class OutboxEngine {
       object: row.object,
       op: row.op,
       rowId: row.id,
-      state: row.state,
+      // The public collection handle has no draft/conflict states. Shells
+      // use their own snapshot over draftStore and never expose that handle.
+      state:
+        row.state === 'draft'
+          ? 'pending'
+          : row.state === 'conflict'
+            ? 'failed'
+            : row.state,
       attempts: row.attempts,
       nextAttemptAt: row.nextAttemptAt,
       lastError: row.lastError,
@@ -860,7 +884,22 @@ export class OutboxEngine {
         reason,
         serverUpdatedAt: result.updatedAt,
       });
-      await this.finishSynced(row);
+      if (this.config.retainUnapplied) {
+        await this.queue?.markState(row.seq, {
+          state: 'conflict',
+          lastError: reason,
+        });
+        this.emit({
+          itemId: row.itemId,
+          rowId: row.id,
+          object: row.object,
+          state: 'failed',
+          attempts: row.attempts,
+          error: reason,
+        });
+      } else {
+        await this.finishSynced(row);
+      }
       return true;
     }
 
@@ -894,7 +933,11 @@ export class OutboxEngine {
     // Any other rejection (invalid_item/invalid_id/invalid_payload/
     // unknown_object/not_found/op_not_allowed/id_conflict) is terminal — a
     // retry cannot succeed. Remove and surface `failed`.
-    await this.queue?.remove(row.seq);
+    if (this.config.retainUnapplied) {
+      await this.queue?.markState(row.seq, { state: 'failed' });
+    } else {
+      await this.queue?.remove(row.seq);
+    }
     this.emit({
       itemId: row.itemId,
       rowId: row.id,

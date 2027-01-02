@@ -470,6 +470,10 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
   it('resolves every release script from the installed package', () => {
     const code = nonComment(text);
     expect(code).not.toMatch(/packages\/smrt-desktop|WRAPPER_DIR|\.github\//);
+    expect(code).not.toContain('@happyvertical/smrt-desktop/package.json');
+    expect(job('tools').body).toContain('resolveReleaseTools');
+    expect(job('tools').body).toContain('@happyvertical/smrt-windows');
+    expect(job('build').body).toContain('@happyvertical/smrt-windows');
     for (const id of [
       'release-preflight',
       'sign',
@@ -826,7 +830,9 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(sign).toContain('<key>com.apple.security.cs.allow-jit</key>');
     expect(sign).toContain('if [ "$file" = "$node" ]; then');
     expect(sign).toContain('sign "$file" --entitlements "$node_entitlements"');
-    expect(sign).toContain('elif file -b "$file" | grep -q \'Mach-O\'; then');
+    expect(sign).toContain(
+      'elif file -b "$file" | grep \'Mach-O\' >/dev/null; then',
+    );
   });
 
   it('keeps the macOS and Linux signing matrix for release requests', () => {

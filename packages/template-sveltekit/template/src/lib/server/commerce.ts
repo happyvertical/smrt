@@ -4,7 +4,7 @@
  * The template does not depend on `@happyvertical/smrt-commerce`. An app that
  * installs it (for example through a cookbook commerce recipe) gets one
  * `ensureCommerceTenant()` call for each tenant it creates: the standard tax
- * codes, its tax settings and the cookbook's tax defaults (`smrt.cookbook.json`).
+ * codes and its tax settings.
  * Without commerce this does nothing.
  *
  * `src/routes/setup/+page.server.ts` calls it once the owner claim has
@@ -14,7 +14,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { appCookbook } from './application-composition.js';
 
 const COMMERCE_PACKAGE = '@happyvertical/smrt-commerce';
 
@@ -23,21 +22,16 @@ export interface CommerceTenantModule {
   ensureCommerceTenant(
     db: DatabaseInterface,
     tenantId: string,
-    options?: { cookbook?: { policies: readonly unknown[] } },
   ): Promise<{ tenantId: string }>;
 }
 
 export interface CommerceTenantBootstrapOptions {
-  /** Project root holding `node_modules` and `smrt.cookbook.json`. */
+  /** Project root holding `node_modules`. */
   readonly root?: string;
   /** Load the commerce entry, or `null` when it is not installed. */
   readonly loadCommerce?: (
     root: string,
   ) => Promise<CommerceTenantModule | null>;
-  /** Load the app cookbook's policy rows, or `undefined` without one. */
-  readonly loadCookbook?: (
-    root: string,
-  ) => Promise<{ policies: readonly unknown[] } | undefined>;
 }
 
 async function installedCommerce(
@@ -64,10 +58,5 @@ export async function bootstrapCommerceTenant(
   const root = options.root ?? process.cwd();
   const commerce = await (options.loadCommerce ?? installedCommerce)(root);
   if (!commerce) return null;
-  const cookbook = await (options.loadCookbook ?? appCookbook)(root);
-  return commerce.ensureCommerceTenant(
-    db,
-    tenantId,
-    cookbook ? { cookbook } : {},
-  );
+  return commerce.ensureCommerceTenant(db, tenantId);
 }

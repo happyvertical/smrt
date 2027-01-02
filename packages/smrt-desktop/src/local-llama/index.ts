@@ -1,3 +1,4 @@
+import { createModelBank } from '../model-bank/index.js';
 import { type OnDemandLlamaProvider, withOnDemandStart } from './on-demand.js';
 import { verifiedFirstShard, verifyRuntimeFiles } from './process.js';
 import {
@@ -131,4 +132,49 @@ export function createOnDemandLlamaProvider(
       return { state: 'unavailable', reason: 'runtime-unavailable' };
     }
   });
+}
+
+/** Shared sidecar operations. Only a target package chooses the OS. */
+export interface DesktopManagedInference {
+  createModelBank: typeof createModelBank;
+  checkManagedLlamaRuntime: typeof checkManagedLlamaRuntime;
+  createManagedLlamaProvider: typeof createManagedLlamaProvider;
+  createOnDemandLlamaProvider: typeof createOnDemandLlamaProvider;
+}
+
+export function bindManagedInference(
+  platform: 'darwin' | 'linux' | 'win32',
+): DesktopManagedInference {
+  function requireHost() {
+    if (process.platform !== platform) {
+      throw new Error(`Managed inference requires a ${platform} host.`);
+    }
+  }
+  return {
+    async createModelBank(options) {
+      requireHost();
+      const hardware = options.hardware;
+      if (hardware && hardware.platform !== platform) {
+        throw new Error(
+          'Model bank hardware does not match the host platform.',
+        );
+      }
+      return createModelBank({
+        ...options,
+        hardware: hardware && { ...hardware, platform },
+      });
+    },
+    async checkManagedLlamaRuntime(...args) {
+      if (process.platform !== platform) return 'unsupported-backend';
+      return checkManagedLlamaRuntime(...args);
+    },
+    createManagedLlamaProvider(options) {
+      requireHost();
+      return createManagedLlamaProvider(options);
+    },
+    createOnDemandLlamaProvider(options) {
+      requireHost();
+      return createOnDemandLlamaProvider(options);
+    },
+  };
 }

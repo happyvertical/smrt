@@ -99,7 +99,7 @@ export function printApplyResult(
   }
   const { plan } = result;
   log(
-    `${result.dryRun ? 'Plan (dry run)' : 'Applied'}: ${plan.mode === 'new' ? 'new project' : 'update'} in ${plan.targetDir}`,
+    `${result.dryRun ? 'Plan (dry run)' : 'Applied'}: project in ${plan.targetDir}`,
   );
   if (plan.template) {
     log(
@@ -128,8 +128,6 @@ export function printApplyResult(
     log(`  = ${name}@${range} (already declared)`);
   }
   log(`  ${plan.configFile}: ${plan.config}`);
-  if (result.dryRun && plan.config !== 'unchanged')
-    log(JSON.stringify({ cookbookDiff: plan.cookbookDiff }, null, 2));
   log('\nNext steps:');
   for (const step of result.nextSteps) log(`  ${step}`);
 }

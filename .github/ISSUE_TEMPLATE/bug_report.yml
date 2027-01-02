@@ -93,7 +93,6 @@ body:
         - "@happyvertical/smrt-accounts"
         - "@happyvertical/smrt-profiles"
         - "@happyvertical/smrt-tags"
-        - "@happyvertical/smrt-gnode"
         - "Multiple packages"
         - "Other"
     validations:

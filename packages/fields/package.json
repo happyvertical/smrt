@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-fields",
-  "version": "0.81.7",
+  "version": "0.83.5",
   "smrtJsdoc": "strict",
   "description": "Layered field policy store and resolver (defaults, visibility tiers, help text) for smrt objects",
   "type": "module",

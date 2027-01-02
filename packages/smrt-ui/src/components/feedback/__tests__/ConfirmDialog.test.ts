@@ -91,6 +91,7 @@ describe('ConfirmDialog', () => {
     render(ConfirmDialog, { props: { ...baseProps, onconfirm } });
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(onconfirm).toHaveBeenCalledTimes(1);
+    expect(onconfirm).toHaveBeenCalledWith(expect.any(MouseEvent));
   });
 
   it('fires oncancel when the cancel button is clicked', async () => {
@@ -128,6 +129,16 @@ describe('ConfirmDialog', () => {
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Confirm' })).toHaveFocus(),
       );
+    });
+
+    it('can open on the cancel button, and does not reopen when that changes', async () => {
+      const { rerender } = render(ConfirmDialog, {
+        props: { ...baseProps, initialFocus: 'cancel' },
+      });
+      const cancel = screen.getByRole('button', { name: 'Cancel' });
+      await waitFor(() => expect(cancel).toHaveFocus());
+      await rerender({ ...baseProps, initialFocus: 'confirm' });
+      expect(cancel).toHaveFocus();
     });
 
     it('traps Tab focus within the dialog', async () => {

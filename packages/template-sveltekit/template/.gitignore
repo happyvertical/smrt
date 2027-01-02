@@ -20,6 +20,7 @@ dist
 
 # SMRT auto-generated
 .smrt/
+.smrt-local/
 src/routes/api/**/+server.ts
 # Authored, session-bound language operation adapters (generated CRUD stays closed).
 !src/routes/api/settings/languages/+server.ts
@@ -31,6 +32,10 @@ src/routes/api/**/+server.ts
 # Authored by a desktop app (`smrt-desktop.json` `sidecar.ownerClaimRoute`).
 !src/routes/api/_runtime/owner-link/+server.ts
 !src/routes/api/_reports/runtime/confirm/+server.ts
+!src/routes/api/inference/compare/+server.ts
+!src/routes/api/inference/history/+server.ts
+!src/routes/api/inference/mcp/+server.ts
+!src/routes/api/inference/transcripts/+server.ts
 src/lib/server/smrt-register.ts
 src/lib/types/smrt-generated/
 src/types/smrt-generated/

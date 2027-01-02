@@ -101,6 +101,11 @@ export type {
   ProjectQuestionAnswerInput,
   ProjectQuestionView,
 } from './project-governance-types.js';
+export type {
+  ProjectGovernanceWebMcp,
+  ProjectProposalForm,
+  ProjectProposalForms,
+} from './proposal-forms.js';
 // Export types and utilities
 export {
   type ApprovalStatus,

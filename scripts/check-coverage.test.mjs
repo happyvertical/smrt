@@ -20,6 +20,7 @@ import {
   evaluateCoverage,
   hasExplicitCoverageExclude,
   hasExplicitCoverageInclude,
+  isCoverageSource,
   parseSummaryFlag,
   readCoverageSummary,
   selectGatedPackages,
@@ -312,5 +313,14 @@ test('CLI --list-checked runs without pnpm on PATH (bare runner Node in coverage
     assert.equal(diffRun.stdout.trim(), '');
   } finally {
     rmSync(binDir, { recursive: true, force: true });
+  }
+});
+
+test('coverage selection includes shipped Node tools and excludes tests and docs', () => {
+  for (const file of ['bin/smrt-android.mjs', 'lib/computer/proxy.mjs', 'src/media.ts']) {
+    assert.equal(isCoverageSource(file), true, file);
+  }
+  for (const file of ['bin/README.md', 'lib/a.test.mjs', 'lib/__tests__/x.js', 'test/tool.test.mjs', 'src/a.spec.ts']) {
+    assert.equal(isCoverageSource(file), false, file);
   }
 });

@@ -103,7 +103,9 @@ export class Event extends SmrtHierarchical {
     if (options.startDate !== undefined)
       this.startDate = options.startDate || null;
     if (options.endDate !== undefined) this.endDate = options.endDate || null;
-    if (options.metadata !== undefined) {
+    // SQL NULL means absent metadata. Preserve it on replay and let
+    // getMetadata() supply the empty record without serializing a write.
+    if (options.metadata !== undefined && options.metadata !== null) {
       this.metadata =
         typeof options.metadata === 'string'
           ? options.metadata

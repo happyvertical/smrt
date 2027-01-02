@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-prompts",
-  "version": "0.81.7",
+  "version": "0.83.5",
   "description": "Typed prompt registry, override resolution, and tenant-aware prompt settings for smrt",
   "type": "module",
   "main": "./dist/index.js",

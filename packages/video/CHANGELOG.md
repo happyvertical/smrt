@@ -1,5 +1,117 @@
 # @happyvertical/smrt-video
 
+## 0.83.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.5
+  - @happyvertical/smrt-assets@0.83.5
+  - @happyvertical/smrt-content@0.83.5
+  - @happyvertical/smrt-profiles@0.83.5
+  - @happyvertical/smrt-tenancy@0.83.5
+  - @happyvertical/smrt-voice@0.83.5
+  - @happyvertical/smrt-config@0.83.5
+  - @happyvertical/smrt-ui@0.83.5
+
+## 0.83.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.4
+  - @happyvertical/smrt-assets@0.83.4
+  - @happyvertical/smrt-content@0.83.4
+  - @happyvertical/smrt-profiles@0.83.4
+  - @happyvertical/smrt-tenancy@0.83.4
+  - @happyvertical/smrt-voice@0.83.4
+  - @happyvertical/smrt-config@0.83.4
+  - @happyvertical/smrt-ui@0.83.4
+
+## 0.83.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.3
+  - @happyvertical/smrt-assets@0.83.3
+  - @happyvertical/smrt-content@0.83.3
+  - @happyvertical/smrt-profiles@0.83.3
+  - @happyvertical/smrt-tenancy@0.83.3
+  - @happyvertical/smrt-voice@0.83.3
+  - @happyvertical/smrt-config@0.83.3
+  - @happyvertical/smrt-ui@0.83.3
+
+## 0.83.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.2
+  - @happyvertical/smrt-assets@0.83.2
+  - @happyvertical/smrt-content@0.83.2
+  - @happyvertical/smrt-profiles@0.83.2
+  - @happyvertical/smrt-tenancy@0.83.2
+  - @happyvertical/smrt-voice@0.83.2
+  - @happyvertical/smrt-config@0.83.2
+  - @happyvertical/smrt-ui@0.83.2
+
+## 0.83.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.1
+  - @happyvertical/smrt-assets@0.83.1
+  - @happyvertical/smrt-content@0.83.1
+  - @happyvertical/smrt-profiles@0.83.1
+  - @happyvertical/smrt-tenancy@0.83.1
+  - @happyvertical/smrt-voice@0.83.1
+  - @happyvertical/smrt-config@0.83.1
+  - @happyvertical/smrt-ui@0.83.1
+
+## 0.83.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.0
+  - @happyvertical/smrt-assets@0.83.0
+  - @happyvertical/smrt-content@0.83.0
+  - @happyvertical/smrt-profiles@0.83.0
+  - @happyvertical/smrt-tenancy@0.83.0
+  - @happyvertical/smrt-voice@0.83.0
+  - @happyvertical/smrt-config@0.83.0
+  - @happyvertical/smrt-ui@0.83.0
+
+## 0.82.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.82.0
+  - @happyvertical/smrt-assets@0.82.0
+  - @happyvertical/smrt-content@0.82.0
+  - @happyvertical/smrt-profiles@0.82.0
+  - @happyvertical/smrt-tenancy@0.82.0
+  - @happyvertical/smrt-voice@0.82.0
+  - @happyvertical/smrt-config@0.82.0
+  - @happyvertical/smrt-ui@0.82.0
+
+## 0.81.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.8
+  - @happyvertical/smrt-assets@0.81.8
+  - @happyvertical/smrt-content@0.81.8
+  - @happyvertical/smrt-profiles@0.81.8
+  - @happyvertical/smrt-tenancy@0.81.8
+  - @happyvertical/smrt-voice@0.81.8
+  - @happyvertical/smrt-config@0.81.8
+  - @happyvertical/smrt-ui@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

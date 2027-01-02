@@ -1390,7 +1390,7 @@ syntax, tenancy and authorization contracts remain owned by existing collection
 and transport tests. No new persistence algorithm or dialect-specific behavior
 is introduced. The cross-path fixture executes SQLite, not external services.
 
-## Live cookbook gating over AOT definitions
+## Application gating over AOT definitions
 
 [Runtime exposure](runtime-exposure.md) is opt-in and separate from declaration
 exposure. `MCPGenerator.generateToolDefinitions()` returns the build-time superset;
@@ -1404,8 +1404,7 @@ model using the existing package-qualified collection resolver. Gates preserve
 same-name replacement provenance and never substitute simple-name matches.
 
 Provider-qualified MCP class scopes follow explicit app replacement provenance;
-they never match an unrelated class with the same simple name. Generated hosts
-with an app editor reuse the live MCP generator; see [app tools](app-tools.md).
+they do not match unrelated classes with the same simple name.
 
 ## Public collection create targets (A1b)
 
@@ -1416,7 +1415,7 @@ receivers resolve to their bound item model. Qualified declared ancestry preserv
 provider children after same-name app replacement; unrelated classes and separate
 tables never enter the family. Abstract children are excluded. Omit context only
 for AOT artifacts; live offerings pass trusted `RuntimeExposureContext` to remove
-disabled/unready children. No catalog is cached across cookbook changes.
+disabled/unready children. No catalog is cached across exposure changes.
 
 `ObjectRegistry.resolveCreateTarget(collectionKey, input, context)` validates STI
 create `createType` (qualified model id) or the compatible `_meta_type` alias. Conflicting,

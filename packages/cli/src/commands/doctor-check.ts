@@ -1670,26 +1670,11 @@ function checkObjectsBarrelReachability(
         resolve(projectRoot, 'src', 'lib', 'objects', 'index.js'),
       ));
 
-  // Cookbook-host scaffolds without `src/lib/objects/index.ts` scan
-  // `src/lib/objects/**/*.ts` directly via `cookbookHostVite()`, whereas any
-  // model outside `src/lib/objects/` still requires the barrel.
-  const isCookbookHostWithoutBarrel =
-    !barrelFile &&
-    (existsSync(join(projectRoot, 'smrt.cookbook.json')) ||
-      existsSync(join(projectRoot, 'smrt.application.json')));
-
   const reachable = barrelFile
     ? resolver.collectReachableLocalDeclarations(barrelFile)
     : new Set<string>();
 
   for (const item of scanned) {
-    if (
-      isCookbookHostWithoutBarrel &&
-      item.rel.startsWith('src/lib/objects/')
-    ) {
-      continue;
-    }
-
     for (const [className] of item.declaredClasses) {
       const isModel = modelFiles.get(className)?.has(item.abs) === true;
       const isCollection =

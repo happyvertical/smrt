@@ -8,11 +8,6 @@ import { copyTemplate } from '../index.js';
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const overlays = [
   { name: 'Notes', source: 'examples/notes', module: 'notes', callers: ['src/routes/notes/+page.svelte'] },
-  { name: 'Cookbook', source: 'cookbook-template', module: 'cookbook', callers: [
-    'src/routes/+layout.svelte', 'src/routes/+page.svelte',
-    'src/routes/onboarding/+page.svelte', 'src/routes/settings/+page.svelte',
-    'src/routes/settings/inference/+page.svelte',
-  ] },
 ];
 it.each(overlays)('$name overlay retains starter messages, brand lookup and its separate private helper', (overlay) => {
   const app = mkdtempSync(join(realpathSync(tmpdir()), 'smrt-i18n-overlay-'));
@@ -29,7 +24,7 @@ it.each(overlays)('$name overlay retains starter messages, brand lookup and its 
     expect(existsSync(join(packageRoot, overlay.source, 'src/lib/i18n/surface.ts'))).toBe(false);
     for (const relative of overlay.callers) {
       const caller = join(app, relative);
-      const imports = [...readFileSync(caller, 'utf8').matchAll(/from\s+['"]([^'"]*\/i18n\/(?:notes|cookbook)\.js)['"]/g)];
+      const imports = [...readFileSync(caller, 'utf8').matchAll(/from\s+['"]([^'"]*\/i18n\/notes\.js)['"]/g)];
       expect(imports.length).toBeGreaterThan(0);
       for (const [, target] of imports) {
         expect(resolve(dirname(caller), target.replace(/\.js$/, '.ts'))).toBe(privatePath);

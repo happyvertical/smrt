@@ -35,6 +35,11 @@ module you are editing. This file keeps what holds in every module.
 
 | Module | Scope | Module doc |
 |---|---|---|
+| `shell-capabilities.ts` | Application presets, composition and platform availability checks | [agents/shell-capabilities.md](agents/shell-capabilities.md) |
+| `shell-connections.ts` | Host-authorized installation, account and tenant selection and owner lifetime | [Shell connections](agents/application-data.md#shell-connections) |
+| `shell-server.ts` | Credential-free discovery and verification of a host-saved HTTPS installation | [Saved HTTPS servers](agents/application-data.md#saved-https-servers) |
+| `shell-outbox.ts` | Durable trusted offline work and recovery | [Trusted shell drafts](agents/offline-outbox.md#trusted-shell-drafts) |
+| `application-data.ts` + `view-registry.ts` | App-owned collections and scoped service views with protected admission, optional live rechecks, inspection, hosted public snapshots and a local service adapter | [agents/application-data.md](agents/application-data.md) |
 | `index.ts` hooks + `durable-store.ts` + `durable-store-sweep.ts` | the six capability hook points, hook error isolation, the no-op guarantee, the shared durable-store namespacing/wipe registry, and the shared-device namespace list/prune sweep | [agents/capability-seam.md](agents/capability-seam.md) |
 | `offline/` | durable offline writes — config, sync-apply or consumer-declared transport replay (#3021), idempotency, the shared namespace-keyed engine, and Web Locks leader election | [agents/offline-outbox.md](agents/offline-outbox.md) |
 | `sse-client.ts` | the client half of live cache invalidation — the app-wide subscriber, the wire contract it consumes, and SSE-vs-polling behaviour | [agents/live-invalidation.md](agents/live-invalidation.md) |

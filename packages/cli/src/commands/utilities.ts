@@ -563,8 +563,7 @@ const OXC_DECORATOR_BLOCK_RE = /\boxc\s*:\s*\{[\s\S]*?\bdecorator\s*:/;
 
 /**
  * Detect whether `vite.config` uses the `@happyvertical/smrt-core/vite` `smrt()`
- * preset or `@happyvertical/smrt-template-sveltekit/host/generate`
- * `cookbookHostVite()`, both of which inject `smrtPlugin` and `oxc.decorator`
+ * preset, which injects `smrtPlugin` and `oxc.decorator`
  * unless explicitly disabled with `decorators: false` (#6625).
  */
 export function hasSmrtVitePreset(viteConfigContent: string | null): {
@@ -575,11 +574,7 @@ export function hasSmrtVitePreset(viteConfigContent: string | null): {
   const importsCorePreset =
     /@happyvertical\/smrt-core\/vite(?:-preset)?['"]/.test(viteConfigContent) &&
     /\bsmrt\s*\(/.test(viteConfigContent);
-  const importsCookbookPreset =
-    /@happyvertical\/smrt-template-sveltekit\/host\/generate['"]/.test(
-      viteConfigContent,
-    ) && /\bcookbookHostVite\s*\(/.test(viteConfigContent);
-  const preset = importsCorePreset || importsCookbookPreset;
+  const preset = importsCorePreset;
   const decoratorsDisabled = /\bdecorators\s*:\s*false\b/.test(
     viteConfigContent,
   );

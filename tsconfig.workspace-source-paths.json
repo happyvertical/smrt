@@ -70,6 +70,18 @@
       "@happyvertical/smrt-analytics/ui": [
         "./packages/analytics/src/ui.ts"
       ],
+      "@happyvertical/smrt-android/auth": [
+        "./packages/smrt-android/src/auth.ts"
+      ],
+      "@happyvertical/smrt-android/media": [
+        "./packages/smrt-android/src/media.ts"
+      ],
+      "@happyvertical/smrt-android/updates": [
+        "./packages/smrt-android/src/updates.ts"
+      ],
+      "@happyvertical/smrt-android/uploads": [
+        "./packages/smrt-android/src/uploads.ts"
+      ],
       "@happyvertical/smrt-app-cli": [
         "./packages/app-cli/src/index.ts"
       ],
@@ -138,39 +150,6 @@
       ],
       "@happyvertical/smrt-app-runtime/windows-storage": [
         "./packages/app-runtime/src/windows-storage.ts"
-      ],
-      "@happyvertical/smrt-app-shell": [
-        "./packages/app-shell/src/lib/objects/index.ts"
-      ],
-      "@happyvertical/smrt-app-shell/embed": [
-        "./packages/app-shell/src/lib/server/embed.ts"
-      ],
-      "@happyvertical/smrt-app-shell/engine": [
-        "./packages/app-shell/src/engine/index.ts"
-      ],
-      "@happyvertical/smrt-app-shell/engine/worker": [
-        "./packages/app-shell/src/engine/app-worker.ts"
-      ],
-      "@happyvertical/smrt-app-shell/i18n/catalog": [
-        "./packages/app-shell/src/i18n/catalog.ts"
-      ],
-      "@happyvertical/smrt-app-shell/i18n/catalogs": [
-        "./packages/app-shell/src/i18n/catalogs.ts"
-      ],
-      "@happyvertical/smrt-app-shell/local-help": [
-        "./packages/app-shell/src/lib/server/local-help-provider.ts"
-      ],
-      "@happyvertical/smrt-app-shell/runner": [
-        "./packages/app-shell/src/runner/wire.ts"
-      ],
-      "@happyvertical/smrt-app-shell/shutdown": [
-        "./packages/app-shell/src/lib/server/shutdown.ts"
-      ],
-      "@happyvertical/smrt-app-shell/vault-backup": [
-        "./packages/app-shell/src/lib/server/vault-backup-host.ts"
-      ],
-      "@happyvertical/smrt-app-shell/worker-bundle-recipe": [
-        "./packages/app-shell/src/engine/worker-bundle-recipe.ts"
       ],
       "@happyvertical/smrt-approvals": [
         "./packages/approvals/src/index.ts"
@@ -430,9 +409,6 @@
       "@happyvertical/smrt-core/app-engine": [
         "./packages/core/src/app-engine.ts"
       ],
-      "@happyvertical/smrt-core/app-models": [
-        "./packages/core/src/app-models.ts"
-      ],
       "@happyvertical/smrt-core/backfills": [
         "./packages/core/src/backfills.ts"
       ],
@@ -447,9 +423,6 @@
       ],
       "@happyvertical/smrt-core/cookbook/engine": [
         "./packages/core/src/cookbook/engine.ts"
-      ],
-      "@happyvertical/smrt-core/cookbook/tools": [
-        "./packages/core/src/cookbook/tools.ts"
       ],
       "@happyvertical/smrt-core/filesystem": [
         "./packages/core/src/filesystem.ts"
@@ -721,9 +694,6 @@
       "@happyvertical/smrt-fields/svelte": [
         "./packages/fields/src/svelte/index.ts"
       ],
-      "@happyvertical/smrt-gnode": [
-        "./packages/gnode/src/index.ts"
-      ],
       "@happyvertical/smrt-harness": [
         "./packages/harness/src/index.ts"
       ],
@@ -900,6 +870,36 @@
       ],
       "@happyvertical/smrt-ledgers/i18n/catalogs": [
         "./packages/ledgers/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-linux": [
+        "./packages/smrt-linux/src/index.ts"
+      ],
+      "@happyvertical/smrt-linux/host": [
+        "./packages/smrt-linux/src/host.ts"
+      ],
+      "@happyvertical/smrt-linux/i18n/catalogs": [
+        "./packages/smrt-linux/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-linux/local-inference": [
+        "./packages/smrt-linux/src/local-inference.ts"
+      ],
+      "@happyvertical/smrt-linux/managed-inference": [
+        "./packages/smrt-linux/src/managed-inference.ts"
+      ],
+      "@happyvertical/smrt-macos": [
+        "./packages/smrt-macos/src/index.ts"
+      ],
+      "@happyvertical/smrt-macos/host": [
+        "./packages/smrt-macos/src/host.ts"
+      ],
+      "@happyvertical/smrt-macos/i18n/catalogs": [
+        "./packages/smrt-macos/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-macos/local-inference": [
+        "./packages/smrt-macos/src/local-inference.ts"
+      ],
+      "@happyvertical/smrt-macos/managed-inference": [
+        "./packages/smrt-macos/src/managed-inference.ts"
       ],
       "@happyvertical/smrt-manual": [
         "./packages/smrt-manual/src/index.ts"
@@ -1576,33 +1576,6 @@
       "@happyvertical/smrt-tags/utils": [
         "./packages/tags/src/utils.ts"
       ],
-      "@happyvertical/smrt-template-sveltekit/host/client": [
-        "./packages/template-sveltekit/host/client.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/generate": [
-        "./packages/template-sveltekit/host/generate.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/i18n": [
-        "./packages/template-sveltekit/host/i18n.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/plugin-mode": [
-        "./packages/template-sveltekit/host/plugin-mode.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/preferences": [
-        "./packages/template-sveltekit/host/preferences.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/server": [
-        "./packages/template-sveltekit/host/server.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/settings": [
-        "./packages/template-sveltekit/host/settings.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/sveltekit-client": [
-        "./packages/template-sveltekit/host/sveltekit-client.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/workbook": [
-        "./packages/template-sveltekit/host/workbook.ts"
-      ],
       "@happyvertical/smrt-template-sveltekit/i18n/catalog": [
         "./packages/template-sveltekit/src/i18n/catalog.ts"
       ],
@@ -1893,6 +1866,21 @@
       ],
       "@happyvertical/smrt-webhooks/svelte": [
         "./packages/webhooks/src/svelte/index.ts"
+      ],
+      "@happyvertical/smrt-windows": [
+        "./packages/smrt-windows/src/index.ts"
+      ],
+      "@happyvertical/smrt-windows/host": [
+        "./packages/smrt-windows/src/host.ts"
+      ],
+      "@happyvertical/smrt-windows/i18n/catalogs": [
+        "./packages/smrt-windows/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-windows/local-inference": [
+        "./packages/smrt-windows/src/local-inference.ts"
+      ],
+      "@happyvertical/smrt-windows/managed-inference": [
+        "./packages/smrt-windows/src/managed-inference.ts"
       ],
       "@happyvertical/smrt-workbench": [
         "./packages/smrt-workbench/src/index.ts"

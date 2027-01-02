@@ -62,10 +62,8 @@ interface Finding {
   area:
     | 'dependencies'
     | 'storage'
-    | 'api-shell'
     | 'manifest'
     | 'auth-tenancy'
-    | 'ui-shell'
     | 'duplicate-detection';
   code: string;
   title: string;
@@ -170,9 +168,7 @@ export async function reviewSmrtProject(
       ...findMissingHappyVerticalDependencies(packageContexts),
       ...findCustomManifestGeneration(sourceFiles, projectPath),
       ...findDirectStorageBypasses(sourceFiles, packageContexts, projectPath),
-      ...findCustomHttpShells(sourceFiles, packageContexts, projectPath),
       ...findLocalAuthTenancy(sourceFiles, packageContexts, projectPath),
-      ...findUiShellDrift(packageContexts, projectPath),
       ...findMissingManifestArtifacts(
         sourceFiles,
         packageContexts,
@@ -200,7 +196,7 @@ export async function reviewSmrtProject(
       duplicateDetection: duplicates.status,
       referenceChecks: [
         'Prefer SMRT scanner/runtime manifests over custom manifest builders.',
-        'Prefer SvelteKit plus @happyvertical/smrt-svelte for app shells.',
+        'Use one platform shell per app. The app chooses its UI and HTTP stack.',
         'Prefer @happyvertical/sql and @happyvertical/files/assets/content over direct durable node:fs storage.',
         'Prefer smrt-users, smrt-tenancy, and profile/audit packages over local static auth seams.',
       ],
@@ -427,71 +423,6 @@ function findDirectStorageBypasses(
   });
 }
 
-function findCustomHttpShells(
-  sourceFiles: SourceFile[],
-  packages: PackageContext[],
-  projectPath: string,
-): Finding[] {
-  const evidenceByPackage = new Map<PackageContext, Evidence[]>();
-
-  for (const pkg of packages) {
-    if (pkg.dependencies.has('@sveltejs/kit')) continue;
-
-    const routerDependencies = ['express', 'fastify', 'hono', 'koa'].filter(
-      (dep) => pkg.dependencies.has(dep),
-    );
-    if (routerDependencies.length === 0) continue;
-
-    appendEvidence(evidenceByPackage, pkg, {
-      filePath: relative(projectPath, pkg.packageJsonPath),
-      detail: `Declares custom router package(s): ${routerDependencies.join(', ')}.`,
-    });
-  }
-
-  for (const file of sourceFiles) {
-    const owner = findOwningPackage(file.path, packages);
-    if (owner.dependencies.has('@sveltejs/kit')) continue;
-
-    const usesNodeHttp =
-      /from\s+['"](?:node:http|http|node:https|https)['"]|createServer\s*\(/.test(
-        file.content,
-      );
-    if (!usesNodeHttp) continue;
-
-    appendEvidence(evidenceByPackage, owner, {
-      filePath: relative(projectPath, file.path),
-      line: lineNumber(file.content, 'createServer'),
-      detail:
-        'Custom HTTP routing found without the SvelteKit/SMRT app-shell dependency pattern.',
-    });
-  }
-
-  return Array.from(evidenceByPackage.entries()).map(([owner, evidence]) => ({
-    severity: 'medium',
-    area: 'api-shell',
-    code: 'custom-http-shell',
-    title: `${packageLabel(owner)} uses a custom HTTP shell`,
-    evidence,
-    recommendation:
-      'Compare the app shell against the Anytown/Ergot SvelteKit + SMRT shell pattern before adding custom HTTP infrastructure.',
-    suggestedIssueTitle: `Align ${packageLabel(owner)} app shell with SMRT/SvelteKit conventions`,
-  }));
-}
-
-function appendEvidence(
-  evidenceByPackage: Map<PackageContext, Evidence[]>,
-  pkg: PackageContext,
-  evidence: Evidence,
-): void {
-  const existing = evidenceByPackage.get(pkg);
-  if (existing) {
-    existing.push(evidence);
-    return;
-  }
-
-  evidenceByPackage.set(pkg, [evidence]);
-}
-
 function findLocalAuthTenancy(
   sourceFiles: SourceFile[],
   packages: PackageContext[],
@@ -529,43 +460,6 @@ function findLocalAuthTenancy(
         recommendation:
           'Add explicit adapters to smrt-users, smrt-tenancy, and profile/audit models or document why this local implementation is intentionally isolated.',
         suggestedIssueTitle: `Review auth and tenancy adapters in ${packageLabel(owner)}`,
-      },
-    ];
-  });
-}
-
-function findUiShellDrift(
-  packages: PackageContext[],
-  projectPath: string,
-): Finding[] {
-  return packages.flatMap((pkg) => {
-    const hasUiSource = pkg.sourceFiles.some((file) =>
-      file.path.endsWith('.svelte'),
-    );
-    const likelyUiPackage =
-      hasUiSource ||
-      /(?:web|ui|app|site|frontend)/i.test(packageLabel(pkg)) ||
-      pkg.dependencies.has('svelte') ||
-      pkg.dependencies.has('vite');
-    if (!likelyUiPackage) return [];
-    if (pkg.dependencies.has('@happyvertical/smrt-svelte')) return [];
-
-    return [
-      {
-        severity: 'low',
-        area: 'ui-shell',
-        code: 'missing-smrt-svelte-shell',
-        title: `${packageLabel(pkg)} looks like UI work without @happyvertical/smrt-svelte`,
-        evidence: [
-          {
-            filePath: relative(projectPath, pkg.packageJsonPath),
-            detail:
-              'UI-facing package does not declare @happyvertical/smrt-svelte.',
-          },
-        ],
-        recommendation:
-          'Use @happyvertical/smrt-svelte and the SvelteKit shell pattern for downstream app UI unless this package is intentionally framework-agnostic.',
-        suggestedIssueTitle: `Check SMRT Svelte shell alignment for ${packageLabel(pkg)}`,
       },
     ];
   });

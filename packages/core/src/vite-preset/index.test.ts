@@ -669,6 +669,18 @@ describe('smrt() Vite preset', () => {
   });
 
   describe('code-first cookbook isolation (#6623)', () => {
+    it('refuses obsolete Cookbook mode before honoring configured routes', async () => {
+      writeFileSync(
+        join(root, 'smrt.config.ts'),
+        "export default { consumer: { packages: ['@test/pkg'], routes: ['@test/pkg:Widget'] } };\n",
+      );
+      const legacyOptions = { projectRoot: root, cookbookExposure: true };
+      await expect(smrt(legacyOptions)).rejects.toThrow(
+        'cookbookExposure has been retired',
+      );
+      expect(existsSync(join(root, 'src/routes/api/widgets'))).toBe(false);
+    });
+
     it('builds local routes identically with or without smrt.cookbook.json on disk', async () => {
       const withoutCookbook = await smrt({
         projectRoot: root,
@@ -692,7 +704,13 @@ describe('smrt() Vite preset', () => {
           policies: [],
         }),
       );
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await expect(
+        smrt({
+          projectRoot: root,
+          packages: ['@test/pkg'],
+          requireExposure: true,
+        }),
+      ).rejects.toThrow('No hosted model exposure configured');
       const withCookbook = await smrt({
         projectRoot: root,
         packages: ['@test/pkg'],
@@ -702,7 +720,6 @@ describe('smrt() Vite preset', () => {
         existsSync(join(root, 'src/routes/api/items/[id]/+server.ts')),
       ).toBe(true);
       expect(existsSync(join(root, 'src/routes/api/widgets'))).toBe(false);
-      expect(warn).toHaveBeenCalled();
     });
   });
 

@@ -28,6 +28,17 @@ body:
       required: true
 
   - type: textarea
+    id: ownership
+    attributes:
+      label: Framework ownership
+      description: |
+        Why should SMRT own this contract instead of the application or its SDK?
+        Name the closest existing API and explain what an unrelated application can reuse without adopting your workflow.
+        See [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md).
+    validations:
+      required: true
+
+  - type: textarea
     id: solution
     attributes:
       label: Proposed Solution
@@ -86,7 +97,6 @@ body:
         - "@happyvertical/smrt-accounts"
         - "@happyvertical/smrt-profiles"
         - "@happyvertical/smrt-tags"
-        - "@happyvertical/smrt-gnode"
         - "New package"
         - "Multiple packages"
         - "Framework-wide"

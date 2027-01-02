@@ -1,7 +1,9 @@
 # @happyvertical/smrt-desktop
 
-The versioned sidecar manifest and the runtime bundler for smrt desktop
-apps. The bundler (`smrt desktop bundle`) writes the sidecar manifest; the Tauri
+Shared implementation for the [Windows](../smrt-windows/README.md),
+[macOS](../smrt-macos/README.md) and [Linux](../smrt-linux/README.md) targets.
+Apps choose their platform package. Build and bundle commands select it from
+`--target` or the host when omitted. The three peers share this runtime. The bundler (`smrt desktop bundle`) writes the sidecar manifest; the Tauri
 wrapper (`wrapper/`) reads it before launching the packaged executable. The
 root and bundler use only Node built-ins; the optional `./launcher` entry needs
 `@happyvertical/smrt-app-runtime` (a regular dependency).
@@ -10,13 +12,64 @@ Owner sign-in is app-runtime's loopback onboarding URL and `claimOwner()`, and
 local MCP credentials are app-runtime's token store (`openLocalMcpTokenStore`);
 this package does not duplicate either.
 
-## Tricia
+## Shell capabilities and local connections
 
-[`examples/tricia`](examples/tricia/README.md) is the desktop MVP product: the
-app shell (`packages/app-shell`) with the identity `Tricia`,
-`com.happyvertical.tricia`, built and bundled by the same script
-(`wrapper/scripts/build-desktop-app.mjs --app tricia`). Release and update home:
-GitHub Releases of `happyvertical/tricia`.
+At build time use the OS package to report the available surface. Pass its
+plain capability record to the shared client. All six desktop targets open
+the app's packaged UI through its local Node backend. A local app can also
+offer independently authenticated cloud services.
+
+```ts
+import { capabilities } from '@happyvertical/smrt-linux';
+import { resolveShellCapabilities } from '@happyvertical/smrt-web';
+
+const available = capabilities('x86_64-unknown-linux-gnu').shell;
+const local = resolveShellCapabilities({ preset: 'standalone' }, available);
+const both = resolveShellCapabilities(
+  { preset: 'local-and-cloud', hostedUI: false },
+  available,
+);
+```
+
+The second configuration permits a cloud service in the trusted packaged UI.
+It grants no access, performs no replication and never promotes remote pages.
+The only hosted window today is a separate [Apple silicon build](#cloud-window-apple-silicon-macos-14-or-later).
+Use its `cloudWindowShell` offer with the hosted preset. Other targets return
+`null` for that offer. The hosted page has no local execution privileges.
+Desktop cannot yet launch a packaged UI without Node or act as a paired
+phone. Serving a paired phone is a separate [host feature](#phone-access).
+A local database works without Internet. The `offline` flag additionally
+requires capture when the local backend cannot start.
+
+After [local owner onboarding](../app-runtime/README.md#desktop-owner-link),
+the **trusted server** can derive a connection for the signed-in tenant.
+The local single-user path requires no cloud identity or tenant picker.
+
+```ts
+import { readDesktopConnection } from '@happyvertical/smrt-linux/host';
+
+const admission = await readDesktopConnection({
+  runtime, appId, sourceRoot, sessionToken, contract: 'v1',
+});
+```
+
+Use the sidecar's app ID and source root, and the session token from the
+authenticated local request. Never pass these options to a page. An absent
+admission or a failed check must deny access. Bind a successful
+`admission.connection` to the shared client's `createShellConnections`.
+Repeat the server check in `authorize` for each selection and resume. Return
+the fresh `scope` and `expiresAt` with `target: 'local'` and the local service.
+Recheck the actor, tenant and operation in that service. Use `restore()` to
+enter a sole local tenant and `signOut` to revoke the credential.
+
+The connection ID follows the installation, principal and tenant across
+restarts and new ports. A session renewal retains that ID and changes the
+authorization handle. An unclaimed copy cannot impersonate the installation.
+No origin URL, filesystem path or bearer belongs in the handle.
+
+After building the desktop packages and `smrt-web`, run
+`node scripts/verify-packed-shell.mjs` here for the [consumer example](scripts/testing/shell.mjs)
+and an offline check of all six target contracts against a real SQLite owner.
 
 ## Generic example app
 
@@ -231,8 +284,8 @@ root and the token store). `issueToken` is a test seam, not for production use.
 
 ## Runtime bundler
 
-`smrt desktop bundle` (the Node-only `@happyvertical/smrt-desktop/bundler`
-entry, `runBundle(plan, seams)`) turns a built smrt app into the runtime half of
+`smrt desktop bundle` (or the target package's `runBundle(plan, seams)`)
+turns a built smrt app into the runtime half of
 a desktop bundle: a pinned Node binary for the Tauri `externalBin`, the
 adapter-node build, a pruned production `node_modules`, the MCP bridge, the
 two contract manifests above and a provenance report. It does not run the app
@@ -328,6 +381,71 @@ for existing callers, with its original `unverified` provenance:
   every bundle that will be released or signed. Packaging and signing (item 4)
   can also call `assertVerifiedNodePin(report)` on an existing report.
 
+#### Standalone Node for a worker
+
+If you already have a worker, replace direct imports of the internal bundler,
+target table and pin data with `acquireNodeRuntime` from the worker's target
+package. It needs no app manifest, installer, signing inputs or bundle seams.
+For example, package the runtime for an existing report generator:
+
+```js
+import { realpath } from 'node:fs/promises';
+import { join } from 'node:path';
+import { acquireNodeRuntime } from '@happyvertical/smrt-linux';
+
+const { executable, license, target, version, provenance } = await acquireNodeRuntime({
+  target: 'x86_64-unknown-linux-gnu',
+  version: '26.12.1',
+  outDir: join(await realpath('.'), 'report-worker-runtime'),
+});
+const acquisitionRecord = { target, version, ...provenance };
+```
+
+Choose a triple from the package's `supportedTargets`. Each of
+`@happyvertical/smrt-linux`, `@happyvertical/smrt-macos` and
+`@happyvertical/smrt-windows` accepts only its own targets. The call requires
+a verified release pin, rechecks the distribution SHA-256 on every use and
+checks the executable format and CPU. It publishes `node` (Windows
+`node.exe`) and `LICENSE` together by directory rename. The returned paths are
+absolute. Use an absent or empty output directory under an existing canonical
+parent, separate from the cache. A nonempty destination is preserved.
+
+Save `acquisitionRecord` in your application's audit log after the call
+succeeds. The following evidence is identical for fresh downloads and verified
+cache hits.
+
+- `pin` identifies the release checksum list by source URL, retrieval time
+  (`retrieved`), `shasumsSha256`, verification status (`gpg-verified`) and
+  `signerFingerprints`.
+- `distFile` and `archiveSha256` identify the verified distribution.
+  `binarySha256` covers the executable as acquired, before your own signing.
+- `licenseSource.distFile` and `licenseSource.archiveSha256` identify the
+  archive containing `LICENSE`. They match the distribution on Linux and
+  macOS. On Windows the distribution is a bare executable and the license
+  source is the corresponding Linux archive.
+
+Record any later signing, notarization and final artifact digest separately.
+The platform writes only the executable and license into the output directory.
+
+Pass an absolute `cacheDir` to override the desktop bundle cache. With
+`offline: true`, a missing file fails with `offline_cache_miss`. An invalid
+cached digest removes that entry and fails with `cache_tampered`. For Windows,
+cache both `<version>/win-<arch>-node.exe` and
+`<version>/node-v<version>-linux-<arch>.tar.gz`, with `arch` set to `x64` or
+`arm64`. The bare EXE contains no license file. The standalone operation reads
+only `LICENSE` from the separately verified archive of the same release and CPU.
+
+Copy [the report worker fixture](examples/standalone-node.mjs) into a consumer
+with all three target packages installed. Run
+`node standalone-node.mjs --check-only` to exercise refusals without a network
+or cache. Run `node standalone-node.mjs ./cache` to populate all six targets
+and compare acquisition evidence with offline results. Add `--offline` for
+cache-only use. The fixture checks archive and executable hashes, both Windows
+license sources and license contents, then removes its temporary outputs.
+After building the packages, maintainers can run
+`node scripts/verify-packed-inference.mjs --check-node-online` from this package
+to run the same checks on isolated tarball installs with an empty cache.
+
 #### Build-only archive transfer
 
 `createBundleSeams({ nodeArchiveTransfer })` lets a build tool provide an
@@ -364,8 +482,6 @@ in [#6359](https://github.com/happyvertical/smrt/pull/6359).
     app/package.json                         {name, version, private, type: "module"}
     app/build/**                             adapter-node output
     app/node_modules/**                      hoisted production dependencies, pruned
-    app/node_modules/@happyvertical/smrt-app-shell/worker-bundle/**
-                                             the app shell's split worker bundle (only with "workerBundle": true; see Worker bundle)
     bridge/smrt-mcp-bridge.mjs               the bridge, byte for byte as supplied
     licenses/node-LICENSE                    Node's LICENSE (macOS and Linux archives)
   tauri.bundle.json                          {"bundle": {"externalBin": ["binaries/<productId>-node"], "resources": {"resources/": "./"}}}
@@ -417,7 +533,6 @@ and out-of-grammar values are errors, and no error echoes a value):
   "features": { "default": ["ai-anthropic"], "custom": {} },
   "exclude": [],
   "maxSizeMB": 350,
-  "workerBundle": false,
   "nativeExceptions": [],
   "requiredNativePackages": {},
   "acknowledgedDynamicImports": [
@@ -511,8 +626,7 @@ owner enters a code. Backup also needs `vault`, and phone access away from home
 `exclude` (extra package patterns to drop), `nativeExceptions`
 (`{path, reason}` globs from the bundle's `resources` folder, such as
 `app/node_modules/x/lib/x*.node`; a matching foreign native is **deleted**, never
-shipped, and recorded in the report), `maxSizeMB` (MiB)
-and `workerBundle` (boolean, default `false`; see Worker bundle) are optional.
+shipped, and recorded in the report), and `maxSizeMB` (MiB) are optional.
 
 Use `requiredNativePackages` to declare the prebuilt Node addons the product
 loads on a particular desktop target. Each key is a supported target triple.
@@ -750,8 +864,8 @@ bundler warns.
 Identical inputs (lockfile, configuration, Node pin, pnpm version, build tree,
 bridge file) give a byte-identical `binaries/`, `resources/`,
 `bundle-files.sha256` and `bundle-report.json`. The report has no timestamp or
-absolute path; `host`, `measurements` and `workerBundle.gzipBytes` are the
-only machine-specific members. Every modification time is `SOURCE_DATE_EPOCH` (default 1980-01-01).
+absolute path. `host` and `measurements` can vary by machine. Old v1 reports
+can also carry a machine-specific compressed worker size. Every modification time is `SOURCE_DATE_EPOCH` (default 1980-01-01).
 File lists are sorted by UTF-16 code unit order whatever the OS. The report
 schema is closed (`parseBundleReport` rejects unknown keys, duplicates,
 unsorted lists and bad hashes). The build output itself is only as
@@ -763,12 +877,12 @@ deterministic as the app build; its hash is recorded, not rebuilt.
 | --- | --- | --- |
 | 0 | ok | bundle published, every check green |
 | 1 | `internal` | a bug; the message never carries a path or a secret |
-| 2 | `usage` | bad flag, unsupported target, unpinned Node version, `--measure` for a cross target, `workerBundle` without the build tooling's esbuild |
+| 2 | `usage` | bad flag, unsupported target, unpinned Node version, `--measure` for a cross target |
 | 3 | `invalid_input` | missing app files, bad configuration, a non-registry dependency, a pnpmfile, config dependency or a `pnpm-workspace.yaml` key outside the allowlist, no `--bridge`, `--out` not empty |
 | 4 | `provenance` | Node checksum mismatch, redirect or HTTP error from nodejs.org, lockfile drift, integrity failure, an unverified Node pin under `--require-verified-pins` |
-| 5 | `verification` | wrong-architecture native, symlink, secret, removed package imported, a process left running after `--measure`, a relative import whose target is not in the bundle, install script, `gypfile` or `binding.gyp` without a prebuilt addon for the target, manifests that do not round-trip, a worker bundle that holds anything but JavaScript and its manifest |
-| 6 | `budget` | `--max-size` exceeded, the worker bundle above its 32 MiB ceiling |
-| 7 | `child_failed` | pnpm failed, the measured start did not answer its health route, esbuild failed on the worker bundle |
+| 5 | `verification` | wrong-architecture native, symlink, secret, removed package imported, a process left running after `--measure`, a relative import whose target is not in the bundle, install script, `gypfile` or `binding.gyp` without a prebuilt addon for the target, manifests that do not round-trip |
+| 6 | `budget` | `--max-size` exceeded |
+| 7 | `child_failed` | pnpm failed, the measured start did not answer its health route |
 | 8 | `io` | a file operation failed |
 
 `bundleExitCode(error)` is the single mapping; errors carry a closed `code`, a
@@ -796,86 +910,13 @@ yourself and commit it, with `esbuild --bundle --platform=node --format=esm`
 over `@happyvertical/smrt-app-cli/dist/bin/smrt-mcp-bridge.js` and a
 `--banner:js` that defines `require` from `node:module`'s `createRequire`.
 
-### Worker bundle
+### App-owned worker builds
 
-With `"workerBundle": true` in `smrt-desktop.json` (default `false`), the
-`worker_bundle` stage builds `@happyvertical/smrt-app-shell`'s split worker
-bundle (smrt#6349) and the sidecar manifest sets
-`SMRT_APP_SHELL_WORKER=auto`, so the app shell boots each app worker from
-about 230 bundled files instead of about 500 modules (faster boot, smaller
-worker heap), and falls back to the source worker, with a logged and reported
-reason, when the bundle does not validate.
-
-- **Where and when.** It runs after `prune_copy` and before `scan`, over the
-  pruned, locked install, and writes into the app shell package's own
-  `worker-bundle/` (beside `dist/`), so the externals (`libsql` and its
-  prebuilt, QuickJS and PGlite wasm, the lazy optional peers) resolve from the
-  same tree the source worker uses. Packages a feature removed are passed as
-  externals too, and a bare import that resolves to nothing installed stays an
-  import, as it does for the source worker. The files are plain JavaScript
-  plus `manifest.json`, so `natives` finds nothing new and signing and
-  notarization are unchanged; they are in `bundle-files.sha256`, the report and
-  the signed tree. Nothing is generated at first run.
-- **One recipe.** esbuild's options and the manifest writer come from the
-  staged app shell's `@happyvertical/smrt-app-shell/worker-bundle-recipe`
-  (the same module `tools/bundle-worker.mjs` uses), so the bundle matches the
-  version that ships. It is the one module of the installed tree this stage
-  lets run on the build host. A static check refuses it when it imports
-  anything but Node built-ins (`worker_bundle_recipe_not_self_contained`); that
-  limits what it can import, not what its code does, so it is trusted as code
-  of the locked, registry-installed app shell package, like any package the
-  build host runs.
-- **esbuild.** The pinned esbuild comes from the build tooling:
-  `@happyvertical/smrt-cli` depends on it and hands it to the bundler
-  (`createBundleSeams({ loadEsbuild })`). smrt-desktop never depends on esbuild,
-  so it is never in an app's `--prod` tree; without it the stage fails with
-  `worker_bundle_tool_missing` (exit 2). esbuild runs with the package
-  directory as its working directory, so no staging path reaches the output
-  and the same lockfile gives the same bytes.
-- **Checks.** The output may hold only `.js` files and `manifest.json`, and the
-  manifest must name exactly those files, the staged app shell version and the
-  digest of the compiled worker (`worker_bundle_invalid_output`). Above 32 MiB
-  it fails (`worker_bundle_too_large`, exit 6). Its entry is an extra
-  load-time root of the import scan, so a feature that removes one of its
-  externals fails the bundle; every other file of it is scanned as lazily
-  loaded (a chunk no import the scanner sees reaches still ships), up to the
-  ceiling, and none is ever listed as unscanned (`worker_bundle_unscanned`). The app shell
-  declares its intended lazy loads in `smrtDesktop.lazyImports`
-  (`@duckdb/node-api`, `@mlc-ai/web-llm`, `oxc-transform`, `tsx`), so the app
-  shell's own lazy loads need no product entry. A lazy `import()` of a removed
-  package inside a bundled chunk is attributed to the
-  packages whose source made it, from esbuild's own metafile (one record per
-  occurrence: the bundled source file, the output file and the specifier as the
-  chunk carries it), not to the app shell. A product's existing
-  `acknowledgedDynamicImports` (for example
-  `{from: "@happyvertical/ai", specifier: "openai"}`) and a first-party
-  package's own `smrtDesktop.lazyImports` therefore keep working with
-  `workerBundle` on. Every package that recorded the load must be approved
-  (one package's approval never covers another's). Only `import()` is
-  attributed. A load esbuild did not record for that chunk, a chunk holding
-  more such loads than esbuild recorded, a `require()` or `*.resolve()` of a
-  removed package, a static load, or a seam that reports no records is judged
-  as before: it fails with `dynamic_import_unacknowledged` (or
-  `removed_package_imported`) unless the product lists
-  `{from: "@happyvertical/smrt-app-shell", specifier}` for it or the app shell
-  declares it in `smrtDesktop.lazyImports`.
-- **Report.** `workerBundle: { path, files, bytes, gzipBytes, digest,
-  esbuildVersion }`: `gzipBytes` (level 9, file by file) is the size the
-  installer and the updater grow by; `digest` is the SHA-256 of the
-  directory's own `sha256  path` list. `gzipBytes` comes from the bundler's
-  Node zlib, so like `host` it can differ between machines; every other
-  member is deterministic.
-- **Launch smoke.** When the sidecar manifest sets `SMRT_APP_SHELL_WORKER=auto`,
-  `wrapper/scripts/launch-smoke.mjs` reads `workerMode` from the health body
-  and fails unless it is `mode=bundle`, so a fallback on any target fails CI;
-  the `--sidecar-only` report records `workerMode: "bundle"` per run. Only the
-  app shell's health route reports `workerMode`. A product whose default host
-  is not the shell (its default profile serves another host, such as a
-  cookbook) reports nothing, so the smoke starts the packaged shell on its own
-  (the bundle's `@happyvertical/smrt-app-shell/embed` handler on a loopback
-  port, under the packaged runtime and an owned scratch data directory) and
-  judges that health body the same way; a shell that cannot be started fails
-  the smoke. `--probe-shell` runs that probe even when the host reports.
+Compile workers with the application and include them in its adapter-node
+output or declared runtime files. Remove the former `workerBundle` product
+option when updating to the peer desktop targets. Exercise worker startup,
+fallback and app-specific operations in the product's smoke tests. The shared
+smoke launches the supplied application and checks its desktop contract.
 
 ### Threat model and closing tests
 
@@ -884,17 +925,17 @@ reason, when the bundle does not validate.
 | B1 | Node binary provenance: tampered download, redirect, poisoned cache, wrong version or architecture, a pin that was never checked against the release signature | committed SHA-256 pins (produced by `scripts/update-node-pins.mjs`), constant HTTPS URL, redirects refused, size caps, hash on every use including cache hits; per-pin provenance recorded in the report, a loud warning for an unverified pin and a hard refusal under `--require-verified-pins` | `fails the suite when a pin says gpg-verified without its evidence`; `keeps the unverified pins to the one known, tracked entry`; `refuses the release and signing path while the pin is unverified, before any work`; `refuses a pin that claims gpg verification without its evidence`; `records the provenance of the pin it used and warns loudly while that pin is unverified`; `rejects a Node archive whose sha256 differs from the pin`; `re-verifies a cached archive and refuses a poisoned cache entry`; `refuses an unpinned Node version before any network or file access`; `refuses any redirect from the dist host`; `aborts a download larger than the cap`; `refuses to run with TLS verification disabled`; `rejects a Node binary built for another architecture` |
 | B2 | Archive extraction: tar slip, link members, pax overrides, bombs | one-member reader, output name is ours, header checksums, gzip and member caps | `extracts only the named member and writes nothing else`; `rejects a symlink or hardlink member with the wanted name`; `ignores ../ and absolute member names (they never match)`; `stops a gzip bomb at the expansion cap`; `rejects a header with a bad checksum`; `honours a pax path record for the Node member` |
 | B3 | npm integrity, lockfile drift, dependency confusion | `--frozen-lockfile`, only registry specifiers and resolutions, lockfile and manifest hashes recorded, failure output never echoed | `builds the exact pnpm argv for each target`; `rejects link:, file:, git and tarball production dependencies`; `rejects production dependencies that are not registry packages`; `rejects a lockfile package resolved from a tarball URL or git`; `records lockfile and package.json hashes`; `classifies a failed install by its output without echoing it`; `fails when package.json drifts from the lockfile` (opt-in end to end) |
-| B4 | Code running on the build host during the install: lifecycle scripts, pnpm hooks, a different pnpm | scripts never run (host or cross), staged manifest has no scripts, `packageManager` or `devEngines`, `--ignore-pnpmfile` and `pm-on-fail=ignore`, `pnpmfile`/`globalPnpmfile`/`configDependencies` and every other `pnpm-workspace.yaml` key outside the allowlist fail the bundle, a workspace file in the install and probe directories stops pnpm reading an ancestor's, only registry lines of `.npmrc` are staged (none with `${...}`), side-effects cache off, install-script, `gypfile` and root `binding.gyp` packages without a prebuilt addon for the target fail outside the closed build-step exceptions (the addon is looked for in what survives pruning, so one for another platform does not count); the `worker_bundle` stage runs esbuild from the build tooling (never from the staged tree) and loads only the staged app shell's recipe module, whose imports are limited to Node built-ins (a static import check; it does not confine what that code does, it is trusted as the locked app shell package's own code) | `never passes a flag that enables scripts for any target`; `never runs scripts: the staged package.json has none and argv is the frozen form`; `always ignores pnpmfile hooks and never lets pnpm switch versions`; `removes packageManager and devEngines so pnpm cannot switch to another version`; `probes the version from a bare directory outside the install directory`; `gives the install and the version probe their own workspace file when the app has none`; `ignores pnpm configuration in an ancestor of --out` (opt-in end to end); `refuses the path, TLS or network key %s and reports only its name`; `fails closed on %s`; `refuses the non-registry specifier %s under overrides and catalogs`; `drops a registry URL that expands an environment variable`; `fails on pnpmfile, global-pnpmfile and config-dependencies keys without echoing values`; `stages only registry and boolean lines of .npmrc and records their hash`; `fails on a registry that is plain http to a remote host, without echoing the URL`; `accepts https registries and plain http only for a loopback host`; `fails a package with an install script and no prebuilt binary`; `fails a package whose only addon is for another platform (checked after pruning)`; `accepts a package whose prebuilds include the target next to foreign ones`; `fails a package that builds only from a root binding.gyp`; `accepts a binding.gyp package that ships a prebuilt addon for the target, and ignores one in a removed package`; `allows the closed list of harmless postinstall packages`; `allows the audited Sentry CLI postinstall for the published JS entrypoint`; `starts a bundled server importing Sentry SvelteKit` (opt-in end to end); `refuses a worker bundle recipe that imports anything but Node built-ins`; `needs esbuild from the build tooling`; `never ships esbuild: smrt-desktop does not depend on it and the staged --prod tree holds none` |
+| B4 | Code running on the build host during the install: lifecycle scripts, pnpm hooks, a different pnpm | scripts never run (host or cross), staged manifest has no scripts, `packageManager` or `devEngines`, `--ignore-pnpmfile` and `pm-on-fail=ignore`, `pnpmfile`/`globalPnpmfile`/`configDependencies` and every other `pnpm-workspace.yaml` key outside the allowlist fail the bundle, a workspace file in the install and probe directories stops pnpm reading an ancestor's, only registry lines of `.npmrc` are staged (none with `${...}`), side-effects cache off, install-script, `gypfile` and root `binding.gyp` packages without a prebuilt addon for the target fail outside the closed build-step exceptions (the addon is looked for in what survives pruning, so one for another platform does not count) | `never passes a flag that enables scripts for any target`; `never runs scripts: the staged package.json has none and argv is the frozen form`; `always ignores pnpmfile hooks and never lets pnpm switch versions`; `removes packageManager and devEngines so pnpm cannot switch to another version`; `probes the version from a bare directory outside the install directory`; `gives the install and the version probe their own workspace file when the app has none`; `ignores pnpm configuration in an ancestor of --out` (opt-in end to end); `refuses the path, TLS or network key %s and reports only its name`; `fails closed on %s`; `refuses the non-registry specifier %s under overrides and catalogs`; `drops a registry URL that expands an environment variable`; `fails on pnpmfile, global-pnpmfile and config-dependencies keys without echoing values`; `stages only registry and boolean lines of .npmrc and records their hash`; `fails on a registry that is plain http to a remote host, without echoing the URL`; `accepts https registries and plain http only for a loopback host`; `fails a package with an install script and no prebuilt binary`; `fails a package whose only addon is for another platform (checked after pruning)`; `accepts a package whose prebuilds include the target next to foreign ones`; `fails a package that builds only from a root binding.gyp`; `accepts a binding.gyp package that ships a prebuilt addon for the target, and ignores one in a removed package`; `allows the closed list of harmless postinstall packages`; `allows the audited Sentry CLI postinstall for the published JS entrypoint`; `starts a bundled server importing Sentry SvelteKit` (opt-in end to end) |
 | B5 | Path traversal and symlink escape while copying | lstat walk, `O_NOFOLLOW` open with identity check, validated segments, `O_EXCL` writes, real containment | `rejects a build directory outside the application`; `rejects a symlink anywhere in the tree without following it`; `rejects FIFOs and, under policy, skips them`; `refuses a file replaced by a different inode between lstat and open`; `refuses a file swapped for a symlink after the walk (O_NOFOLLOW)`; `refuses an ancestor swapped for a symlink during the walk`; `refuses a file opened through a symlinked ancestor even if its identity matches`; `refuses to write through anything already at the destination` |
 | B6 | TOCTOU on the output directory, and `--force` deleting something that is not a bundle | private staging next to the output, single `rename`; an existing output must be empty, or with `--force` empty or the output of an earlier bundle run (checked when planning and again on the directory after it is moved aside), and only then is it deleted | `replaces an empty output directory but refuses a non-empty one`; `refuses an output that is a symlink or a file`; `publishes by rename and leaves no staging behind`; `moves a previous bundle aside before deleting it when replacing`; `refuses a directory holding unrelated files and leaves it untouched`; `refuses a bundle layout whose report does not parse, or with extra names`; `refuses a bundle-shaped directory with no report and one whose parts are links`; `refuses a symlink at the output`; `accepts an empty directory and a real earlier bundle`; `checks again after moving the directory aside and puts it back`; `refuses --force on a directory that holds unrelated files`; `refuses a non-empty output directory that appears before publishing`; `removes staging and leaves the output untouched when the build fails` |
-| B7 | Missing required addons and wrong-architecture or wrong-libc binaries | header parsers over every file by magic bytes, extension rule, libc from the ELF interpreter and `DT_NEEDED` (musl includes the unversioned `libc.so`; an addon naming no recognised libc and a library outside the glibc-companion list is `unknown` and refused), exceptions delete; each declared required package retains a verified addon for the target; the worker bundle may hold only `.js` files and its manifest, so it adds no native file | `accepts thin arm64 and x86_64 addons (MH_BUNDLE and MH_DYLIB)`; `rejects a fat header whose slice header disagrees`; `rejects a Java class file mistaken for fat Mach-O`; `rejects a musl addon on a gnu target (DT_NEEDED)`; `rejects a musl addon that needs the unversioned libc.so on a gnu target`; `fails closed on an addon whose needed libraries name no recognised libc`; `keeps accepting addons that need only glibc companions or the GCC runtime`; `rejects PE32 (even with an x64 machine) and ARM64EC DLLs`; `rejects a .node file that is not a native binary`; `returns a fixed reason for every prefix of every sample`; `rejects a native binary for another architecture`; `refuses a worker bundle holding anything but JavaScript and its manifest` |
+| B7 | Missing required addons and wrong-architecture or wrong-libc binaries | header parsers over every file by magic bytes, extension rule, libc from the ELF interpreter and `DT_NEEDED` (musl includes the unversioned `libc.so`; an addon naming no recognised libc and a library outside the glibc-companion list is `unknown` and refused), exceptions delete; each declared required package retains a verified addon for the target | `accepts thin arm64 and x86_64 addons (MH_BUNDLE and MH_DYLIB)`; `rejects a fat header whose slice header disagrees`; `rejects a Java class file mistaken for fat Mach-O`; `rejects a musl addon on a gnu target (DT_NEEDED)`; `rejects a musl addon that needs the unversioned libc.so on a gnu target`; `fails closed on an addon whose needed libraries name no recognised libc`; `keeps accepting addons that need only glibc companions or the GCC runtime`; `rejects PE32 (even with an x64 machine) and ARM64EC DLLs`; `rejects a .node file that is not a native binary`; `returns a fixed reason for every prefix of every sample`; `rejects a native binary for another architecture` |
 | B8 | A `.node` that is a symlink or shares an inode with the store | links refused in source and output, outputs are fresh copies, natives need `nlink` 1 | `fails symlinks, special files and hardlinked natives`; `refuses hard-linked files by default and copies them as independent files when allowed` |
 | B9 | Secrets in the bundle | deny-list fails the bundle, content scan of the build, maps dropped, only registry lines of `.npmrc` reach staging (no credentials) | `fails when the build output contains a .env file`; `fails on a private key in the build output`; `fails on a .smrt data directory inside the build`; `finds the OpenAI, Google, npm and Stripe token shapes and reports only ids`; `does not flag ordinary code or look-alikes`; `never copies the app .npmrc into the output`; `drops source maps unless asked`; `keeps a canary token out of the output, the report and the child environment` |
 | B10 | Build-host environment leaking into children | child environment allowlist, forced `npm_config_ignore_scripts`, `NODE_OPTIONS`/`npm_config_*`/`LD_*` dropped | `passes only allowlisted environment names to pnpm`; `drops NODE_OPTIONS and npm_config_* from the child environment`; `forces ignore-scripts in the child environment`; `never leaks a canary token, whatever the variable name` |
 | B11 | Environment and option injection into the sidecar at run time | the manifest empties `NODE_OPTIONS` and `NODE_PATH`; the product configuration may pass Node only the allowlisted `--max-old-space-size=<n>`, before a script that must be `.js`, `.mjs` or `.cjs` | `writes a sidecar manifest that neutralises NODE_OPTIONS and NODE_PATH`; `documents the one flag a product may set, exactly and only before the script`; `rejects NODE_OPTIONS-style smuggling through the arguments`; `rejects the -- terminator wherever it stands`; `needs a script, and no argument may be empty or non-text` |
-| B12 | Manifest reproducibility and validity, and a measured app altering the bundle's own metadata | canonical serializers, re-parsed with the contract parsers, byte round trip, cross-check, no timestamps; `tauri.bundle.json` and the file list are written after the measured start and the output root is checked afterwards; the measured process group and its descendants are stopped and verified gone before the digests are re-checked (POSIX); the worker bundle is built with the package as esbuild's working directory (no staging path in the output), its manifest is checked against its files, it is in the file list and the report, and it has a size ceiling | `writes manifests the contract parsers accept and that round-trip byte for byte`; `produces identical files and report for identical inputs`; `orders the file list independently of readdir order`; `sets every modification time to the epoch floor or SOURCE_DATE_EPOCH`; `writes tauri.bundle.json and the file list only after the measured start`; `fails when the measured start plants or changes a file in the bundle root`; `does not take the exit of the child for the end of its group`; `fails the bundle when a process is still running after SIGKILL`; `leaves no grandchild running, grouped or detached`; `leaves no grandchild running even when everything ignores SIGTERM`; `kills the sidecar, its group and a detached grandchild on %s, and the CLI still exits %i`; `builds the worker bundle into the app shell package and lists it in the file list and report`; `refuses a worker bundle whose manifest does not match its files`; `refuses a worker bundle above its size ceiling`; `reports a failed esbuild run with fixed text` |
+| B12 | Manifest reproducibility and validity, and a measured app altering the bundle's own metadata | canonical serializers, re-parsed with the contract parsers, byte round trip, cross-check, no timestamps; `tauri.bundle.json` and the file list are written after the measured start and the output root is checked afterwards; the measured process group and its descendants are stopped and verified gone before the digests are re-checked (POSIX) | `writes manifests the contract parsers accept and that round-trip byte for byte`; `produces identical files and report for identical inputs`; `orders the file list independently of readdir order`; `sets every modification time to the epoch floor or SOURCE_DATE_EPOCH`; `writes tauri.bundle.json and the file list only after the measured start`; `fails when the measured start plants or changes a file in the bundle root`; `does not take the exit of the child for the end of its group`; `fails the bundle when a process is still running after SIGKILL`; `leaves no grandchild running, grouped or detached`; `leaves no grandchild running even when everything ignores SIGTERM`; `kills the sidecar, its group and a detached grandchild on %s, and the CLI still exits %i` |
 | B13 | Bridge not self-contained, swapped or a link | verified regular file, size cap, imports limited to built-ins, hash recorded | `rejects a bridge bundle that imports a bare package`; `rejects a bridge that is a symlink`; `records the bridge sha256 and byte count` |
-| B14 | A removed package, or a file pruning removed, is still needed (availability) | reachability scan, relative imports checked against the pruned tree, files reached modules refer to protected from pruning, acknowledgements recorded, host start (a bundle built without `--measure` has no runtime check); the worker bundle's entry is an extra load-time root, scanned up to its own ceiling, and only the app shell's declared `lazyImports` are accepted without a product entry | `fails when a reached file imports a relative path that is not in the bundle`; `fails on a missing relative import in the application build, and lets a lazy one be acknowledged`; `keeps a file a reached module imports from a directory that pruning removes by name`; `keeps data files a reached module reads by a literal path, and still prunes docs nobody names`; `does not let a reference to a package root keep its tests, docs and fixtures, so a fixture key is pruned instead of failing the bundle`; `keeps everything under an explicit asset directory a reached module names`; `records what the import scan covered, including bare imports that resolved to nothing`; `fails when the build statically imports a removed package`; `requires acknowledgement for a dynamic import of a removed package`; `ignores a build-time file of a kept package that nothing loads`; `bundles, verifies and measures a fixture app for the host triple` (opt-in end to end); `fails when a feature removes a package the worker bundle imports at load time`; `accepts the lazy imports the app shell declares, and only those`; `scans a worker bundle file above the default 8 MiB scan cap instead of listing it as unscanned` |
+| B14 | A removed package, or a file pruning removed, is still needed (availability) | reachability scan, relative imports checked against the pruned tree, files reached modules refer to protected from pruning, acknowledgements recorded, host start (a bundle built without `--measure` has no runtime check) | `fails when a reached file imports a relative path that is not in the bundle`; `fails on a missing relative import in the application build, and lets a lazy one be acknowledged`; `keeps a file a reached module imports from a directory that pruning removes by name`; `keeps data files a reached module reads by a literal path, and still prunes docs nobody names`; `does not let a reference to a package root keep its tests, docs and fixtures, so a fixture key is pruned instead of failing the bundle`; `keeps everything under an explicit asset directory a reached module names`; `records what the import scan covered, including bare imports that resolved to nothing`; `fails when the build statically imports a removed package`; `requires acknowledgement for a dynamic import of a removed package`; `ignores a build-time file of a kept package that nothing loads`; `bundles, verifies and measures a fixture app for the host triple` (opt-in end to end) |
 
 The tests live in `src/bundler/*.test.ts`; the end-to-end file is skipped
 unless `SMRT_DESKTOP_BUNDLE_E2E=1` (it needs network, pnpm and nodejs.org).
@@ -1095,10 +1136,9 @@ An app with a native addon needs that addon built for Windows ARM64. When a
 package ships only another CPU's addon, `smrt desktop bundle` stops at `natives`
 (exit 5, `wrong_machine`) and names the file. If the product needs a separate
 ARM64 binding package, declare it in `requiredNativePackages` to also catch
-its absence. App Shell uses Node's built-in SQLite for its app database on
-Windows ARM64, so that database has no LibSQL binding requirement there.
-The Tricia product declares `@libsql/win32-x64-msvc` for its Windows x64
-`x86_64-pc-windows-gnu` bundle, where App Shell opens its database with LibSQL.
+its absence. Node's built-in SQLite needs no separate addon. A product that
+uses LibSQL on Windows x64 can declare `@libsql/win32-x64-msvc` for the
+`x86_64-pc-windows-gnu` bundle.
 
 The app is a standalone pnpm project: its own `package.json` and
 `pnpm-lock.yaml`, not a member of a workspace (the bundler installs production
@@ -1106,8 +1146,9 @@ dependencies from that lockfile). In a repository that has a workspace, give the
 app directory its own `pnpm-workspace.yaml` (a standalone one; the keys the
 bundler accepts are under "What the install takes from the app") and its own
 lockfile, and leave it out of the root's `packages`. It depends on
-`@happyvertical/smrt-cli` (provides `smrt`), `@happyvertical/smrt-desktop` and
-`@happyvertical/smrt-app-cli` (the bridge). It has a health route and, for the
+`@happyvertical/smrt-cli` for `smrt` and `@happyvertical/smrt-app-cli` for the
+bridge. Install a target package directly if your app imports its build or
+native host API. It has a health route and, for the
 owner sign-in, `sidecar.ownerClaimRoute` mounted with app-runtime's
 `createOwnerLinkHandler` (see `examples/generic-app/overlay`). The SvelteKit
 template's `.gitignore` ignores `src/routes/api/**/+server.ts`; apps scaffolded
@@ -1124,8 +1165,8 @@ route is silently left out of the commit.
 3. `smrt desktop build --app . --bundle <bundle> --target <triple> --out
    <installer dir> [--smoke] [--json]`.
 
-`smrt desktop build` (CLI in `packages/cli`, logic in
-`@happyvertical/smrt-desktop/builder`) verifies the bundle (report, target,
+`smrt desktop build` uses the selected target's installer policy and verifies
+the bundle (report, target,
 product identity, `tauri.bundle.json` shape, every digest, no unlisted file or
 symlink), refuses a wrapper whose `Cargo.toml` or `Cargo.lock` version differs
 from the package version (`wrapper_version_drift`), copies the packaged wrapper
@@ -1257,13 +1298,12 @@ stops with a conflict and both data directories are preserved.
 
 ### Phone access
 
-The wrapper starts the sidecar on loopback only. An app on
-`@happyvertical/smrt-app-shell` needs no code of its own: the shell starts
-phone access once the owner turns it on, using the Node-only
-`@happyvertical/smrt-desktop/lan`, and takes the relay from
-[`relay`](#product-configuration-smrt-desktopjson) in `smrt-desktop.json`.
-Any other host calls the library itself, from its own sidecar entry
-(`sidecar.args`, for example `["app/server.js"]`):
+The wrapper starts the sidecar on loopback only. An app can start phone
+access when its owner enables it, using the Node-only
+`@happyvertical/smrt-desktop/lan` library from its own sidecar entry
+(`sidecar.args`, for example `["app/server.js"]`). Configure the relay,
+if used, through [`relay`](#product-configuration-smrt-desktopjson) in
+`smrt-desktop.json`.
 
 ```js
 // server.js, beside build/
@@ -1520,7 +1560,8 @@ names the loopback `ORIGIN`, so a check of the host name alone proves nothing.
   A phone showing pages forgets the computer only on that header, so a 401 of
   one page never unpairs it.
 
-**A list to start from.** For the app shell (`@happyvertical/smrt-app-shell`):
+This allowlist is an example for a local app with attention, approval and
+report routes. Use the paths your app exposes to paired phones.
 
 ```js
 [
@@ -1650,13 +1691,13 @@ protocol, threats and what a relay can still see are in the
 
 ### Idle sleep, folder picker and wrapper exit
 
-`@happyvertical/smrt-desktop/host` is the sidecar's access to native features
-of the wrapper that started it. It is Node-only and opt-in: the app calls it
-from its own sidecar entry.
+`@happyvertical/smrt-macos/host` (or the matching Linux or Windows entry)
+gives the sidecar access to native features of the wrapper that started it.
+Opt in from the app's Node sidecar entry.
 
 ```js
 // start.js: the first thing it does, on the main thread
-import { connectDesktopHost } from '@happyvertical/smrt-desktop/host';
+import { connectDesktopHost } from '@happyvertical/smrt-macos/host';
 
 const host = connectDesktopHost({ onHostExit: () => stop(0) });
 ```
@@ -1679,7 +1720,7 @@ same closed pipe and the forced step is `taskkill /T /F`; that path has no
 recorded run.
 
 **Idle sleep.** `host.acquireIdleSleep` is the `acquire` that
-`withIdleSleepInhibition` (`@happyvertical/smrt-desktop/local-llama`) takes:
+`withIdleSleepInhibition` (`@happyvertical/smrt-macos/managed-inference`) takes:
 
 ```js
 const release = await host.acquireIdleSleep(); // rejects if it cannot
@@ -1737,8 +1778,9 @@ the owner session. Do not give a child process the sidecar's stdin
 
 `.github/workflows/desktop-consumer-build.yml` is a `workflow_call` workflow
 for a consuming repository (consumer apps call it). It
-resolves the desktop scripts from the caller's installed
-`@happyvertical/smrt-desktop`.
+resolves the desktop scripts through the target packages in the caller's
+installed CLI dependencies. Match the workflow pin to a CLI version that
+includes the desktop target packages.
 
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
@@ -1942,10 +1984,8 @@ preflight refuses until each exists (nothing is defaulted or generated):
 
 Proven from a repository outside this one (smrt#4965): the unsigned build and
 launch smoke on macOS arm64 and Linux x64, on a pull request with no secrets,
-and the release jobs skipped when `release` is off. Tricia’s unsigned
-consumer workflow also passed on Windows x64 with smrt 0.79.5, built with MSVC;
-this workflow has not run with MinGW. The ARM64 Linux release leg still needs
-hosted-runner qualification.
+and the release jobs skipped when `release` is off. The Windows MinGW and
+ARM64 Linux release legs still need hosted-runner qualification.
 
 Not proven by a real run: that environment secrets reach the called jobs as
 written, the environment check's `actions: read` token permission (it fails
@@ -2088,6 +2128,39 @@ retry instructions. Open/preview/Save never approves or sends application data.
 [Managed llama.cpp](agents/managed-llama.md) documents the optional Qwen4 pack,
 the pinned runtime, the fit estimate, and sidecar integration.
 
+### Managed inference migration
+
+**Release notes for #6768.** Apps upgrading from 0.83.1 can replace the direct
+desktop dependency for managed inference with their OS package. Use
+`@happyvertical/smrt-macos`, `@happyvertical/smrt-linux` or
+`@happyvertical/smrt-windows`. The table gives subpaths relative to the old
+shared package and the new target package.
+
+| Previous subpath | Public target subpath | Imports |
+| --- | --- | --- |
+| `/local-inference` | `/local-inference` (browser-safe) | `LocalInferenceReadiness`, `ManagedLocalInferenceAvailability`, request, reply and error contracts |
+| `/model-bank` | `/managed-inference` (Node) | `createModelBank`, `ModelBankOptions`, `ModelBankCatalog`, `ModelPackManifest`, `ModelPackFile`, `ModelPackDisclosure` |
+| `/local-llama` | `/managed-inference` (Node) | `LLAMA_MODEL_CATALOG`, `DEFAULT_LLAMA_MODEL_PACK`, `checkManagedLlamaRuntime`, `createOnDemandLlamaProvider`, `createManagedLlamaProvider` |
+| `/managed-local-model` | `/managed-inference` (macOS Node) | `registerPackagedDesktopManagedLocalModel`, `desktopManagedLocalModel`, `mountManagedLocalModelRoutes` |
+
+The OS package binds storage, runtime checks and provider creation to the
+running platform. A different OS reports `unsupported-backend` at preflight
+and refuses bank and provider construction. The existing hardware and file
+checks still apply. Linux and Windows archive integrity alone cannot qualify a
+runtime. Keep inference opt-in. The app decides which models to offer, enforces
+owner access and license consent, and routes requests. Failed local requests
+stay local. The separate `smrt-inference` package handles tier routing and
+bindings without taking ownership of desktop files or child processes.
+
+**No data migration is required.** Keep the same app profile, data root, model
+IDs, revisions, file pins, license notices and runtime directory. This reuses
+the verified inventory and license acknowledgments. Preserve any explicit
+`modelId` and `accelerator`. Omitting the model still selects the legacy Qwen4
+binding. Choose `DEFAULT_LLAMA_MODEL_PACK.target.id` explicitly for a new host
+that wants the smaller candidate. Stop the provider when the sidecar exits.
+
+### Model bank operations
+
 The installed Node sidecar owns managed model transfers, verification and
 storage. In a desktop build pass the wrapper's `SMRT_DATA_DIR` as `dataRoot`.
 The bank keeps its files under `model-bank-v1` in that directory, which belongs
@@ -2106,7 +2179,7 @@ revision when changing a pack or its license. Configure sources and the native
 backend in server code.
 
 Compose the bank with `createModelBank` from
-`@happyvertical/smrt-desktop/model-bank` in a Node entry point. A host that
+`@happyvertical/smrt-macos/managed-inference` in a Node entry point. A host that
 declares an SDK version exporting `@happyvertical/files/download` can pass
 `downloadVerifiedFile` as `downloadFile`. To display accurately classified
 integrity failures, pass `isDownloadIntegrityError` and check for
@@ -2123,7 +2196,7 @@ names its failure with `ModelBankPrerequisiteError`. Without one,
 installed memory and available disk space, including the step's disk.
 
 Use the existing local owner context for any interface that invokes the bank.
-The browser-safe `@happyvertical/smrt-desktop/local-inference` entry defines
+The browser-safe `@happyvertical/smrt-macos/local-inference` entry defines
 named targets, readiness and the bounded text-provider interface. It can also
 describe a system-managed provider without adding model-bank storage or a
 download UI. Managed profiles expose the target ID, label, revision, notice,

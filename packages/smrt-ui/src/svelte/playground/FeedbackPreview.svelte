@@ -1,4 +1,5 @@
 <script lang="ts">
+import { tick } from 'svelte';
 import { getRegisteredDefault } from '../../i18n/registry.js';
 import { P } from '../../i18n/strings.playground.js';
 import { useI18n } from '../../i18n/use-i18n.js';
@@ -6,6 +7,7 @@ import { useI18n } from '../../i18n/use-i18n.js';
 const { t } = useI18n();
 
 import Alert from '../../components/feedback/Alert.svelte';
+import ConfirmGate from '../../components/feedback/ConfirmGate.svelte';
 import Drawer from '../../components/feedback/Drawer.svelte';
 import Meter from '../../components/feedback/Meter.svelte';
 import Progress from '../../components/feedback/Progress.svelte';
@@ -29,6 +31,32 @@ function showSavedToast() {
 }
 let progress = $state(42);
 let drawerOpen = $state(false);
+let gate = $state<ConfirmGate>();
+let answer = $state<'waiting' | 'allowed' | 'refused'>();
+async function askPerson(repeat = 1) {
+  answer = 'waiting';
+  const allowed = await gate?.ask({
+    action: t(P['ui.playground.agent_confirm_action']),
+    target: t(P['ui.playground.agent_confirm_target']),
+    details: Array.from({ length: repeat }, () => ({
+      label: t(P['ui.playground.agent_confirm_reason']),
+      value: t(P['ui.playground.agent_confirm_reason_text']),
+    })),
+    confirmLabel: t(P['ui.playground.agent_confirm_label']),
+    destructive: true,
+  });
+  answer = allowed ? 'allowed' : 'refused';
+}
+/** What an agent with page access would try: the dialog must stay open. */
+async function askAndClickByScript() {
+  void askPerson();
+  await tick();
+  document
+    .querySelector<HTMLButtonElement>(
+      '[data-smrt-component="ConfirmDialog"] [data-smrt-part="confirm"]',
+    )
+    ?.click();
+}
 const menu = $derived([
   { id: 'edit', label: t(P['ui.playground.edit']) },
   { id: 'duplicate', label: t(P['ui.playground.duplicate']) },
@@ -44,6 +72,8 @@ const menu = $derived([
   <section><h5>{t(P['ui.playground.progress_and_measurement'])}</h5><div class="smrt-feedback-preview__progress-grid" data-smrt-part="body"><div><span>{t(P['ui.playground.determinate'])}</span><Progress label={t(P['ui.playground.upload_progress'])} value={progress} showValue /></div><div><span>{t(P['ui.playground.indeterminate'])}</span><Progress label={t(P['ui.playground.preparing_files'])} /></div><div><span>{t(P['ui.playground.circular'])}</span><Progress label={t(P['ui.playground.analysis_progress'])} value={68} variant="circular" showValue /></div><div><span>{t(P['ui.playground.meter'])}</span><Meter label={t(P['ui.playground.storage_used'])} value={72} low={45} high={80} optimum={25} showValue /></div><Spinner label={t(P['ui.playground.synchronizing'])} /></div></section>
 
   <section><h5>{t(P['ui.playground.layered_interaction'])}</h5><div class="smrt-feedback-preview__interaction-row" data-smrt-part="row"><Popover label={t(P['ui.playground.filter_options'])}><strong>{t(P['ui.playground.quick_filters'])}</strong><p>{t(P['ui.playground.use_a_popover_for_lightweight_contextual_controls'])}</p></Popover><Dropdown label={t(P['ui.playground.actions'])} items={menu} /><Disclosure title={t(P['ui.playground.disclosure_details'])}><p>{t(P['ui.playground.native_details_semantics_for_independent_content'])}</p></Disclosure></div><Accordion><AccordionItem value="behavior" title={t(P['ui.playground.behavior'])}><p>{t(P['ui.playground.single_open_accordion_by_default'])}</p></AccordionItem><AccordionItem value="accessibility" title={t(P['ui.playground.accessibility'])}><p>{t(P['ui.playground.keyboard_controls_labelled_regions_and_reduced_motion_support'])}</p></AccordionItem></Accordion></section>
+
+  <section><h5>{t(P['ui.playground.agent_confirm'])}</h5><div class="smrt-feedback-preview__interaction-row" data-smrt-part="row"><Button size="sm" onclick={() => askPerson()}>{t(P['ui.playground.agent_confirm_ask'])}</Button><Button size="sm" variant="secondary" onclick={() => askPerson(40)}>{t(P['ui.playground.agent_confirm_ask_long'])}</Button><Button size="sm" variant="secondary" onclick={askAndClickByScript}>{t(P['ui.playground.agent_confirm_script_click'])}</Button><output>{answer ? t(P[`ui.playground.agent_confirm_${answer}`]) : ''}</output></div><ConfirmGate bind:this={gate} /></section>
 
   <div class="smrt-feedback-preview__slider" data-smrt-part="body"><label for="progress-demo">{t(P['ui.playground.progress_value'])}<output>{progress}%</output></label><input id="progress-demo" type="range" min="0" max="100" bind:value={progress} /></div>
   <ToastViewport {toaster} />

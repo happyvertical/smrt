@@ -23,12 +23,18 @@ const NAMESPACE = 'package com.happyvertical.smrt.android';
 const SPEC = [
   {
     path: 'package.json',
-    mustContain: ['"@happyvertical/smrt-android"', '"private": true'],
+    mustContain: ['"@happyvertical/smrt-android"', '"smrt-android": "./bin/smrt-android.mjs"'],
   },
   { path: 'AGENTS.md' },
   { path: 'CLAUDE.md' },
   { path: 'README.md' },
   { path: 'turbo.json' },
+  { path: 'CLOUD-SESSION.md' },
+  { path: 'project/app/src/main/kotlin/com/happyvertical/smrt/androidhost/HostActivity.kt' },
+  { path: 'project/app/src/main/kotlin/com/happyvertical/smrt/androidhost/ComputerActivity.kt' },
+  { path: 'cloud/app/src/main/kotlin/com/happyvertical/smrt/androidcloud/CloudActivity.kt' },
+  { path: 'test/parity/host/HostModeParityTest.kt' },
+  { path: 'test/parity/cloud/CloudModeParityTest.kt' },
   { path: 'gradlew' },
   { path: 'gradle/wrapper/gradle-wrapper.jar' },
   {
