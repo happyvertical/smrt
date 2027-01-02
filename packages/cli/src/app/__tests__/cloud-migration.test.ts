@@ -669,6 +669,37 @@ describe.each(engines)('shared cloud target ($name)', (engine) => {
     return { ...space, db, otherTenant, transport, assets, plan, hostedExport };
   }
 
+  it('refuses local private transfers before planning or sending any rows or attachments', async () => {
+    const { plan, root, transport } = await sharedFixture();
+    const privateTransfer = {
+      tenantId: local.tenantId,
+      ownerProfileId: local.profileId,
+      actorUserId: local.ownerId,
+    };
+    for (const bundle of [
+      { ...localBundle(), privateTransfer },
+      localBundle({
+        assets: [{ access_mode: 'private', source_uri: 'file:///capture.bin' }],
+      }),
+    ]) {
+      expect(() =>
+        planCloudMigration({
+          bundle,
+          tables: [...plan.tables],
+          link: link('shared'),
+        }),
+      ).toThrow(/local destination/);
+    }
+    await expect(
+      runSharedCloudMigration({
+        plan: { ...plan, bundle: { ...plan.bundle, privateTransfer } },
+        journalPath: join(root, 'state', 'private.json'),
+        segments: SEGMENTS,
+        transport,
+      }),
+    ).rejects.toThrow(/local destination/);
+  });
+
   describe('an app shell user app (#5193)', () => {
     const userApp = {
       format: 2,

@@ -62,7 +62,7 @@ export interface AssetManifestEntry {
   contentDigest: string;
   payloadPath: string;
   /** Omitted for bundles whose assets import as absolute file URLs. */
-  locator?: 'relative';
+  locator?: 'relative' | 'private';
 }
 
 /** One embedded asset payload. */
@@ -367,7 +367,7 @@ function pathFromSourceUri(sourceUri: unknown, root: string): string {
   throw fail('unsupported-asset-source');
 }
 
-function assetRows(tables: unknown[]): PortableRow[] {
+export function assetRows(tables: unknown[]): PortableRow[] {
   const table = tables.find(
     (candidate) => (candidate as { name?: unknown } | null)?.name === 'assets',
   ) as Partial<PortableTable> | undefined;
@@ -383,17 +383,26 @@ function assetRows(tables: unknown[]): PortableRow[] {
 }
 
 /** Replace provider paths with logical keys while collecting verified payloads. */
-export function collectFilesystemAssets({
-  tables,
-  sourceRoot,
-  assetRoot,
-  onSourceOpened,
-}: {
-  tables: PortableTable[];
-  sourceRoot: string;
-  assetRoot: string | null | undefined;
-  onSourceOpened?: () => void;
-}): AssetBundle {
+export function collectFilesystemAssets(
+  options: Parameters<typeof collectPortableAssets>[0],
+): AssetBundle {
+  return collectPortableAssets(options);
+}
+
+export function collectPortableAssets(
+  {
+    tables,
+    sourceRoot,
+    assetRoot,
+    onSourceOpened,
+  }: {
+    tables: PortableTable[];
+    sourceRoot: string;
+    assetRoot: string | null | undefined;
+    onSourceOpened?: () => void;
+  },
+  privateBytes?: ReadonlyMap<string, Buffer | undefined>,
+): AssetBundle {
   const rows = assetRows(tables);
   if (rows.length === 0) {
     return {
@@ -404,13 +413,15 @@ export function collectFilesystemAssets({
     };
   }
   if (rows.length > MAX_ASSET_COUNT) throw fail('too-many-assets');
-  const root = assertAssetRoot({ sourceRoot, assetRoot });
+  let root: string | undefined;
   const keys = new Set<string>();
   const payloadPaths = new Set<string>();
   const entries: AssetManifestEntry[] = [];
   const payloads: AssetPayload[] = [];
   let totalBytes = 0;
   for (const row of rows) {
+    if (row?.access_mode === 'private' && !privateBytes?.has(String(row.id)))
+      throw fail('private-transfer-required');
     if (!row?.source_uri) continue;
     const key = String(row.id || '');
     if (!key || key.length > 512 || keys.has(key)) {
@@ -422,12 +433,18 @@ export function collectFilesystemAssets({
     payloadPaths.add(payloadPath);
     const relativeLocator =
       typeof row.source_uri === 'string' && isLocalAssetLocator(row.source_uri);
-    const bytes = readRegularFile(
-      pathFromSourceUri(row.source_uri, root),
-      root,
-      onSourceOpened,
-      relativeLocator,
-    );
+    const privatePayload = privateBytes?.get(key);
+    let bytes = privatePayload;
+    if (!bytes) {
+      if (privateBytes?.has(key)) throw fail('missing-asset-payload');
+      root ??= assertAssetRoot({ sourceRoot, assetRoot });
+      bytes = readRegularFile(
+        pathFromSourceUri(row.source_uri, root),
+        root,
+        onSourceOpened,
+        relativeLocator,
+      );
+    }
     totalBytes += bytes.byteLength;
     if (totalBytes > MAX_TOTAL_ASSET_BYTES) throw fail('asset-total-too-large');
     const contentDigest = digestBytes(bytes);
@@ -436,14 +453,18 @@ export function collectFilesystemAssets({
       byteLength: bytes.byteLength,
       contentDigest,
       payloadPath,
-      ...(relativeLocator ? { locator: 'relative' } : {}),
+      ...(privatePayload
+        ? { locator: 'private' }
+        : relativeLocator
+          ? { locator: 'relative' }
+          : {}),
     });
     payloads.push({
       path: payloadPath,
       encoding: 'base64',
       data: bytes.toString('base64'),
     });
-    row.source_uri = portableUri(key);
+    if (!privatePayload) row.source_uri = portableUri(key);
   }
   return {
     schemaVersion: ASSET_MANIFEST_SCHEMA_VERSION,
@@ -475,17 +496,26 @@ function decodePayload(payload: unknown, expectedByteLength: number): Buffer {
 }
 
 /** Validate every manifest/payload relationship and hydrate destination URIs. */
-export function verifyFilesystemAssets({
-  assetBundle,
-  tables,
-  sourceRoot,
-  assetRoot,
-}: {
-  assetBundle: unknown;
-  tables: PortableTable[];
-  sourceRoot: string;
-  assetRoot: string | null | undefined;
-}): VerifiedAssets {
+export function verifyFilesystemAssets(
+  options: Parameters<typeof verifyPortableAssets>[0],
+): VerifiedAssets {
+  return verifyPortableAssets(options);
+}
+
+export function verifyPortableAssets(
+  {
+    assetBundle,
+    tables,
+    sourceRoot,
+    assetRoot,
+  }: {
+    assetBundle: unknown;
+    tables: PortableTable[];
+    sourceRoot: string;
+    assetRoot: string | null | undefined;
+  },
+  privatePayloads?: Map<string, Buffer | undefined>,
+): VerifiedAssets {
   const bundle = assetBundle as Partial<AssetBundle> | null;
   if (
     bundle?.schemaVersion !== ASSET_MANIFEST_SCHEMA_VERSION ||
@@ -502,9 +532,15 @@ export function verifyFilesystemAssets({
   const rows = assetRows(tables);
   const rowByKey = new Map<string, PortableRow>();
   for (const row of rows) {
+    if (row?.access_mode === 'private' && !privatePayloads?.has(String(row.id)))
+      throw fail('private-transfer-required');
     if (!row?.source_uri) continue;
     const key = String(row.id || '');
-    if (!key || rowByKey.has(key) || row.source_uri !== portableUri(key)) {
+    if (
+      !key ||
+      rowByKey.has(key) ||
+      (!privatePayloads?.has(key) && row.source_uri !== portableUri(key))
+    ) {
       throw fail('invalid-asset-reference');
     }
     rowByKey.set(key, row);
@@ -530,7 +566,9 @@ export function verifyFilesystemAssets({
       throw fail('duplicate-asset-key');
     }
     if (paths.has(payloadPath)) throw fail('duplicate-payload-path');
-    if (entry?.locator === 'relative') relativeLocators.add(key);
+    if (privatePayloads?.has(key)) {
+      if (entry?.locator !== 'private') throw fail('invalid-asset-locator');
+    } else if (entry?.locator === 'relative') relativeLocators.add(key);
     else if (entry?.locator !== undefined) throw fail('invalid-asset-locator');
     keys.add(key);
     paths.add(payloadPath);
@@ -555,6 +593,10 @@ export function verifyFilesystemAssets({
       throw fail('asset-digest-mismatch');
     }
     if (!rowByKey.has(key)) throw fail('unreferenced-asset-payload');
+    if (privatePayloads?.has(key)) {
+      privatePayloads.set(key, bytes);
+      continue;
+    }
     verified.push({
       key,
       bytes,

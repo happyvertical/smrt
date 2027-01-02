@@ -355,6 +355,27 @@ function checkSystemRow(
   }
 }
 
+function refusePrivateTransfer(bundle: Partial<LogicalExportBundle>): void {
+  if (
+    Object.hasOwn(bundle, 'privateTransfer') ||
+    bundle.assets?.entries?.some((entry) => entry?.locator === 'private') ||
+    bundle.tables?.some(
+      (table) =>
+        table?.name === 'assets' &&
+        table.rows?.some(
+          (row) =>
+            row?.access_mode === 'private' ||
+            (typeof row?.source_uri === 'string' &&
+              /^asset-private:/i.test(row.source_uri)),
+        ),
+    )
+  )
+    throw new CloudMigrationError(
+      'plan_refused',
+      'Private transfers require a local destination.',
+    );
+}
+
 function requireBundle(
   value: unknown,
   appId: string,
@@ -377,6 +398,7 @@ function requireBundle(
       'The bundle belongs to a different application than the link.',
     );
   }
+  refusePrivateTransfer(bundle);
   if (Object.hasOwn(bundle, 'userApp'))
     throw new CloudMigrationError(
       'plan_refused',
@@ -703,6 +725,7 @@ export function writeCloudMigrationBundle(
   plan: CloudMigrationPlan,
   destination: string,
 ): string {
+  refusePrivateTransfer(plan.bundle);
   const serialized = `${serializeExportBundle(plan.bundle)}\n`;
   mkdirSync(dirname(destination), { recursive: true, mode: 0o700 });
   const temporary = join(
@@ -944,6 +967,7 @@ export async function runSharedCloudMigration(
   options: SharedMigrationOptions,
 ): Promise<SharedMigrationResult> {
   const { plan, transport } = options;
+  refusePrivateTransfer(plan.bundle);
   if (Object.hasOwn(plan.bundle, 'userApp')) {
     throw new CloudMigrationError(
       'plan_refused',
@@ -1297,6 +1321,7 @@ export async function exportTenantBundle(
     }
     exported.push({ name: table.name, columns: table.columns, rows });
   }
+  refusePrivateTransfer({ tables: exported, assets: options.assets });
   return {
     schemaVersion: 2,
     application: options.appId,

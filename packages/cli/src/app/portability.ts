@@ -26,7 +26,7 @@ import {
 import {
   type AssetBundle,
   bundleContentDigest,
-  collectFilesystemAssets,
+  collectPortableAssets,
   finishFilesystemAssets,
   hasCommittedImportJournal,
   MAX_BUNDLE_BYTES,
@@ -38,9 +38,18 @@ import {
   recoverFilesystemAssets,
   rollbackFilesystemAssets,
   stageFilesystemAssets,
-  verifyFilesystemAssets,
+  verifyPortableAssets,
   verifyPublishedFilesystemAssets,
 } from './portability-assets.js';
+import {
+  type PrivateTransfer,
+  privateAttachments,
+} from './portability-private.js';
+import {
+  readSealedExport,
+  snapshotReport,
+  writeEncryptedSnapshot,
+} from './snapshot-framing.js';
 
 const SAFE_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const NON_PORTABLE_TABLE_PATTERN =
@@ -86,6 +95,11 @@ export interface LogicalExportBundle {
   exportedAt: string;
   tables: PortableTable[];
   assets: AssetBundle;
+  /** Sealed local transfer only, never accepted as an ordinary import. */
+  privateTransfer?: Pick<
+    PrivateTransfer['access'],
+    'tenantId' | 'actorUserId' | 'ownerProfileId'
+  >;
 }
 
 /** Runtime selection the adapter needs. */
@@ -104,6 +118,8 @@ export interface PortabilityContext {
   paths: { root: string; assets: string } | null;
   assetRoot: string | null;
   path?: string;
+  /** Trusted single-tenant local handoff. Requires separate snapshot key custody. */
+  privateTransfer?: PrivateTransfer;
   /**
    * Encrypted export (#4797): receives the serialized bundle and the new
    * destination, owns parent creation and encrypted publication there (never
@@ -340,6 +356,20 @@ export interface ExportResult {
   /** Things the owner should know (dropped approvals). */
 }
 
+function localTransfer(context: PortabilityContext) {
+  if (
+    context.privateTransfer &&
+    (context.runtime.profile !== 'local' ||
+      context.runtime.providers.database.engine !== 'sqlite' ||
+      context.sealBundle)
+  ) {
+    throw new Error(
+      'A private transfer requires the local SQLite profile and its own snapshot keys.',
+    );
+  }
+  return context.privateTransfer;
+}
+
 /** Write a logical export bundle without replacing an existing file. */
 export async function exportApplication(
   context: PortabilityContext,
@@ -349,6 +379,7 @@ export async function exportApplication(
     hasLegacyBuilderDatabase(context.paths?.root)
   )
     throw new Error(LEGACY_BUILDER_MIGRATION_ERROR);
+  const transfer = localTransfer(context);
   const tables = manifestTables(context.sourceRoot);
   let bundle: LogicalExportBundle | undefined;
   await withDatabase(context, async (db) => {
@@ -385,11 +416,20 @@ export async function exportApplication(
               ).rows as PortableRow[]),
         });
       }
-      exported.assets = collectFilesystemAssets({
-        tables: exported.tables,
-        sourceRoot: context.sourceRoot,
-        assetRoot: context.assetRoot || context.paths?.assets,
-      });
+      const files = transfer && privateAttachments(exported.tables, transfer);
+      if (transfer) {
+        const { tenantId, actorUserId, ownerProfileId } = transfer.access;
+        exported.privateTransfer = { tenantId, actorUserId, ownerProfileId };
+        await files?.read(tx);
+      }
+      exported.assets = collectPortableAssets(
+        {
+          tables: exported.tables,
+          sourceRoot: context.sourceRoot,
+          assetRoot: context.assetRoot || context.paths?.assets,
+        },
+        files?.payloads,
+      );
       return exported as LogicalExportBundle;
     })) as LogicalExportBundle;
   });
@@ -401,7 +441,7 @@ export async function exportApplication(
       join(
         context.stateRoot,
         'exports',
-        `${context.appId}-${Date.now()}.json${context.sealBundle ? '.hvsnap' : ''}`,
+        `${context.appId}-${Date.now()}.json${context.sealBundle || transfer ? '.hvsnap' : ''}`,
       ),
     label: 'Export destination',
   });
@@ -413,11 +453,29 @@ export async function exportApplication(
   if (Buffer.byteLength(serialized) > MAX_BUNDLE_BYTES) {
     throw new Error('The portability bundle exceeds the supported size limit.');
   }
-  if (context.sealBundle) {
+  const seal = transfer
+    ? async (bytes: Buffer, destination: string) => {
+        const sealing = await transfer.keys.sealingKey();
+        if (sealing.accountId !== transfer.context.accountId) {
+          sealing.key.fill(0);
+          throw new Error('Transfer account mismatch.');
+        }
+        return snapshotReport(
+          await writeEncryptedSnapshot({
+            destination,
+            kind: 'export-bundle',
+            totalLength: bytes.length,
+            source: [bytes],
+            sealing,
+          }),
+        );
+      }
+    : context.sealBundle;
+  if (seal) {
     // Only ciphertext reaches disk; the framing publishes without replacing.
     const bytes = Buffer.from(serialized);
     try {
-      const snapshot = await context.sealBundle(bytes, outputPath);
+      const snapshot = await seal(bytes, outputPath);
       return {
         path: outputPath,
         tableCount: exportedBundle.tables.length,
@@ -642,7 +700,17 @@ export async function importApplication(
   if (!context.path) {
     throw new Error('Usage: pnpm app:import -- /absolute/path/export.json');
   }
-  const serialized = readSensitiveBundle(context.path);
+  const transfer = localTransfer(context);
+  const serialized = transfer
+    ? await readSealedExport(
+        {
+          source: context.path,
+          context: transfer.context,
+          keys: transfer.keys,
+        },
+        MAX_BUNDLE_BYTES,
+      )
+    : readSensitiveBundle(context.path);
   const bundle = JSON.parse(serialized) as Omit<
     Partial<LogicalExportBundle>,
     'schemaVersion'
@@ -667,6 +735,17 @@ export async function importApplication(
     hasLegacyBuilderDatabase(context.paths?.root)
   )
     throw new Error(LEGACY_BUILDER_MIGRATION_ERROR);
+  if (
+    transfer
+      ? bundle.profile !== 'local' ||
+        bundle.privateTransfer?.tenantId !== transfer.access.tenantId ||
+        bundle.privateTransfer?.ownerProfileId !==
+          transfer.access.ownerProfileId ||
+        bundle.privateTransfer?.actorUserId !== transfer.access.actorUserId
+      : Object.hasOwn(bundle, 'privateTransfer')
+  ) {
+    throw new Error('Private transfer does not match the authorized owner.');
+  }
   const tables = bundle.tables;
   const expected = new Map(
     manifestTables(context.sourceRoot).map((table) => [table.name, table]),
@@ -676,6 +755,8 @@ export async function importApplication(
   const plan = planImportTables([...expected.values()]);
   for (const table of plan) {
     const exported = exportedByName.get(table.name) as PortableTable;
+    if (transfer && containsNonPortableRows(table) && exported.rows.length > 0)
+      throw new Error('Private transfer contains non-portable rows.');
     for (const column of table.deferredColumns) {
       if (
         table.columnDefinitions[column]?.notNull &&
@@ -693,12 +774,16 @@ export async function importApplication(
     }
   }
   const assetRoot = context.assetRoot || context.paths?.assets || null;
-  const verifiedAssets = verifyFilesystemAssets({
-    assetBundle: bundle.assets,
-    tables,
-    sourceRoot: context.sourceRoot,
-    assetRoot,
-  });
+  const files = transfer && privateAttachments(tables, transfer);
+  const verifiedAssets = verifyPortableAssets(
+    {
+      assetBundle: bundle.assets,
+      tables,
+      sourceRoot: context.sourceRoot,
+      assetRoot,
+    },
+    files?.payloads,
+  );
   const bundleDigest = bundleContentDigest(serialized);
   const totalRows = () =>
     tables.reduce((count, table) => count + table.rows.length, 0);
@@ -725,6 +810,13 @@ export async function importApplication(
       // refuses (asset-recovery-target-mismatch) and keeps the journal.
       targetState = 'dirty';
     }
+    if (
+      verifiedAssets.root &&
+      targetState === 'complete' &&
+      files &&
+      !(await db.transaction(files.matches))
+    )
+      targetState = 'dirty';
     if (verifiedAssets.root) {
       const recovery = recoverFilesystemAssets({
         stateRoot: context.stateRoot,
@@ -754,6 +846,13 @@ export async function importApplication(
     try {
       await context.onImportPhase?.('assets-staged');
       await db.transaction(async (tx) => {
+        for (const table of transfer?.storageTables ?? []) {
+          const occupied = await tx.query(
+            `SELECT 1 FROM ${quoteIdentifier(table)} LIMIT 1`,
+          );
+          if (occupied.rows.length)
+            throw new Error('Private attachment target is not empty.');
+        }
         publishFilesystemAssets(staged);
         await context.onImportPhase?.('assets-published');
         rowCount = await executeImportPlan(
@@ -763,6 +862,7 @@ export async function importApplication(
           // A local-profile (SQLite) export holds JSON columns as JSON text.
           { jsonText: bundle.profile === 'local' },
         );
+        await files?.write(tx);
         await context.onImportPhase?.('database-staged');
         verifyPublishedFilesystemAssets(staged);
       });
@@ -777,6 +877,7 @@ export async function importApplication(
       );
       if (
         stateAfterFailure === 'complete' &&
+        (!files || (await db.transaction(files.matches))) &&
         (committed ||
           (await importedRowsMatchBundle(executor, plan, exportedByName)))
       ) {
