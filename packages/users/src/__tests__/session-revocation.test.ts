@@ -5,7 +5,11 @@
  */
 
 import { setImmediate as nextTurn } from 'node:timers/promises';
-import { getTestDatabase } from '@happyvertical/smrt-core';
+import {
+  CACHE_INVALIDATION_CHANNEL,
+  getTestDatabase,
+  resetCollectionCache,
+} from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionCollection } from '../collections/SessionCollection.js';
@@ -34,6 +38,7 @@ describe('ending a session (#3480)', () => {
 
   afterEach(async () => {
     vi.useRealTimers();
+    resetCollectionCache();
     vi.restoreAllMocks();
     await db.close?.();
   });
@@ -131,6 +136,28 @@ describe('ending a session (#3480)', () => {
     expect((await cached())[0]?.status).toBe(SessionStatus.ACTIVE);
     await sessions.revokeSession(id);
     expect((await cached())[0]?.status).toBe(SessionStatus.REVOKED);
+  });
+
+  it('tells peer processes that share cached reads', async () => {
+    const notify = vi.fn(async () => 1);
+    Object.assign(sessions.db, {
+      notifications: { notify, listen: async function* () {} },
+    });
+    const id = await mint();
+    await sessions.revokeSession(id);
+    expect(notify).not.toHaveBeenCalled();
+
+    const shared = await mint();
+    await sessions.list({
+      where: { id: shared },
+      cache: { ttl: 60_000, crossProcess: true },
+    });
+    notify.mockClear();
+    await sessions.revokeSession(shared);
+    expect(notify).toHaveBeenCalledWith(
+      CACHE_INVALIDATION_CHANNEL,
+      expect.objectContaining({ table: 'sessions' }),
+    );
   });
 
   it('a sweep tries every session before it reports a failure', async () => {

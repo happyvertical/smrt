@@ -4,6 +4,8 @@
  */
 
 import {
+  broadcastCacheInvalidation,
+  hasCrossProcessCacheInterest,
   invalidateCollectionCache,
   isDatabaseTransactionActive,
   isEmbeddedDatabase,
@@ -143,8 +145,7 @@ export class SessionCollection extends SmrtCollection<Session> {
         const ended = usesDuckDbClient(this.db)
           ? await this.writeEndedThroughAdapter(sessionId)
           : await this.writeEnded(sessionId);
-        // A raw write skips the read-cache invalidation `save()` does.
-        invalidateCollectionCache(resolveDbCacheKey(this.db), this.tableName);
+        this.dropCachedReads();
         if (ended) return true;
         const { rows } = await this.db.query(
           `SELECT status FROM ${this.tableName} WHERE id = ?`,
@@ -162,6 +163,18 @@ export class SessionCollection extends SmrtCollection<Session> {
         return true;
       },
     );
+  }
+
+  /**
+   * A raw write skips the read-cache invalidation `save()` does, for this
+   * process and for peers that share cached reads.
+   */
+  private dropCachedReads(): void {
+    const dbKey = resolveDbCacheKey(this.db);
+    invalidateCollectionCache(dbKey, this.tableName);
+    if (hasCrossProcessCacheInterest(dbKey, this.tableName)) {
+      void broadcastCacheInvalidation(this.db, this.tableName);
+    }
   }
 
   private async writeEnded(sessionId: string): Promise<boolean> {
