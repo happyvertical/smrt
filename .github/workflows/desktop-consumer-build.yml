@@ -2,8 +2,9 @@
 # Desktop build for a consuming repository (reusable workflow, smrt#4965)
 # =============================================================================
 # An application OUTSIDE this repository calls this workflow to bundle its
-# runtime and build an UNSIGNED installer through the published Windows, macOS
-# and Linux target packages. The workflow checks out the caller's repository.
+# runtime and build an UNSIGNED Linux installer. Requests containing Windows
+# or macOS targets fail during planning until Nomad native capacity is verified.
+# The workflow checks out the caller's repository.
 # It uses the caller's locked dependencies and installed CLI. The same locked
 # version supplies both the runtime bundle and the installed wrapper.
 #
@@ -12,7 +13,7 @@
 #       uses: happyvertical/smrt/.github/workflows/desktop-consumer-build.yml@<sha>
 #       with:
 #         app_dir: .
-#         targets: aarch64-apple-darwin,x86_64-unknown-linux-gnu
+#         targets: x86_64-unknown-linux-gnu
 #
 # Unsigned path (release: false, the default): `contents: read`, no secrets, no
 # environment. A pull request in the caller's repository can run it.
@@ -67,8 +68,8 @@
 #                           timestamped, one signer), then signs the updater
 #                           payload over those exact bytes.
 #
-# The calling job must grant `id-token: write` (GitHub checks it even when the
-# Windows jobs are skipped) and the caller's selected release environment holds
+# When reactivating Windows, restore `id-token: write` on only the two
+# Windows signing jobs and their caller. The selected release environment holds
 # AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_SUBSCRIPTION_ID, AZURE_SIGNING_ENDPOINT,
 # AZURE_SIGNING_ACCOUNT and AZURE_SIGNING_CERT_PROFILE. The Entra app's federated
 # credential subject must match the environment, either desktop-release (default)
@@ -79,10 +80,9 @@
 # installed target packages; nothing is checked out from or
 # copied out of this repository.
 #
-# The calling job needs `permissions: contents: write`, `actions: read` and
-# `id-token: write` (GitHub checks a
-# called workflow's requested permissions against the caller's even for jobs
-# that are skipped); every job here narrows its own token again.
+# The calling job needs `permissions: contents: write` and `actions: read`
+# (GitHub checks a called workflow's requested permissions against the caller's
+# even for jobs that are skipped); every job here narrows its token again.
 #
 # The secrets are declared so a caller can pass them with `secrets:` or
 # `secrets: inherit`; when they live in the caller's selected release
@@ -112,12 +112,10 @@ on:
         default: false
       targets:
         description: >-
-          Comma-separated Rust targets: aarch64-apple-darwin,
-          x86_64-apple-darwin, x86_64-unknown-linux-gnu,
-          aarch64-unknown-linux-gnu, x86_64-pc-windows-gnu and
-          aarch64-pc-windows-gnullvm (a Windows release needs the six Azure
-          Artifact Signing secrets and `id-token: write` on the calling job).
-          MSVC targets are not supported.
+          Comma-separated Rust targets. For Linux verification or an explicitly
+          Linux-only release, pass x86_64-unknown-linux-gnu and/or
+          aarch64-unknown-linux-gnu. Requests for macOS or Windows fail until
+          Nomad native runner capacity is verified, including the default set.
         type: string
         default: 'aarch64-apple-darwin,x86_64-unknown-linux-gnu'
       release:
@@ -254,49 +252,36 @@ jobs:
             const manual = process.env.USE_MANUAL_RELEASE_ENVIRONMENT;
             if (manual !== "true" && manual !== "false") fail("use_manual_release_environment must be a boolean");
             const releaseEnvironment = manual === "true" ? "desktop-release-manual" : "desktop-release";
-            const isWindows = (target) => target.includes("-pc-windows-");
             const table = {
-              "aarch64-apple-darwin": { runner: "macos-15", smoke: true },
-              "x86_64-apple-darwin": { runner: "macos-15-intel", smoke: true },
               "x86_64-unknown-linux-gnu": { runner: "ubuntu-latest", smoke: true },
               "aarch64-unknown-linux-gnu": { runner: "ubuntu-24.04-arm", smoke: true },
-              "x86_64-pc-windows-gnu": { runner: "windows-latest", smoke: true },
-              "aarch64-pc-windows-gnullvm": { runner: "ubuntu-latest", smoke: false },
             };
             const targets = TARGETS.split(",").map((value) => value.trim());
-            if (targets.length === 0 || new Set(targets).size !== targets.length) fail("targets must be a non-empty list without duplicates");
-            const hasWindows = RELEASE === "true" && targets.some(isWindows);
-            if (hasWindows && targets.every(isWindows)) {
-              fail("A Windows release needs a macOS or Linux target alongside it");
+            if (targets.some((target) => target === "") || new Set(targets).size !== targets.length) fail("targets must be a non-empty list without duplicates");
+            const nativeTargets = new Set([
+              "aarch64-apple-darwin", "x86_64-apple-darwin",
+              "x86_64-pc-windows-gnu", "aarch64-pc-windows-gnullvm",
+            ]);
+            const native = targets.filter((target) => nativeTargets.has(target));
+            if (native.length) {
+              fail("Nomad native runner capacity unavailable for " + native.join(", ") + ". Ask the repository maintainer to verify compatible Nomad native runners and update the pinned SMRT workflow. The complete target set is required; no artifacts were built.");
             }
             const include = targets.map((target) => {
-              if (isWindows(target) && !Object.hasOwn(table, target)) fail("unsupported target: " + target + " (Windows builds use MinGW: only x86_64-pc-windows-gnu and aarch64-pc-windows-gnullvm)");
               if (!Object.hasOwn(table, target)) fail("unsupported target: " + target);
               return { target, ...table[target] };
             });
-            // Both macOS arches sign on the hosted arm64 runner; nothing here
-            // reads a repository variable, so no other runner can appear.
             const sign = RELEASE === "true"
-              ? targets.filter((target) => !isWindows(target)).map((target) => target.endsWith("-apple-darwin")
-                ? { target, runner: "macos-15" }
-                : { target, runner: table[target].runner, installer_dir: "deb" })
-              : [];
-            const windows = hasWindows
-              ? targets.filter(isWindows).map((target) => ({ target, runner: table[target].runner }))
+              ? targets.map((target) => ({ target, runner: table[target].runner, installer_dir: "deb" }))
               : [];
             appendFileSync(process.env.GITHUB_OUTPUT, "release_environment=" + releaseEnvironment + "\n");
-            appendFileSync(process.env.GITHUB_OUTPUT, "windows_matrix=" + JSON.stringify({ include: windows }) + "\n");
+            appendFileSync(process.env.GITHUB_OUTPUT, "windows_matrix=" + JSON.stringify({ include: [] }) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include }) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "targets=" + targets.join(",") + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "sign_matrix=" + JSON.stringify({ include: sign }) + "\n");
-            const armSmoke = RELEASE !== "true" && targets.includes("aarch64-pc-windows-gnullvm");
-            appendFileSync(process.env.GITHUB_OUTPUT, "windows_arm64_smoke=" + String(armSmoke) + "\n");
-            appendFileSync(process.env.GITHUB_OUTPUT, "windows=" + String(hasWindows) + "\n");
+            appendFileSync(process.env.GITHUB_OUTPUT, "windows_arm64_smoke=false\n");
+            appendFileSync(process.env.GITHUB_OUTPUT, "windows=false\n");
           '
 
-  # Only when release is requested. The one job that sees the secrets, and
-  # only in one step, for presence. It never builds or installs anything the
-  # caller wrote.
   # Resolves the packaged release tools from the caller's own locked tree (the
   # same desktop implementation the target uses) and hands them to the
   # environment jobs as data. The caller's install runs here, in a job with no environment, no
@@ -862,9 +847,9 @@ jobs:
   # the installed app. It compiles nothing.
   smoke-windows-arm:
     name: Install and launch (aarch64-pc-windows-gnullvm)
-    if: ${{ !cancelled() && needs.plan.outputs.windows_arm64_smoke == 'true' }}
     needs: [plan, build]
-    runs-on: windows-11-arm
+    if: ${{ !cancelled() && needs.plan.outputs.windows_arm64_smoke == 'true' }}
+    runs-on: ubuntu-latest # Required by the job schema. This job never dispatches.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -927,8 +912,7 @@ jobs:
     name: Sign and verify (${{ matrix.target }})
     if: inputs.release
     needs: [plan, tools, release-preflight, build]
-    # Hosted runners only (macos-15 for both macOS targets, from the plan
-    # job's closed table); no repository variable can name another runner.
+    # The plan supplies only the architecture-matched Linux runner.
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     environment: ${{ needs.plan.outputs.release_environment }}
@@ -1288,12 +1272,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}
-    runs-on: windows-latest
+    runs-on: ubuntu-latest # Required by the job schema. This job never dispatches.
     timeout-minutes: 30
     environment: ${{ needs.plan.outputs.release_environment }}
     permissions:
       contents: read
-      id-token: write
     defaults:
       run:
         shell: bash
@@ -1562,12 +1545,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}
-    runs-on: windows-latest
+    runs-on: ubuntu-latest # Required by the job schema. This job never dispatches.
     timeout-minutes: 60
     environment: ${{ needs.plan.outputs.release_environment }}
     permissions:
       contents: read
-      id-token: write
     defaults:
       run:
         shell: bash

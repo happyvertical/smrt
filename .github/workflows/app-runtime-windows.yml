@@ -9,7 +9,7 @@
 #
 # This workflow is path filtered so it never runs for (or blocks) unrelated
 # pull requests, and it is intentionally NOT a required status check: it is new,
-# its install and test steps have not yet been proven on windows-latest, and
+# its install and test steps need a qualified Windows environment, and
 # the monorepo's native dependencies may not all install there. Promote it to a
 # required check only once it has been stable for a while. It starts no
 # containers. Its only secret is the read-only GITHUB_TOKEN, which exists in the
@@ -63,9 +63,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  native-capacity:
+    name: Report unavailable Nomad native capacity
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require verified native runners
+        run: |
+          echo "::error::Nomad native runner capacity unavailable for Windows custody. Verify a Windows runner with PowerShell and NTFS access for this repository and update this workflow."
+          exit 1
+
   custody:
     name: Windows custody tests
-    runs-on: windows-latest
+    needs: native-capacity # The gate fails until a trusted Nomad route is verified.
+    runs-on: ubuntu-latest # Required by the job schema. This job never dispatches.
     timeout-minutes: 45
     defaults:
       run:

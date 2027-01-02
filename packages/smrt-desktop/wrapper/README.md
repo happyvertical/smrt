@@ -246,9 +246,14 @@ Rust checks (fmt, clippy, tests on Ubuntu); this workflow builds.
 | Trigger | pull request or push to main that changes `packages/smrt-desktop/**` or the workflow; manual dispatch | manual dispatch from main with `release` set; nothing else reaches it |
 | Signing | none, unsigned | Apple Developer ID signing and notarization, Tauri updater signature, in a job that compiles nothing |
 | Token and secrets | `contents: read`, no secrets | secrets come from the `desktop-release` environment and reach only the preflight presence check and three named signing steps; the compile job has none; `contents: write` only in the final publish job |
-| Matrix | macOS arm64 (`macos-15`), macOS x64 (`macos-15-intel`), Windows, Linux | the same four targets |
+| Matrix | Linux verification runs on Ubuntu. Native verification is suspended. | macOS arm64, macOS x64, Windows x64, and Linux x64, gated together |
 | Product | none: the wrapper is compiled and linked with `tauri build --no-bundle` | a bundle made by `smrt desktop bundle` for each target |
 | Output | pull requests upload nothing; main and dispatch keep the unsigned wrapper binary for 3 days | one publish step, after every target is built, signed and verified, to the rolling `desktop-latest` prerelease plus `latest.json` (the updater feed) |
+
+The manual workflow fails on its Ubuntu capacity gate until compatible Nomad
+runners are verified. The gate runs before release environment approval, and
+the release target set is preserved. Linux verification still runs for pull
+requests, pushes, and manual dispatches.
 
 Pull request builds are a compile and link smoke, not a product build. There is
 no product in this repository, so no `externalBin`, resources or installer are
@@ -311,10 +316,9 @@ workflow's version, with a sha512 integrity for every entry.
 
 `scripts/ci-runner-inventory.test.mjs` (root) reads every workflow's `runs-on`
 from the parsed document (a job header the old line reader did not match could
-hide one), requires `desktop-release.yml` to have exactly its six jobs with the
-expected `runs-on` each, reads the three matrix jobs the same way and fails on any runner that is not on the explicit list, any matrix
-axis or `exclude` besides `include`, any flow-style entry, extra key, anchor or
-alias.
+hide one), checks the declared jobs and runner selectors, and enforces the
+shape of the compile, verification and signing matrices. The dormant full
+release matrices have no per-target runner selectors until reactivation.
 
 What this does not stop: a malicious crate that runs in `release-build` can
 still produce a malicious app, and the signing job would sign it. Separation
@@ -444,28 +448,15 @@ cache shim (it saves nothing a trusted run could restore). The compile and
 signing jobs restore no cargo cache either: they build cold with the pinned
 toolchain.
 
-### The macOS signing runner
+### Native signing runners
 
-By default macOS signing runs on the GitHub-hosted `macos-15`, a fresh VM per
-job, and nothing more is needed. The compile job always runs on a hosted
-runner; only the signing job's two macOS legs read the repository (or
-organization) variable `DESKTOP_MACOS_SIGNING_RUNNER`.
-
-If that variable is set it may name **only a dedicated, ephemeral runner**: one
-that takes a single job and is destroyed, registered in **its own runner group
-that is limited to this repository and to this workflow**. It must **never** be
-a shared runner: not a self-hosted runner that also runs other repositories'
-(or this repository's) pull request builds, and not a persistent workstation.
-Whatever a job leaves in `~/.cargo`, the global npm directory, a rustup default
-or a LaunchAgent would otherwise run in a later job that holds the signing
-secrets. The signing job also removes what it writes in an `always()` step, but
-that is a second line, not a substitute for an ephemeral runner.
-`scripts/ci-runner-inventory.test.mjs` parses the matrix of the verification,
-compile and signing jobs and fails on any runner outside `macos-15`,
-`macos-15-intel`, `windows-latest` and `ubuntu-latest`, on a self-hosted label
-anywhere in the workflow, and on the variable being used anywhere but the signing
-job's macOS legs; the verification build, which runs on pull requests, can never
-reach it.
+Verify dedicated, ephemeral Nomad runners for native signing before
+reactivating the release. Each runner takes one signing job and is then
+destroyed. Scope its runner group to this repository and this workflow, and
+keep it isolated from compile jobs and pull request code. A previous job's
+changes to PATH, the global npm directory, rustup defaults or a LaunchAgent
+could otherwise reach a later signing job. The signing job's `always()`
+cleanup also removes what it writes.
 
 ### All or nothing publishing
 
@@ -539,13 +530,9 @@ and the controls around it. Do these **in this order**:
    `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
    `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Delete any
    copy found there.
-7. **Leave `DESKTOP_MACOS_SIGNING_RUNNER` unset, or point it at a dedicated
-   ephemeral runner** (see the macOS signing runner section). It is a
-   *repository or organization variable, not an environment variable*: the
-   workflow reads it in `strategy.matrix` and `runs-on`, which GitHub evaluates
-   *before* the job's environment is bound, so an environment-level variable of
-   that name is invisible there. Anyone who can edit repository variables can
-   choose where the signing key lands, so restrict who can.
+7. **Verify dedicated, ephemeral Nomad signing capacity** scoped to the
+   repository and workflow. Update reviewed runner selectors once capacity has
+   been verified. The release is blocked until then.
 8. **Restrict who can move the `desktop-latest` tag and edit releases**
    (tag protection or a tag ruleset, and the permission to edit releases). The
    publish job moves nothing by itself, but the rolling release is what clients
@@ -574,11 +561,10 @@ matrix) and the signing half of #4836 are `status: blocked` on them.
    in the environment); the public half is committed as
    `plugins.updater.pubkey` in `tauri.conf.json`. Losing the private key
    strands every installed copy.
-3. **macOS signing runner decision:** hosted `macos-15` (the default, and the
-   recommendation), or a **dedicated ephemeral runner in its own runner group
-   limited to this repository and this workflow**, named by the repository
-   variable `DESKTOP_MACOS_SIGNING_RUNNER`. A shared runner, including any
-   self-hosted runner that runs other pull request builds, is not an option.
+3. **Dedicated, ephemeral Nomad signing runners** in a runner group limited
+   to this repository and workflow. The pool needs compatible macOS tooling
+   for signing and notarization and compatible Windows tooling for the full
+   release matrix.
 4. **Product identity strings** (bundle identifier, display name) in the
    product's `smrt-desktop.json`, plus real product icons: the icons in
    `icons/` are placeholders and no product icons are supplied by the bundle.

@@ -27,6 +27,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  native-capacity:
+    name: Report unavailable Nomad native capacity
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require verified native runners
+        run: |
+          echo "::error::Nomad native runner capacity unavailable for SwiftPM and iOS simulator validation. Verify a macOS Xcode runner for this repository and update this workflow."
+          exit 1
+
   gradle-android-app:
     name: smrt-android app
     runs-on: ubuntu-latest
@@ -134,7 +145,8 @@ jobs:
 
   xcode-ios:
     name: smrt-ios (SwiftPM + simulator build)
-    runs-on: macos-latest
+    needs: native-capacity # The gate fails until a trusted Nomad route is verified.
+    runs-on: ubuntu-latest # Required by the job schema. This job never dispatches.
     timeout-minutes: 45
     steps:
       - name: Checkout

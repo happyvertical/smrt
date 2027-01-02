@@ -1805,13 +1805,17 @@ resolves the desktop scripts through the target packages in the caller's
 installed CLI dependencies. Match the workflow pin to a CLI version that
 includes the desktop target packages.
 
-Without `release` (pull requests, the default) it checks out the caller,
-installs the caller's locked tree (`pnpm install --frozen-lockfile
---ignore-scripts`), builds the app, runs `smrt desktop bundle` and `smrt desktop
-build --smoke` per target on a hosted runner (macOS and Linux, each x64 and
-ARM64, and Windows x64) and, outside pull requests, uploads the unsigned installer (one
-`installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
-no secret, no environment.
+The pinned workflow currently schedules explicit Linux x64 and ARM64 targets.
+A request containing macOS or Windows fails during planning, including the
+default target list, until compatible Nomad runner capacity is verified.
+Keep the full requested target list for native releases so a Linux-only
+release can never replace a multi-platform release during the outage.
+
+Without `release` (pull requests, the default), it checks out the caller,
+installs its locked tree (`pnpm install --frozen-lockfile --ignore-scripts`),
+builds the app, runs `smrt desktop bundle` and `smrt desktop build --smoke` per
+Linux target, and uploads an unsigned installer outside pull requests. The
+job uses `contents: read` and has no secrets or environment.
 
 The default app build is `pnpm --dir "$APP_DIR" exec smrt app build`.
 Set `use_package_build_script: true` in the caller's `with` inputs if its
@@ -1823,14 +1827,15 @@ scripts are disabled for this invocation. A missing or failed `build` script
 stops the job before bundling. This option applies to the unsigned build job
 in both pull-request and release runs.
 
-On a GitHub-hosted Mac, `smrt desktop build --smoke` creates a temporary
+The hosted macOS smoke path, retained for reference, creates a temporary
 login Keychain inside the smoke test’s private home directory. It contains
 only test data. The smoke deletes it before removing the directory, even
 after a failed launch. This exercises native Keychain storage independently
 of the signing job. Local and self-hosted builds skip this setup.
 
-With `release: true` (default branch only) it builds, signs, notarizes and
-publishes. The table shows the default `desktop-release` environment.
+With `release: true` (default branch only) an explicitly Linux-only request
+builds, signs and publishes. The table shows the default `desktop-release`
+environment and the retained preflight and signing steps for native reactivation.
 
 If another workflow needs a different approval policy on `desktop-release`,
 set `use_manual_release_environment: true` in the caller's `with` block.
@@ -1862,20 +1867,14 @@ keys on either architecture. The default installed Linux app continues to use
 the system package manager without an updater endpoint.
 The macOS signing step grants the hardened-runtime `allow-jit` entitlement only
 to the verified Node sidecar, which needs it to execute V8-generated code.
-Choose `x86_64-pc-windows-gnu` with `release: false` to build and smoke-test an
-unsigned NSIS installer. It needs a `@happyvertical/smrt-desktop` that knows the
-target; earlier versions know only the MSVC targets, which this workflow
-refuses. `aarch64-pc-windows-gnullvm` is built on Linux, then installed and
-launched on a Windows ARM64 runner by a job of its own (`smoke-windows-arm`). The default targets remain macOS ARM64 and Linux x64.
+#### Retained Windows release steps (Authenticode through Azure Artifact Signing)
 
-#### Windows releases (Authenticode through Azure Artifact Signing)
-
-Adding `x86_64-pc-windows-gnu` or `aarch64-pc-windows-gnullvm` to a
-`release: true` call signs that Windows leg. The ARM64 one compiles and packages
-on Linux; only its signing uses Windows. It needs at least one macOS or Linux target alongside it, and a
-`@happyvertical/smrt-desktop` that ships `sign-relay.mjs` and
-`release-windows.mjs` (the `tools` job fails with "pin a version that signs
-Windows releases" otherwise; macOS and Linux releases never read them).
+Windows builds and releases are suspended. The workflow retains the Windows
+x64 native build and smoke, the Windows ARM64 Linux cross-build and separate
+native smoke, and the four-step Windows signing pipeline. Reactivation
+requires trusted Windows runners and a `@happyvertical/smrt-desktop` version
+that ships `sign-relay.mjs` and `release-windows.mjs`. The Windows release
+pipeline also expects a macOS or Linux target alongside Windows.
 
 Authentication is GitHub OIDC only; there is no client secret. Set these six
 secrets in the caller's selected release environment (all are required once
@@ -1896,10 +1895,10 @@ In Azure the app needs a federated credential with subject
 Grant the `Artifact Signing Certificate Profile Signer` role on the account
 or profile. The subject is bound to the environment, so a job without it
 cannot sign even with
-`id-token: write`. The calling job must grant `id-token: write` (GitHub checks
-the caller's permissions even for skipped jobs, so every caller that picks up
-this workflow version adds it). The optional `windows_publisher` input pins a
-substring of the signer subject.
+`id-token: write`. Restore that permission on the two Windows signing jobs
+and their caller when reactivating Windows, after verifying the signing
+runner's isolation and matching environment subject. The optional
+`windows_publisher` input pins a substring of the signer subject.
 
 NSIS packs the executables into the installer, so each Windows leg is four hops
 around the signing identity: `build` runs `smrt desktop build --sign-relay
@@ -1937,9 +1936,8 @@ which provides `smrt`), and a `bridge_path`: the file in the installed
 `@happyvertical/smrt-app-cli` (see "Bridge"), or a committed one.
 What the caller creates in its repository settings: the selected release
 environment (restricted to the default branch, required reviewers, the secrets
-above). macOS signing uses the hosted `macos-15` runner and Windows signing
-uses `windows-latest`. Linux staging uses the corresponding hosted Linux
-runner. The reusable workflow accepts no runner override.
+above). Linux stages use the corresponding hosted Ubuntu runner. The
+reusable workflow supplies the runner and accepts only target inputs.
 
 ```yaml
 # .github/workflows/desktop.yml in the consuming repository
@@ -1948,15 +1946,12 @@ on:
   pull_request:
   push:
     branches: [main]
-# The called workflow asks for contents: write (publish), actions: read (the
-# environment check) and id-token: write (the Windows signing jobs), and GitHub checks that against the caller even for runs
-# that never release. Every job in the
-# called workflow narrows its own token again; pull requests from forks get a
-# read-only token regardless.
+# GitHub checks both permissions against the caller even when the release
+# jobs are skipped. Each called job narrows its own token; fork pull requests
+# get a read-only token.
 permissions:
   contents: write   # publish
   actions: read     # the environment-protection check
-  id-token: write   # Windows signing (OIDC); required even if no Windows target
 concurrency:        # one release run at a time; never cancel one mid-publish
   group: desktop-${{ github.ref }}
   cancel-in-progress: false
@@ -1965,7 +1960,8 @@ jobs:
     uses: happyvertical/smrt/.github/workflows/desktop-consumer-build.yml@<commit sha>
     with:
       app_dir: .
-      targets: aarch64-apple-darwin,x86_64-unknown-linux-gnu
+      # This example is for an app with an explicitly Linux-only release.
+      targets: x86_64-unknown-linux-gnu
       bridge_path: node_modules/@happyvertical/smrt-app-cli/dist/bin/smrt-mcp-bridge.mjs
       smrt_desktop_version: <the version the lockfile resolves>
       # Unsigned on pull requests; signed and published only from main.

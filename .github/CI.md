@@ -1,7 +1,6 @@
 # Continuous integration architecture
 
-All Linux CI, build, test, and publish jobs use the explicit GitHub-hosted
-`ubuntu-latest` runner. The hosted Turbo cache is provided by GitHub Actions
+Linux CI, build, test, and publish jobs use GitHub-hosted Ubuntu runners. The hosted Turbo cache is provided by GitHub Actions
 through the `caching-for-turbo` shim (key prefix `turbogha_`), described below.
 Raw GitHub Actions cache archives of `.turbo/cache` remain deliberately unused:
 the archive model pays full upload/download for a mostly unchanged blob and
@@ -23,14 +22,27 @@ never prevent the tests from running.
 
 ## Runner selection
 
-- Every Linux `runs-on` declaration is the literal `ubuntu-latest`. Do not use
-  ARC labels, `self-hosted`, or a conditional fallback selector. The inventory
-  test in `scripts/ci-runner-inventory.test.mjs` protects this invariant.
+- Jobs use literal `ubuntu-latest`; the desktop build and signing matrices
+  have a closed mapping to hosted Ubuntu, including `ubuntu-24.04-arm` for
+  explicit Linux ARM64 consumer builds. The inventory test in
+  `scripts/ci-runner-inventory.test.mjs` protects the literal, matrix, and
+  generated selectors.
 - `postgres-tests.yml` and `test-suite.yml`'s `m5-postgres` (one of the M5
   gate's parts, see below) retain their PostgreSQL `services:` containers and their preflight and unprivileged-role
   behavior; GitHub-hosted Ubuntu supports those service containers.
-- `mobile.yml` runs `xcode-ios` on `macos-latest` for SwiftPM tests and the
-  unsigned simulator build. Both Android templates run on `ubuntu-latest`.
+- Both Android templates run on `ubuntu-latest`. SwiftPM and iOS simulator,
+  Windows custody, and macOS/Windows desktop launch and wrapper verification
+  are suspended pending compatible Nomad runner access for this repository.
+  Manual runs report the missing capacity in a failing Ubuntu job. Linux
+  wrapper verification and launch smoke and the Windows ARM64 Linux
+  cross-build still run. The cross-build produces an unsigned test installer
+  and needs a native Windows ARM64 runner for the separate install/launch test.
+- The complete SMRT desktop release is gated before environment approval.
+  The reusable consumer workflow rejects any target list containing macOS
+  or Windows before creating a build matrix. Explicit Linux-only requests
+  remain supported. Keep multi-platform release target lists intact until
+  trusted compatible capacity is verified. Restore native signing only on
+  isolated, ephemeral runners scoped to the signing workflow.
 - Every test matrix sets `max-parallel` to its shard count, so no shard waits
   for a slot: three for the core matrices, five for the package matrices and
   the PostgreSQL lane.

@@ -134,5 +134,6 @@ outside the root and bundler entries. See [local inference](README.md#opt-in-loc
 
 Profile selection errors keep the public message prefix and add a stable,
 path-free reason code (`error.code`, shown in parentheses). Never put a path,
-key material or a host error message in a code. The profile tests run on
-`windows-latest` through `.github/workflows/app-runtime-windows.yml`.
+key material or a host error message in a code. The native Windows profile
+test steps in `.github/workflows/app-runtime-windows.yml` await a verified
+Windows Nomad runner.
