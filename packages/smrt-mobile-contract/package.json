@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-mobile-contract",
-  "version": "0.83.4",
+  "version": "0.83.5",
   "description": "smrt mobile wire types and Kotlin/Swift code generation for application manifests.",
   "author": "HappyVertical",
   "license": "MIT",
