@@ -86,6 +86,10 @@ are not prerequisites for unrelated user-package work.
   (`loadSessionContextById` enforces this; there is no FK cascade by design), may
   not switch to a tenant other than the parent's, and is revoked with its
   parent by `destroySession`.
+- End a session only with the guarded UPDATE in `SessionCollection` (#3480),
+  never `revoke()` + `save()`: a busy session wins every revision retry and
+  stays active. It must move `updated_at` past the stored value, or a request
+  in flight writes the session back as active.
 - Credential sign-ins reserve through `LoginAttemptLimiter` BEFORE credential
   work and key the subject on the submitted identifier, never a resolved user,
   so unknown and wrong take the same path. Reservations are fail-closed: keep

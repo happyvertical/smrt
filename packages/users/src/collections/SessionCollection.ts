@@ -4,9 +4,13 @@
  */
 
 import {
+  invalidateCollectionCache,
   isDatabaseTransactionActive,
+  isEmbeddedDatabase,
+  resolveDbCacheKey,
   SmrtCollection,
   usesPostgresDialect,
+  withEmbeddedWriteQueue,
 } from '@happyvertical/smrt-core';
 import {
   assertSessionTtl,
@@ -36,6 +40,12 @@ import {
   isSessionToken,
 } from '../services/session-token.js';
 import { MembershipStatus, SessionStatus } from '../types/index.js';
+
+/** Whether `db` is DuckDB, or the JSON adapter that runs on it. */
+function usesDuckDbClient(db: { client?: unknown }): boolean {
+  const client = db.client as { constructor?: { name?: string } } | undefined;
+  return /duckdb/iu.test(client?.constructor?.name ?? '');
+}
 
 /**
  * Options for creating a new session
@@ -114,29 +124,103 @@ function isEnrolledAs(
 export class SessionCollection extends SmrtCollection<Session> {
   static readonly _itemClass = Session;
 
-  private async revokeWithRetry(sessionId: string): Promise<boolean> {
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const session = await this.get(sessionId);
-      if (!session) return false;
-      if (session.status !== SessionStatus.ACTIVE) return true;
-      session.revoke();
-      try {
-        await session.save();
-        return true;
-      } catch (error) {
-        if (
-          attempt === 3 ||
-          !(
-            error instanceof Error &&
-            'code' in error &&
-            error.code === 'RUNTIME_REVISION_CONFLICT'
-          )
-        ) {
-          throw error;
+  /**
+   * End one session with a single guarded UPDATE (#3480). A revision-guarded
+   * `save()` could lose every retry to the session's own activity and leave it
+   * active behind a failed sign-out. Returns whether the session exists.
+   *
+   * The revision always moves past the stored one, never just to "now": a
+   * request that loaded the row earlier, even in the same millisecond, then
+   * fails its own guarded save instead of writing the session back as active.
+   * The embedded write queue keeps this out of the gap between such a save's
+   * check and its write.
+   */
+  private async endSession(sessionId: string): Promise<boolean> {
+    return withEmbeddedWriteQueue(
+      this.db,
+      isEmbeddedDatabase(this.db),
+      async () => {
+        const ended = usesDuckDbClient(this.db)
+          ? await this.writeEndedThroughAdapter(sessionId)
+          : await this.writeEnded(sessionId);
+        // A raw write skips the read-cache invalidation `save()` does.
+        invalidateCollectionCache(resolveDbCacheKey(this.db), this.tableName);
+        if (ended) return true;
+        const { rows } = await this.db.query(
+          `SELECT status FROM ${this.tableName} WHERE id = ?`,
+          sessionId,
+        );
+        if (!rows?.length) return false;
+        // Already revoked or expired counts as ended. Still active means the
+        // database filtered the write out (row-level security): never report
+        // that as a sign-out.
+        if (rows[0].status === SessionStatus.ACTIVE) {
+          throw new Error(
+            'Session is still active: the database did not apply the revocation',
+          );
         }
+        return true;
+      },
+    );
+  }
+
+  private async writeEnded(sessionId: string): Promise<boolean> {
+    const nextRevision = usesPostgresDialect(this.db)
+      ? "GREATEST(CAST(? AS TIMESTAMPTZ), updated_at + INTERVAL '1 millisecond')"
+      : "MAX(?, COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'), ''))";
+    const { rows } = await this.db.query(
+      `UPDATE ${this.tableName}
+          SET status = ?, updated_at = ${nextRevision}
+        WHERE id = ? AND status = ?
+        RETURNING id`,
+      SessionStatus.REVOKED,
+      new Date().toISOString(),
+      sessionId,
+      SessionStatus.ACTIVE,
+    );
+    return Boolean(rows?.length);
+  }
+
+  /**
+   * DuckDB and the JSON adapter (DuckDB underneath) write through the
+   * adapter, which types the timestamp and persists JSON tables. Both are
+   * in-process only, so the held write queue makes the read and write one step.
+   */
+  private async writeEndedThroughAdapter(sessionId: string): Promise<boolean> {
+    const session = await this.get(sessionId, { cache: false });
+    if (session?.status !== SessionStatus.ACTIVE) return false;
+    const stored = new Date(session.updated_at ?? 0).getTime();
+    const { affected } = await this.db.update(
+      this.tableName,
+      { id: sessionId, status: SessionStatus.ACTIVE },
+      {
+        status: SessionStatus.REVOKED,
+        updated_at: new Date(Math.max(Date.now(), stored + 1)).toISOString(),
+      },
+    );
+    return affected > 0;
+  }
+
+  /**
+   * End every session in `sessionIds`. One that fails never spares the ones
+   * after it: all are tried, then the first failure is thrown.
+   */
+  private async endSessions(
+    sessionIds: string[],
+    exceptSessionId?: string,
+  ): Promise<number> {
+    let count = 0;
+    const failures: unknown[] = [];
+    for (const sessionId of sessionIds) {
+      if (sessionId === exceptSessionId) continue;
+      try {
+        if (await this.endSession(sessionId)) count++;
+      } catch (error) {
+        failures.push(error);
       }
     }
-    return false;
+    if (failures.length > 0) throw failures[0];
+    return count;
   }
 
   /**
@@ -432,12 +516,7 @@ export class SessionCollection extends SmrtCollection<Session> {
       'parent_session_id',
       parentSessionId,
     );
-    let count = 0;
-    for (const childId of childIds) {
-      if (childId === options.exceptSessionId) continue;
-      if (await this.revokeWithRetry(childId)) count++;
-    }
-    return count;
+    return this.endSessions(childIds, options.exceptSessionId);
   }
 
   /**
@@ -453,12 +532,7 @@ export class SessionCollection extends SmrtCollection<Session> {
       column: 'auth_method',
       value: authMethod,
     });
-    let count = 0;
-    for (const sessionId of sessionIds) {
-      if (sessionId === options.exceptSessionId) continue;
-      if (await this.revokeWithRetry(sessionId)) count++;
-    }
-    return count;
+    return this.endSessions(sessionIds, options.exceptSessionId);
   }
 
   /**
@@ -610,12 +684,7 @@ export class SessionCollection extends SmrtCollection<Session> {
     options: { exceptSessionId?: string } = {},
   ): Promise<number> {
     const sessionIds = await this.activeSessionIds('user_id', userId);
-    let count = 0;
-    for (const sessionId of sessionIds) {
-      if (sessionId === options.exceptSessionId) continue;
-      if (await this.revokeWithRetry(sessionId)) count++;
-    }
-    return count;
+    return this.endSessions(sessionIds, options.exceptSessionId);
   }
 
   /**
@@ -641,11 +710,21 @@ export class SessionCollection extends SmrtCollection<Session> {
       tenantId,
     );
     let count = 0;
+    const failures: unknown[] = [];
     for (const row of result.rows ?? []) {
       const sessionId = String(row.id);
-      if (await this.revokeWithRetry(sessionId)) count++;
-      count += await this.revokeChildren(sessionId);
+      for (const end of [
+        () => this.endSessions([sessionId]),
+        () => this.revokeChildren(sessionId),
+      ]) {
+        try {
+          count += await end();
+        } catch (error) {
+          failures.push(error);
+        }
+      }
     }
+    if (failures.length > 0) throw failures[0];
     return count;
   }
 
@@ -660,7 +739,7 @@ export class SessionCollection extends SmrtCollection<Session> {
       );
     }
     if (!isSessionRowId(sessionId)) return false;
-    return this.revokeWithRetry(sessionId);
+    return this.endSession(sessionId);
   }
 
   /**

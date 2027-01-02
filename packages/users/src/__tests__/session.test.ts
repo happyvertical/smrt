@@ -269,6 +269,16 @@ describe('SessionCollection', () => {
       expect(
         await duckSessions.findValidSession(String(created.id)),
       ).not.toBeNull();
+
+      // Ending it is final on DuckDB too (#3480).
+      const stale = await duckSessions.get(String(created.id));
+      expect(await duckSessions.revokeSession(String(created.id))).toBe(true);
+      await expect(stale?.recordActivity()).resolves.toBe(false);
+      expect(
+        await duckSessions.findValidSession(String(created.id)),
+      ).toBeNull();
+      expect(await duckSessions.revokeSession(String(created.id))).toBe(true);
+      expect(await duckSessions.revokeSession(crypto.randomUUID())).toBe(false);
     } finally {
       await duckDb.close?.();
     }
@@ -366,35 +376,6 @@ describe('SessionCollection', () => {
 
     const found = await sessions.findValidSession(session.id!);
     expect(found).toBeNull();
-  });
-
-  it('retries revocation when activity wins the first revision race', async () => {
-    const user = await users.create({ email: 'revoke-race@example.com' });
-    await user.save();
-    const { session } = await sessions.createSession({ userId: user.id! });
-    const originalSave = Session.prototype.save;
-    let raced = false;
-    const saveSpy = vi
-      .spyOn(Session.prototype, 'save')
-      .mockImplementation(async function (...args) {
-        if (
-          !raced &&
-          this.id === session.id &&
-          this.status === SessionStatus.REVOKED
-        ) {
-          raced = true;
-          const concurrent = await sessions.get(session.id!);
-          if (!concurrent) throw new Error('Missing concurrent session');
-          concurrent.touch();
-          await originalSave.apply(concurrent, args);
-        }
-        return originalSave.apply(this, args);
-      });
-
-    await expect(sessions.revokeSession(session.id!)).resolves.toBe(true);
-    saveSpy.mockRestore();
-    expect(raced).toBe(true);
-    expect(await sessions.findValidSession(session.id!)).toBeNull();
   });
 
   it('should revoke all user sessions', async () => {
