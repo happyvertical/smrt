@@ -13,7 +13,13 @@
  *  4. `normalize`   the tree is checked without pnpm state, `.bin` and links.
  *  5. `segment`     dependency graph, feature segmentation, build-step audit.
  *  6. `prune_copy`  pruned, secret-checked copy of `node_modules`.
- *  7. `scan`        import-specifier scan for removed packages.
+ *  6a. `worker_bundle` only when the product turned `workerBundle` on: the
+ *                   app shell's split worker bundle, built with esbuild from
+ *                   the build tooling (never the staged tree) over the
+ *                   pruned copy, into the app shell package's own
+ *                   `worker-bundle/` (smrt#6349).
+ *  7. `scan`        import-specifier scan for removed packages (the worker
+ *                   bundle's entry is an extra load-time root).
  *  8. `bridge`      the pre-bundled bridge file, node-only imports.
  *  9. `node`        pinned Node binary, verified against the target.
  * 10. `natives`     every native file in the output against the target.
@@ -38,8 +44,15 @@
 
 import { builtinModules } from 'node:module';
 import { posix, win32 } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import type { FileHandleLike } from '../internal/fs-seam.js';
 import { O_NOFOLLOW, O_NONBLOCK, O_RDONLY } from '../internal/fs-seam.js';
+import { isPortablePath } from '../internal/grammar.js';
+import {
+  hasClosedKeys,
+  isRecord,
+  parseStrictJson,
+} from '../internal/strict-json.js';
 import {
   parseSidecarManifest,
   type SidecarManifestV1,
@@ -121,7 +134,12 @@ import {
   createNodeModulesFilter,
   declaresForeignLibc,
 } from './prune.js';
-import { assertNoMissingRelativeImports, scanReachable } from './reach.js';
+import {
+  assertNoMissingRelativeImports,
+  IMPORT_CONDITIONS,
+  resolvePackageEntry,
+  scanReachable,
+} from './reach.js';
 import {
   BUNDLE_FILES_FILENAME,
   BUNDLE_REPORT_FILENAME,
@@ -131,6 +149,7 @@ import {
   formatFileList,
   PACKAGE_EXECUTABLES,
   type ReportNative,
+  type ReportWorkerBundle,
   serializeBundleReport,
   sha256Hex,
 } from './report.js';
@@ -161,6 +180,71 @@ export interface MeasureInput {
   readonly files: { readonly count: number; readonly bytes: number };
 }
 
+/**
+ * The part of esbuild the worker bundle uses. smrt-desktop never depends on
+ * esbuild: the build tooling (`@happyvertical/smrt-cli`) loads its pinned copy
+ * and hands it to `createBundleSeams`, so it is never in a `--prod` tree.
+ */
+export interface EsbuildLike {
+  readonly version: string;
+  build(options: Record<string, unknown>): Promise<{
+    readonly metafile?: {
+      readonly inputs: Record<string, unknown>;
+      readonly outputs: Record<string, unknown>;
+    };
+  }>;
+}
+
+export interface WorkerBundleRequest {
+  /** Absolute staged worker host directory (esbuild's working directory). */
+  readonly packageDir: string;
+  /** Absolute `dist/engine/app-worker.js` inside it. */
+  readonly entry: string;
+  /** Absolute `worker-bundle` directory inside it (does not exist yet). */
+  readonly outdir: string;
+  /** Absolute published `./worker-bundle-recipe` (its imports are checked: built-ins only). */
+  readonly recipe: string;
+  /** The staged app shell's `package.json` version. */
+  readonly appShellVersion: string;
+  /** Packages segmentation removed: kept as imports for the scan to judge. */
+  readonly external: readonly string[];
+  /**
+   * SMRT packages the product offers (`shellPackages`): their modules become
+   * entries of the same bundle, found from the staged app shell's folder as
+   * the running shell finds them. Absent or empty: the engine alone.
+   */
+  readonly packages?: readonly string[];
+}
+
+/**
+ * `import()` loads of an external package that esbuild itself recorded (its
+ * metafile): which bundled source file made the load, and which output file
+ * it landed in. The scan uses them to say which package wrote each lazy load
+ * that survives in a chunk. Never reported or written to disk.
+ */
+export interface WorkerBundleExternalLoad {
+  /** Absolute path of the output file (chunk) holding the load. */
+  readonly output: string;
+  /** Absolute path of the bundled source file that made the load. */
+  readonly input: string;
+  /** The specifier as esbuild resolved it (what the chunk carries). */
+  readonly specifier: string;
+  /** Only `import()` is attributed (see `externalLoadsOf`). */
+  readonly kind: 'dynamic';
+  /** How many such loads this input made into this output. */
+  readonly count: number;
+}
+
+export interface WorkerBundleResult {
+  readonly esbuildVersion: string;
+  /**
+   * The recorded lazy loads of external packages. Absent from a seam that
+   * cannot say; every chunk finding is then attributed to the app shell only
+   * (the pre-attribution, fail-closed model).
+   */
+  readonly loads?: readonly WorkerBundleExternalLoad[];
+}
+
 export interface BundleSeams {
   readonly fs: TreeFs;
   readonly platform: NodeJS.Platform;
@@ -179,6 +263,12 @@ export interface BundleSeams {
     env: Readonly<Record<string, string>>,
     cwd: string,
   ): Promise<string>;
+  /**
+   * Required when the plan has `workerBundle`: build the app shell's worker
+   * bundle into `request.outdir` with its `manifest.json`. Absent, such a
+   * plan fails with `worker_bundle_tool_missing`.
+   */
+  bundleWorker?(request: WorkerBundleRequest): Promise<WorkerBundleResult>;
   /** Required when `plan.measure` is set. Owns the clock and the process. */
   measure?(input: MeasureInput): Promise<BundleMeasurements>;
   /**
@@ -216,6 +306,43 @@ const MAX_OUTPUT_FILE = 512 * 1024 * 1024;
 const WARN_BYTES = 400 * 1024 * 1024;
 const BRIDGE_ENTRY = 'bridge/smrt-mcp-bridge.mjs';
 /**
+ * Does a worker bundle manifest's `packages` name exactly `offered`, with
+ * every module pointing at one of the bundle's own files?
+ */
+function samePackages(
+  recorded: unknown,
+  offered: ReadonlyMap<string, string>,
+  outputs: ReadonlyMap<string, string>,
+): boolean {
+  if (offered.size === 0) return recorded === undefined;
+  if (!isRecord(recorded)) return false;
+  if (Object.keys(recorded).length !== offered.size) return false;
+  return [...offered].every(([name, version]) => {
+    const entry = recorded[name];
+    return (
+      isRecord(entry) &&
+      hasClosedKeys(entry, ['version', 'modules']) &&
+      entry.version === version &&
+      isRecord(entry.modules) &&
+      Object.keys(entry.modules).length > 0 &&
+      Object.entries(entry.modules).every(
+        ([module, file]) =>
+          isPortablePath(module) &&
+          typeof file === 'string' &&
+          outputs.has(file),
+      )
+    );
+  });
+}
+
+const WORKER_RECIPE_EXPORT = './worker-bundle-recipe';
+const WORKER_BUNDLE_DIR = 'worker-bundle';
+const WORKER_BUNDLE_ENTRY = 'app-worker.js';
+const WORKER_BUNDLE_MANIFEST = 'manifest.json';
+const WORKER_BUNDLE_INPUT = 'dist/engine/app-worker.js';
+/** esbuild's output names: `app-worker.js`, `chunk-XXXX.js`, `name-XXXX.js`. */
+const WORKER_BUNDLE_FILE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,200}\.js$/;
+/**
  * Environment every sidecar manifest carries. `NODE_OPTIONS` and `NODE_PATH`
  * are emptied because the wrapper passes the parent's environment through.
  * `SMRT_APP_ID` fixes the application identity: the runtime otherwise reads
@@ -228,6 +355,7 @@ function sidecarEnv(
   displayName: string,
   shell: BundlePlan['shell'],
   workingDirectory: 'app' | undefined,
+  workerBundle: boolean,
 ): Record<string, string> {
   // A file the product ships is named relative to the sidecar's working
   // directory (the resource root unless `workingDirectory` is `app`).
@@ -235,6 +363,10 @@ function sidecarEnv(
     workingDirectory === 'app' ? path : `app/${path}`;
   return {
     NODE_ENV: 'production',
+    // The app shell boots app workers from the verified split bundle the
+    // `worker_bundle` stage built, and falls back to the source worker (with
+    // a recorded reason) when it does not validate (smrt#6349).
+    ...(workerBundle ? { SMRT_APP_SHELL_WORKER: 'auto' } : {}),
     NODE_OPTIONS: '',
     NODE_PATH: '',
     SMRT_APP_ID: productId,
@@ -268,6 +400,11 @@ function sidecarEnv(
     ...(shell?.manual === undefined
       ? {}
       : { SMRT_APP_SHELL_MANUAL_DIR: appPath(shell.manual) }),
+    // The SMRT packages whose recipes an app here may turn on. They are
+    // installed beside the app shell, which finds them from its own folder.
+    ...(shell?.packages === undefined
+      ? {}
+      : { SMRT_APP_SHELL_PACKAGES: shell.packages.join(',') }),
     // The product's vault backup relay. The app shell also needs an account
     // host and an entitled account to offer it.
     ...(shell?.vault === undefined
@@ -1236,6 +1373,269 @@ export async function runBundle(
             }));
     });
 
+    // Only direct production dependencies can be offered, even when the
+    // application supplies its own prebuilt worker.
+    const direct = stringMap(inputs.manifest.dependencies);
+    const installed = new Map(
+      segmentation.packages
+        .filter(
+          (pkg) =>
+            pkg.dir === pkg.name &&
+            Object.hasOwn(direct, pkg.name) &&
+            segmentation.result.keep.has(pkg.id),
+        )
+        .map((pkg) => [pkg.name, pkg.version]),
+    );
+    const offered = [...(plan.shell?.packages ?? [])].sort(compare);
+    const offeredVersions = new Map<string, string>();
+    const absent = offered.filter((name) => {
+      const version = installed.get(name);
+      if (version === undefined) return true;
+      offeredVersions.set(name, version);
+      return false;
+    });
+    if (absent.length > 0) {
+      throw new BundleError('worker_bundle_package_missing', {
+        stage: plan.workerBundle === undefined ? 'segment' : 'worker_bundle',
+        subjects: absent,
+      });
+    }
+
+    // -- 6a. worker_bundle -------------------------------------------------
+    // Only for a product that turned `workerBundle` on. The bundle is built
+    // over the PRUNED, locked copy into the app shell package's own
+    // `worker-bundle/`, so its externals (natives, wasm) resolve from the same
+    // tree the source worker uses, and it lands before `scan`, `natives`,
+    // `report` and `publish`: it is scanned, digested, listed in
+    // `bundle-files.sha256` and sealed by the signature like every other file.
+    // esbuild comes from the build tooling through `seams.bundleWorker`,
+    // never from the staged tree; nothing is generated at first run.
+    let workerBundle:
+      | {
+          readonly report: ReportWorkerBundle;
+          readonly dir: string;
+          /** Every `.js` file but the entry (scanned as lazy roots). */
+          readonly chunks: readonly string[];
+          /** The loads esbuild recorded (scan attribution). */
+          readonly loads: readonly WorkerBundleExternalLoad[] | undefined;
+        }
+      | undefined;
+    if (plan.workerBundle !== undefined) {
+      const limits = plan.workerBundle;
+      workerBundle = await stage('worker_bundle', async () => {
+        // Discover the worker host only among retained direct dependencies.
+        // A second provider is ambiguous even if only one has valid files.
+        const providers: { name: string; version: string; target?: string }[] =
+          [];
+        for (const [name, version] of installed) {
+          const packageDir = at(modulesDest, ...name.split('/'));
+          const packageJson = parseStrictJson(
+            await readRegularText(
+              at(packageDir, 'package.json'),
+              MAX_PACKAGE_JSON,
+              { fs },
+            ),
+          );
+          if (!packageJson.ok || !isRecord(packageJson.value)) {
+            throw new BundleError('worker_bundle_input_missing');
+          }
+          const exports = packageJson.value.exports;
+          if (
+            !isRecord(exports) ||
+            !Object.hasOwn(exports, WORKER_RECIPE_EXPORT)
+          )
+            continue;
+          const target = resolvePackageEntry(
+            packageJson.value,
+            WORKER_RECIPE_EXPORT,
+            IMPORT_CONDITIONS,
+          );
+          providers.push({
+            name,
+            version,
+            ...(target === undefined ? {} : { target }),
+          });
+        }
+        const host = providers[0];
+        if (
+          providers.length !== 1 ||
+          host === undefined ||
+          !host.target?.startsWith('./') ||
+          !isPortablePath(host.target.slice(2))
+        ) {
+          throw new BundleError('worker_bundle_input_missing');
+        }
+        const packageDir = at(modulesDest, ...host.name.split('/'));
+        const entry = at(packageDir, ...WORKER_BUNDLE_INPUT.split('/'));
+        const recipe = at(packageDir, ...host.target.slice(2).split('/'));
+        const outdir = at(packageDir, WORKER_BUNDLE_DIR);
+        if (
+          !(await isRegularFile(fs, entry)) ||
+          !(await isRegularFile(fs, recipe))
+        ) {
+          throw new BundleError('worker_bundle_input_missing', {
+            subjects: [host.name],
+          });
+        }
+        // The package never publishes a `worker-bundle/`; one in the
+        // installed tree did not come from this stage.
+        if ((await lstatOrUndefined(fs, outdir)) !== undefined) {
+          throw new BundleError('worker_bundle_invalid_output');
+        }
+        // The recipe is the one module the stage lets run on the build host
+        // (it is data plus a manifest writer); like the bridge, its imports are
+        // limited to Node built-ins. That check limits imports, not behavior.
+        const recipeBytes = await readRegularFile(recipe, MAX_BRIDGE_BYTES, {
+          fs,
+        });
+        let recipeText: string;
+        try {
+          recipeText = new TextDecoder('utf-8', { fatal: true }).decode(
+            recipeBytes,
+          );
+        } catch {
+          throw new BundleError('worker_bundle_recipe_not_self_contained');
+        }
+        const recipeImports = extractImports(recipeText);
+        if (
+          recipeImports.nonLiteral.length > 0 ||
+          recipeImports.refs.some((ref) => !isNodeBuiltin(ref.specifier))
+        ) {
+          throw new BundleError('worker_bundle_recipe_not_self_contained');
+        }
+        if (seams.bundleWorker === undefined) {
+          throw new BundleError('worker_bundle_tool_missing');
+        }
+        let built: WorkerBundleResult;
+        try {
+          built = await seams.bundleWorker({
+            packageDir,
+            entry,
+            outdir,
+            recipe,
+            appShellVersion: host.version,
+            external: [
+              ...new Set(segmentation.result.removed.map((item) => item.name)),
+            ].sort(compare),
+            packages: offered,
+          });
+        } catch (error) {
+          if (error instanceof BundleError) throw error;
+          // esbuild's messages carry paths; never forward them.
+          throw new BundleError('worker_bundle_failed');
+        }
+
+        // What esbuild wrote, checked through the tree seam: plain files only
+        // (no link, no directory, no native), JavaScript plus the manifest,
+        // and a manifest that names exactly these files and this input.
+        const walk = await walkTree({ root: outdir, fs, platform });
+        const prefix = `resources/app/node_modules/${host.name}/${WORKER_BUNDLE_DIR}`;
+        const digests: FileDigest[] = [];
+        const outputs = new Map<string, string>();
+        let bytes = 0;
+        let gzipBytes = 0;
+        let manifestText: string | undefined;
+        for (const item of walk.entries) {
+          if (
+            item.kind !== 'file' ||
+            (item.rel !== WORKER_BUNDLE_MANIFEST &&
+              !WORKER_BUNDLE_FILE.test(item.rel))
+          ) {
+            throw new BundleError('worker_bundle_invalid_output');
+          }
+          const data = await readRegularFile(
+            at(outdir, item.rel),
+            MAX_OUTPUT_FILE,
+            { fs },
+          );
+          const sha256 = sha256Hex(data);
+          digests.push({ path: `${prefix}/${item.rel}`, sha256 });
+          bytes += data.length;
+          gzipBytes += gzipSync(data, { level: 9 }).length;
+          if (item.rel === WORKER_BUNDLE_MANIFEST) {
+            manifestText = Buffer.from(data).toString('utf8');
+          } else outputs.set(item.rel, sha256);
+        }
+        const parsed =
+          manifestText === undefined
+            ? undefined
+            : parseStrictJson(manifestText);
+        const manifest =
+          parsed?.ok === true && isRecord(parsed.value) ? parsed.value : {};
+        const recorded = isRecord(manifest.outputs) ? manifest.outputs : {};
+        const inputs = isRecord(manifest.inputs) ? manifest.inputs : {};
+        if (
+          !hasClosedKeys(
+            manifest,
+            [
+              'schema',
+              'appShellVersion',
+              'esbuildVersion',
+              'entry',
+              'inputDigest',
+              'outputs',
+              'inputs',
+            ],
+            ['packages'],
+          ) ||
+          manifest.schema !== 1 ||
+          manifest.appShellVersion !== host.version ||
+          manifest.esbuildVersion !== built.esbuildVersion ||
+          manifest.entry !== WORKER_BUNDLE_ENTRY ||
+          !outputs.has(WORKER_BUNDLE_ENTRY) ||
+          Object.keys(recorded).length !== outputs.size ||
+          [...outputs].some(([file, sha256]) => recorded[file] !== sha256) ||
+          !Object.hasOwn(inputs, WORKER_BUNDLE_INPUT) ||
+          manifest.inputDigest !==
+            sha256Hex(
+              Object.keys(inputs)
+                .sort()
+                .map((key) => `${key}\0${inputs[key]}\n`)
+                .join(''),
+            ) ||
+          // The manifest names exactly the offered packages, each module as
+          // a file of this bundle.
+          !samePackages(manifest.packages, offeredVersions, outputs)
+        ) {
+          throw new BundleError('worker_bundle_invalid_output');
+        }
+        for (const [file, hash] of Object.entries(inputs)) {
+          if (
+            !file.startsWith('dist/') ||
+            !isPortablePath(file) ||
+            !(await isRegularFile(fs, at(packageDir, ...file.split('/')))) ||
+            hash !==
+              (await hashRegularFile(
+                at(packageDir, ...file.split('/')),
+                MAX_OUTPUT_FILE,
+                { fs },
+              ))
+          ) {
+            throw new BundleError('worker_bundle_invalid_output');
+          }
+        }
+        if (bytes > limits.maxBytes) {
+          throw new BundleError('worker_bundle_too_large');
+        }
+        return {
+          dir: outdir,
+          chunks: [...outputs.keys()]
+            .filter((file) => file !== WORKER_BUNDLE_ENTRY)
+            .sort(compare)
+            .map((file) => at(outdir, file)),
+          loads: built.loads,
+          report: {
+            path: prefix,
+            files: digests.length,
+            bytes,
+            gzipBytes,
+            digest: sha256Hex(formatFileList(digests)),
+            esbuildVersion: built.esbuildVersion,
+          },
+        };
+      });
+    }
+
     // -- 7. scan -----------------------------------------------------------
     const acknowledged: { from: string; specifier: string }[] = [];
     let importScan: BundleReportV1['importScan'] | undefined;
@@ -1252,9 +1652,41 @@ export async function runBundle(
         graph: segmentation.graph,
         keep: segmentation.result.keep,
         acknowledged: plan.acknowledgedDynamicImports,
+        // A worker thread loads the bundle by a URL no literal names, so its
+        // entry is a load-time root of its own: a feature that removes one of
+        // its externals fails here, at build time. Its files are first-party
+        // output, scanned up to the bundle's own ceiling.
+        ...(workerBundle === undefined || plan.workerBundle === undefined
+          ? {}
+          : {
+              extraRoots: [
+                {
+                  entry: at(workerBundle.dir, WORKER_BUNDLE_ENTRY),
+                  dir: workerBundle.dir,
+                  maxFileBytes: plan.workerBundle.maxBytes,
+                  // Every chunk, even one no edge the lexer sees reaches.
+                  lazy: workerBundle.chunks,
+                  ...(workerBundle.loads === undefined
+                    ? {}
+                    : { loads: workerBundle.loads }),
+                },
+              ],
+            }),
         fs,
         platform,
       });
+      if (workerBundle !== undefined) {
+        const unscanned = reach.unscanned.filter((path) =>
+          path.startsWith(
+            `${workerBundle.report.path.slice('resources/app/'.length)}/`,
+          ),
+        );
+        if (unscanned.length > 0) {
+          throw new BundleError('worker_bundle_unscanned', {
+            subjects: unscanned,
+          });
+        }
+      }
       assertNoRemovedImports(reach);
       assertNoMissingRelativeImports(reach);
       importScan = {
@@ -1448,6 +1880,7 @@ export async function runBundle(
         plan.product.displayName,
         plan.shell,
         plan.sidecar.workingDirectory,
+        workerBundle !== undefined,
       ),
       ...(plan.sidecar.ownerClaimRoute === undefined
         ? {}
@@ -1639,6 +2072,9 @@ export async function runBundle(
           acknowledgedDynamicImports: acks,
         },
         importScan: importScan as BundleReportV1['importScan'],
+        ...(workerBundle === undefined
+          ? {}
+          : { workerBundle: workerBundle.report }),
         packages: keptPackages,
         natives,
         nativeExceptions: nativeSummary.removed.map((item) => ({

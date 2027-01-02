@@ -153,6 +153,21 @@ it('forwards an injected Node archive transfer to the bundle seams', async () =>
   );
 });
 
+it('forwards a lazy worker build tool without loading it for ordinary bundles', async () => {
+  const { io, run } = harness(ok);
+  const loadEsbuild = vi.fn(async () => {
+    throw new Error('unexpected load');
+  });
+  expect(
+    await runDesktopBundle([], { out: '/out' }, { ...io, loadEsbuild }),
+  ).toBe(0);
+  expect(run).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ loadEsbuild }),
+  );
+  expect(loadEsbuild).not.toHaveBeenCalled();
+});
+
 describe('desktop bundle option parsing', () => {
   it('maps every flag onto the bundler input', () => {
     const options: DesktopBundleCliOptions = {

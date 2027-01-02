@@ -533,6 +533,8 @@ and out-of-grammar values are errors, and no error echoes a value):
   "features": { "default": ["ai-anthropic"], "custom": {} },
   "exclude": [],
   "maxSizeMB": 350,
+  "workerBundle": false,
+  "shellPackages": [],
   "nativeExceptions": [],
   "requiredNativePackages": {},
   "acknowledgedDynamicImports": [
@@ -893,9 +895,8 @@ content.
 
 The bridge must be a single self-contained file that imports only Node
 built-ins (`node:` or bare names); the bundler verifies that, hashes it,
-copies it unchanged and records its hash. The bundler does not bundle
-JavaScript (that would add a runtime dependency to this package), and has no
-default: without `--bridge` it fails with `bridge_missing`.
+copies it unchanged and records its hash. Without `--bridge` it fails with
+`bridge_missing`.
 
 `@happyvertical/smrt-app-cli` ships that file, built from its
 `smrt-mcp-bridge` bin entry, as the `./mcp-bridge` export. Add the package to
@@ -913,10 +914,32 @@ over `@happyvertical/smrt-app-cli/dist/bin/smrt-mcp-bridge.js` and a
 ### App-owned worker builds
 
 Compile workers with the application and include them in its adapter-node
-output or declared runtime files. Remove the former `workerBundle` product
-option when updating to the peer desktop targets. Exercise worker startup,
-fallback and app-specific operations in the product's smoke tests. The shared
-smoke launches the supplied application and checks its desktop contract.
+output or declared runtime files. Exercise worker startup, fallback and
+app-specific operations in the product's smoke tests.
+
+The optional `shellPackages` array in `smrt-desktop.json` names up to 32
+distinct packages offered by the product. Each must be a direct production
+dependency installed at the top level and retained after feature segmentation.
+The sidecar receives their comma-separated names in `SMRT_APP_SHELL_PACKAGES`.
+An absent or empty list omits this variable. This works with an app-owned
+worker without installing a separate shell package.
+
+`"workerBundle": true` opts into the `worker_bundle` stage between pruning and
+the import scan. Exactly one retained direct production dependency must export
+`./worker-bundle-recipe` and ship `dist/engine/app-worker.js`. The stage loads
+that recipe, checks it imports only Node built-ins and runs
+it with the CLI's pinned esbuild. This executes trusted package code on the
+build host. The recipe must support `workerBundlePackages` when the product
+offers packages. It reads their manifests from the staged tree and builds
+their modules alongside the worker in one split build.
+
+The stage verifies the manifest's schema, versions, input digest, file hashes
+and offered packages before publication. Every package must name modules
+inside the bundle. The import scan treats the worker entry as a load-time
+root and scans every chunk, attributing lazy imports using esbuild's metafile.
+The 32 MiB ceiling includes the manifest. The report's `workerBundle` records
+the path, file count, bytes, gzip bytes, digest and esbuild version. The
+sidecar receives `SMRT_APP_SHELL_WORKER=auto` only when this stage runs.
 
 ### Threat model and closing tests
 
