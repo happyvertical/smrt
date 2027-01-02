@@ -88,6 +88,8 @@ open class HostActivity : Activity() {
     private val locationEnabled get() = enabled("location")
     private val mediaEnabled get() = enabled("media")
     private val filesEnabled get() = enabled("files")
+    private val shareEnabled get() = enabled("share")
+    private var sharing: DeviceShare? = null
     private val authEnabled get() = enabled("auth")
     private val updatesEnabled get() = enabled("updates")
     private val uploadsEnabled get() = enabled("uploads")
@@ -313,6 +315,7 @@ open class HostActivity : Activity() {
         resumePath = currentPath()
         nativeBridge?.close()
         nativeBridge = null
+        sharing?.dispose()
         nativeLocation?.dispose()
         fileCallback?.onReceiveValue(null)
         fileCallback = null
@@ -341,7 +344,7 @@ open class HostActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || locationEnabled || authEnabled || updatesEnabled || uploadsEnabled }?.let { home ->
+        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || shareEnabled || locationEnabled || authEnabled || updatesEnabled || uploadsEnabled }?.let { home ->
             DeviceBridge(this, home) { web === this }.also { device ->
                 device.start { method, params, reply -> dispatchNative(method, params, reply, device) }
             }
@@ -367,6 +370,13 @@ open class HostActivity : Activity() {
                 method.startsWith("uploads.") && uploadsEnabled ->
                     uploadBridge?.dispatch(method, params, reply, bridge.observedUpload)
                         ?: reply.failure("unsupported", "Native uploads are unavailable")
+                method == "share" && shareEnabled -> {
+                    val chooser = sharing ?: DeviceShare(this, fileStore) {
+                        foreground && !isFinishing && !isDestroyed
+                    }.also { sharing = it }
+                    // Only the packaged client associates captures with native sign-in.
+                    chooser.request(params, reply, (mediaEnabled || filesEnabled) && (!authEnabled || BuildConfig.SMRT_CLIENT))
+                }
                 method == "location.get" && locationEnabled -> {
                     val location = nativeLocation ?: DeviceLocation(this).also { nativeLocation = it }
                     location.get(params, reply)
@@ -417,6 +427,7 @@ open class HostActivity : Activity() {
         override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
             if (view !== web) return
             bridge?.navigate()
+            sharing?.dispose()
             nativeLocation?.dispose()
             if (!packagedClient && !url.startsWith("http")) return
             if (HostPolicy.destination(url, origin) != HostPolicy.Destination.APP) openPage()

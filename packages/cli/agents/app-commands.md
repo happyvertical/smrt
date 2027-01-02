@@ -293,3 +293,46 @@ warns once; `NODE_ENV=test` and core test databases are exempt. See core's
 Deprecated `smrt db:setup` prepares tables and missing columns for
 development/test fixtures. It is not a production migration command and does
 not stamp a whole-build migrate record. Use `smrt db:migrate` for production provisioning.
+
+## Private standalone transfer
+
+To transfer a local profile to a new installation, call
+`exportApplication` on the source and `importApplication` on the empty
+destination from `@happyvertical/smrt-cli/app`. Both calls take the usual
+validated local SQLite paths and an additional `privateTransfer` option.
+
+```ts
+const privateTransfer = {
+  access, // A trusted PrivateAssetAccess with the exact allowed asset IDs
+  driver, // The same transaction-bound PrivateAssetByteDriver as AssetStore
+  storageTables: ['attachment_bytes'], // Outside the portable model manifest
+  keys, // Host-owned SnapshotKeyProvider
+  context: { accountId: localRecoveryId },
+};
+
+await exportApplication({ ...source, path, privateTransfer });
+// On the receiving installation, after operator approval and authentication
+await importApplication({ ...destination, path, privateTransfer });
+```
+
+The host validates storage custody, acquires the destination writer lease,
+authorizes the entire dataset and provides the expected identity independently
+of the file. Use a dedicated local recovery identity and keys. No cloud login
+is required. Supply each installation's own driver and table names. The driver
+must use the supplied transaction and insert without replacing bytes.
+
+Only one tenant and one private attachment owner are supported per transfer.
+Every private attachment needs a matching `asset-private:/` locator. Foreign
+tenant rows, unauthorized private IDs, inaccessible bytes, mismatched owners
+and occupied targets fail closed. Split multi-tenant datasets in the owning
+application before transfer. Normal files follow the existing publication
+journal. Private bytes and rows commit in a single transaction. The HVSF
+export bundle authenticates before parsing and stays encrypted on disk.
+A failed import can be retried with the same artifact. An import into an
+already populated destination is refused.
+
+A transfer leaves the source untouched and keeps installation secrets,
+credentials and session state out of the logical bundle. Use data-root
+backup for recovery of the same installation. Connection changes never
+trigger an import. The old mobile backup file format needs an app-owned
+migration.

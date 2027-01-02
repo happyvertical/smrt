@@ -6,6 +6,7 @@
 // (`app-runtime-windows.yml`).
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -414,6 +415,15 @@ describe.each(kinds)('a restore from the %s', (kind) => {
         index += 1;
         rmSync(on.home, { recursive: true });
         cpSync(kept, on.home, { recursive: true });
+        // Earlier Node 26 releases apply the default umask to copied directories.
+        chmodSync(on.home, 0o700);
+        for (const entry of readdirSync(on.home, {
+          recursive: true,
+          withFileTypes: true,
+        })) {
+          if (entry.isDirectory())
+            chmodSync(join(entry.parentPath, entry.name), 0o700);
+        }
         let steps: Step[];
         ({ died, steps } = await interrupted(state, (_, n) => n === index));
         const last = steps.at(-1);

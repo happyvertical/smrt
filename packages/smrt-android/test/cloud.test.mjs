@@ -53,6 +53,13 @@ describe('hosted Android shell', () => {
       { authorization: 'https://identity.example.com/authorize?evil=true' },
       { authorization: 'https://identity.example.com/authorize"\\' },
       { authorization: undefined },
+      { emailSignIn: cloud.callback + '/' },
+      { emailSignIn: cloud.signIn },
+      { emailSignIn: 'https://foreign.example/auth/email' },
+      { emailSignIn: 'https://cloud.example.com:8443/auth/email' },
+      { emailSignIn: 'https://cloud.example.com/auth/email?ticket=secret' },
+      { emailSignIn: 'https://cloud.example.com/auth/%65mail' },
+      { emailSignIn: null },
       { nativeBridge: true },
     ]) {
       assert.throws(() => parseConfig({ ...product, cloud: { ...cloud, ...change } }, '/app'), ConfigError);
@@ -99,6 +106,16 @@ describe('hosted Android shell', () => {
       assert.doesNotMatch(manifest, /<service|<provider|HostActivity|ComputerActivity/);
       for (const path of ['jniLibs', 'assets', 'cpp', 'kotlin/com/happyvertical/smrt/androidhost'])
         assert.equal(existsSync(join(app, path)), false);
+      assert.equal(manifest.match(/android:path=/g).length, 1);
+      assert.match(properties, /^CLOUD_EMAIL_SIGN_IN=$/m);
+
+      const emailSignIn = 'https://cloud.example.com/login/email';
+      await stageCloud(project, parseConfig({ ...product, cloud: { ...cloud, emailSignIn } }, dir));
+      const optIn = await readFile(join(app, 'AndroidManifest.xml'), 'utf8');
+      assert.match(optIn, /<data android:path="\/login\/email" \/>/);
+      assert.equal(optIn.match(/android:path=/g).length, 2);
+      assert.ok((await readFile(join(project, 'product.properties'), 'utf8'))
+        .includes(`CLOUD_EMAIL_SIGN_IN=${emailSignIn}\n`));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

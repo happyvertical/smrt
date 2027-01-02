@@ -203,6 +203,24 @@ export function createDeviceMedia(
     pickFolder(params?: { accept?: readonly string[]; recursive?: boolean }) {
       return files('files.pickTree', params);
     },
+    /** Resolves when the system chooser opens. Delivery belongs to the recipient. */
+    async share(params: {
+      title?: string;
+      text?: string;
+      url?: string;
+      fileId?: string;
+    }): Promise<void> {
+      if (
+        (!params.text?.trim() && !params.url && !params.fileId) ||
+        (params.fileId !== undefined && !fileId.test(params.fileId)) ||
+        JSON.stringify(params).length > 16_000
+      ) {
+        throw new NativeDeviceError('invalid', 'Invalid share request');
+      }
+      if ((await request('share', params)) !== true) {
+        throw new NativeDeviceError('invalid_response', 'Invalid share result');
+      }
+    },
     async metadata(id: string) {
       const value = await request('files.metadata', { id });
       return value === null ? null : parseDeviceFile(value);

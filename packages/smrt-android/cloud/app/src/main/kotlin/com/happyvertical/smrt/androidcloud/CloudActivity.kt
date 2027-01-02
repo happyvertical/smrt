@@ -5,6 +5,7 @@ import com.happyvertical.smrt.androidcloud.BuildConfig
 import com.happyvertical.smrt.androidcloud.R
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
@@ -36,6 +37,7 @@ class CloudActivity : Activity() {
         private val config = CloudBrowserConfiguration(
             BuildConfig.CLOUD_HOME, BuildConfig.CLOUD_SIGN_IN, BuildConfig.CLOUD_AUTHORIZATION,
             BuildConfig.CLOUD_CALLBACK, BuildConfig.CLOUD_LIFETIME_SECONDS, BuildConfig.SMRT_CLIENT,
+            BuildConfig.CLOUD_EMAIL_SIGN_IN.ifEmpty { null },
         )
 
         init {
@@ -45,6 +47,19 @@ class CloudActivity : Activity() {
     }
 
     private lateinit var flow: CloudBrowserFlow
+    private lateinit var email: CloudEmailLinks
+    private var confirmation: AlertDialog? = null
+    private val cookies = CloudCookieWatch(
+        { config.cookiePaths(page?.url) },
+        { CookieManager.getInstance().getCookie(it) },
+        { CookieManager.getInstance().flush() },
+    )
+    private val pollCookies = object : Runnable {
+        override fun run() {
+            cookies.check()
+            handler.postDelayed(this, 500L)
+        }
+    }
     private lateinit var root: LinearLayout
     private lateinit var signIn: Button
     private lateinit var message: TextView
@@ -57,6 +72,7 @@ class CloudActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         flow = CloudBrowserFlow(config, FileBrowserReturnStore(File(noBackupFilesDir, "cloud-return")), now())
+        email = CloudEmailLinks(config, File(noBackupFilesDir, "cloud-email"))
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             if (Build.VERSION.SDK_INT >= 30) {
@@ -119,11 +135,31 @@ class CloudActivity : Activity() {
     private fun handle(incoming: Intent) {
         val url = incoming.dataString
         setIntent(Intent(Intent.ACTION_MAIN))
-        if (incoming.action == Intent.ACTION_VIEW && url != null && flow.accept(url, now())) {
-            // A new, empty view shares the persistent cookies but has no earlier document or scripts.
-            showPage(url)
+        if (incoming.action == Intent.ACTION_VIEW && url != null) {
+            val history = incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+            if (!history && flow.accept(url, now())) {
+                showPage(url)
+            } else if (confirmation == null && email.canOffer(url, history, flow.active())) {
+                confirmEmail(url)
+            }
         }
         refresh()
+    }
+
+    private fun confirmEmail(url: String) {
+        val dialog = AlertDialog.Builder(this)
+            .setMessage(R.string.cloud_email_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.cloud_sign_in) { _, _ ->
+                if (!isFinishing && !isDestroyed && email.confirm(url, flow.active())) {
+                    // Share the site's cookie jar without reusing a document or script context.
+                    showPage(url)
+                }
+            }
+            .setOnDismissListener { confirmation = null }
+            .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).filterTouchesWhenObscured = true
+        confirmation = dialog
     }
 
     private fun now() = System.currentTimeMillis()
@@ -134,7 +170,7 @@ class CloudActivity : Activity() {
         if (finishing && flow.status != CloudStatus.FINISHING) discard(page)
         if (flow.status != CloudStatus.STARTING) discard(kickoff)
         signIn.setText(if (flow.active()) R.string.cloud_cancel else R.string.cloud_sign_in)
-        signIn.isEnabled = flow.status != CloudStatus.FINISHING
+        signIn.isEnabled = !email.active && flow.status != CloudStatus.FINISHING
         val text = when {
             flow.status == CloudStatus.STORAGE_UNAVAILABLE -> R.string.cloud_storage
             flow.status == CloudStatus.RESTART_REQUIRED -> R.string.cloud_restart
@@ -194,6 +230,7 @@ class CloudActivity : Activity() {
 
     private fun failed(view: WebView) {
         if (view !== page && view !== kickoff) return
+        if (view === page) email.finish()
         if (view === kickoff || flow.status == CloudStatus.FINISHING) flow.cancel()
         discard(view)
         refresh()
@@ -205,7 +242,9 @@ class CloudActivity : Activity() {
 
     private open inner class Client : WebViewClient() {
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) failed(view)
+            if (!request.isForMainFrame) return
+            if (view === page) email.failed(request.url.toString(), request.isRedirect, error.errorCode)
+            failed(view)
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
@@ -231,7 +270,7 @@ class CloudActivity : Activity() {
                 failed(view)
                 return true
             }
-            CookieManager.getInstance().flush()
+            cookies.check(force = true)
             refresh()
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, request.url).addCategory(Intent.CATEGORY_BROWSABLE))
@@ -273,34 +312,45 @@ class CloudActivity : Activity() {
 
         override fun onPageCommitVisible(view: WebView, url: String) {
             if (view !== page) return
-            if (!policy.canDisplay(url)) return failed(view)
+            if (!policy.admitCommit(url)) return failed(view)
             view.visibility = View.VISIBLE
         }
 
         override fun onPageFinished(view: WebView, url: String) {
             if (view !== page) return
-            if (!policy.canDisplay(url)) return failed(view)
+            if (!policy.admitCommit(url)) return failed(view)
             view.visibility = View.VISIBLE
-            if (flow.status == CloudStatus.FINISHING) {
+            policy.finish()
+            if (email.active || flow.status == CloudStatus.FINISHING) {
                 view.clearHistory()
+                email.finish()
                 flow.completed()
                 refresh()
             }
-            CookieManager.getInstance().flush()
+            cookies.check(force = true)
         }
     }
 
     override fun onResume() {
         super.onResume()
+        pollCookies.run()
         refresh()
     }
 
+    override fun onPause() {
+        handler.removeCallbacks(pollCookies)
+        cookies.check(force = true)
+        super.onPause()
+    }
+
     override fun onStop() {
-        CookieManager.getInstance().flush()
+        cookies.check(force = true)
         super.onStop()
     }
 
     override fun onDestroy() {
+        confirmation?.dismiss()
+        handler.removeCallbacks(pollCookies)
         handler.removeCallbacks(expiry)
         discard(kickoff)
         discard(page)

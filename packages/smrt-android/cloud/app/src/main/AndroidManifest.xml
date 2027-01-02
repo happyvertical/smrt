@@ -29,6 +29,7 @@
                     android:scheme="https"
                     android:host="${cloudHost}"
                     android:path="${cloudPath}" />
+                <!-- email-link -->
             </intent-filter>
         </activity>
     </application>

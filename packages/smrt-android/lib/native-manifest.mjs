@@ -1,5 +1,10 @@
 const PERMISSION = 'android.permission.';
 
+// Android combines the data entries in a filter. Both exact paths use one verified HTTPS host.
+export function emailLinkData({ emailSignIn }) {
+  return emailSignIn ? `<data android:path="${new URL(emailSignIn).pathname}" />` : '';
+}
+
 /** Extra OS grants only for options the app declares at package time. */
 export function nativeManifest(config, uploadsManifest = null) {
   if (Boolean(config.uploads) !== Boolean(uploadsManifest)) {
@@ -10,7 +15,12 @@ export function nativeManifest(config, uploadsManifest = null) {
   const features = [];
   const queries = [];
   const components = [];
-  if (config.media || config.computer) {
+  if (config.adapters?.includes('speech')) {
+    permissions.push('RECORD_AUDIO');
+    features.push('<uses-feature android:name="android.hardware.microphone" android:required="false" />');
+    queries.push('<intent><action android:name="android.speech.RecognitionService" /></intent>');
+  }
+  if (config.media || config.computer || config.adapters?.includes('barcode')) {
     permissions.push('CAMERA');
     features.push('<uses-feature android:name="android.hardware.camera.any" android:required="false" />');
   }
@@ -19,6 +29,10 @@ export function nativeManifest(config, uploadsManifest = null) {
             android:authorities="\${applicationId}.photos" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/photo_paths" />
         </provider>`);
+  }
+  if (config.share && (config.media || config.files)) {
+    components.push(`<provider android:name=".DeviceShareProvider"
+            android:authorities="\${applicationId}.share" android:exported="false" android:grantUriPermissions="true" />`);
   }
   if (config.computer || config.uploads) {
     permissions.push('ACCESS_NETWORK_STATE');
@@ -41,6 +55,7 @@ export function nativeManifest(config, uploadsManifest = null) {
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${callback.hostname}" android:path="${callback.pathname}" />
+                ${emailLinkData(config.cloud)}
             </intent-filter>
         </activity>`);
   }
@@ -76,7 +91,7 @@ export function nativeManifest(config, uploadsManifest = null) {
     features.push(match[1].trim());
     components.push(match[2].trim());
   }
-  for (const field of ['location', 'media', 'files', 'auth', 'updates', 'uploads']) {
+  for (const field of ['location', 'media', 'files', 'share', 'auth', 'updates', 'uploads']) {
     if (config[field]) {
       meta.push(`<meta-data android:name="com.happyvertical.smrt.android.${field}" android:value="true" />`);
     }

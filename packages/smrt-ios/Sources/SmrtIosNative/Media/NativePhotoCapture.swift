@@ -101,7 +101,7 @@ public final class NativePhotoCapture: NSObject, UIImagePickerControllerDelegate
         return safe.isEmpty ? "photo" : safe
     }
 
-    private static func cameraAllowed() async -> Bool {
+    static func cameraAllowed() async -> Bool {
         guard UIImagePickerController.isSourceTypeAvailable(.camera),
               let description = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String,
               !description.isEmpty else { return false }

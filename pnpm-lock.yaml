@@ -4117,6 +4117,9 @@ importers:
       '@happyvertical/smrt-connection-ticket':
         specifier: workspace:*
         version: link:../smrt-connection-ticket
+      '@happyvertical/smrt-mobile-contract':
+        specifier: workspace:*
+        version: link:../smrt-mobile-contract
       esbuild:
         specifier: 0.28.2
         version: 0.28.2

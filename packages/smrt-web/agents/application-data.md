@@ -349,3 +349,64 @@ learner. It cannot authorize a destination or a native operation. Register
 and waits for the old queue registration to close before remount. Return the
 cleanup promise from the listener. Do not await another session transition
 inside cleanup. Closing a registration preserves unpublished work.
+
+### Saved HTTPS servers
+
+A packaged client can offer a user-selected API as a `cloud` connection.
+Use `createShellServerDiscovery()` for the shared, credential-free check.
+The app chooses the product, compatible version and required operations.
+Serve `GET /api/mobile/connection` publicly over HTTPS with status 200,
+a JSON content type and a body of at most 64 KiB. For example,
+
+```json
+{
+  "product": "journal",
+  "apiVersion": 1,
+  "serverId": "persistent-installation-id",
+  "capabilities": ["entries"]
+}
+```
+
+Give each installation a unique stable `serverId`. The server should allow
+the exact packaged client origin through CORS. Discovery omits cookies,
+referrers and authorization, bypasses the cache and rejects redirects.
+If supplying `fetchFn`, use a plain transport that honors these settings
+and the abort signal. A bearer wrapper would expose credentials too early.
+
+```ts
+import { createShellServerDiscovery } from '@happyvertical/smrt-web';
+
+const servers = createShellServerDiscovery({
+  product: 'journal', apiVersion: 1, requiredCapabilities: ['entries'],
+});
+
+const pin = await servers.probe(userEnteredOrigin);
+if (await host.confirmServer(pin)) await host.saveServer(pin);
+```
+
+Show the canonical HTTPS origin and installation as text. Keep the UI
+installed locally. Discovery never loads a page or saves a choice. Store
+the confirmed pair in trusted host storage and bind credentials to the
+same pair and account. Use `pin.installation` for the connection's
+`installation`. In the [selector](#shell-connections) use this pattern for
+each cloud admission, including restore and resume.
+
+```ts
+async function authorize(choice, signal) {
+  if (choice.target !== 'cloud') return host.admit(choice, signal);
+  const pin = await host.savedServer(choice.id);
+  if (!pin || pin.installation !== choice.installation) return undefined;
+  const origin = await servers.verify(pin, signal);
+  return host.authenticateAt(origin, choice, signal);
+}
+```
+
+Use the verified origin for the credential exchange and refuse redirects
+on authenticated requests too. Recheck before a separate credentialed
+reconnect or remote revocation. A failed check must leave access closed.
+Require fresh confirmation and sign-in to replace a server, keeping the
+old installation's drafts and credentials isolated. The public ID detects
+a changed installation under normal HTTPS trust. It cannot prove ownership
+of a host that deliberately copies an ID. The host still authenticates
+the user and verifies tenant membership and permissions independently.
+Paired desktops keep their own device authentication and transport.

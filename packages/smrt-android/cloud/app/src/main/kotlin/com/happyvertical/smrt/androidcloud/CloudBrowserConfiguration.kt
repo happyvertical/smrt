@@ -53,6 +53,7 @@ internal class CloudBrowserConfiguration(
     val callback: String,
     lifetimeSeconds: Int = 300,
     packagedClient: Boolean = false,
+    private val emailSignIn: String? = null,
 ) {
     val lifetimeMillis = lifetimeSeconds * 1000L
     private val endpoints = listOf(home, signIn, authorization, callback).joinToString("\n")
@@ -66,12 +67,30 @@ internal class CloudBrowserConfiguration(
     private val kickoff = configured(signIn)
     private val provider = configured(authorization)
     private val target = configured(callback)
+    private val email = emailSignIn?.let(::configured)
 
     init {
         require(lifetimeSeconds in 1..900)
         require(cloud.origin == kickoff.origin && cloud.origin == target.origin)
-        require(listOf(cloud, kickoff, provider, target).distinctBy { it.origin to it.path.trimEnd('/') }.size == 4)
+        require(email == null || email.origin == cloud.origin)
+        val routes = listOfNotNull(cloud, kickoff, provider, target, email)
+        require(routes.distinctBy { it.origin to it.path.trimEnd('/') }.size == routes.size)
     }
+
+    fun isEmailLink(url: String): Boolean {
+        if (email == null || !url.visible(8192) || url.substringBefore('#').substringBefore('?') != emailSignIn) {
+            return false
+        }
+        val uri = https(url, allowFragment = true) ?: return false
+        // Do not let an ignored fragment change the identity of a query link.
+        return (uri.rawFragment == null && !uri.rawQuery.isNullOrEmpty()) ||
+            (uri.rawQuery == null && !uri.rawFragment.isNullOrEmpty())
+    }
+
+    fun cookiePaths(current: String?) = setOfNotNull(
+        home, signIn, callback, emailSignIn,
+        current?.substringBefore('#')?.substringBefore('?')?.takeIf(::isCloud),
+    )
 
     fun isCloud(url: String) = https(url, allowFragment = true)?.endpoint()?.origin == cloud.origin
 
@@ -88,7 +107,7 @@ internal class CloudBrowserConfiguration(
             }
         }
         val path = segments.joinToString("/", prefix = "/").trimEnd('/')
-        return path == kickoff.path.trimEnd('/') || path == target.path.trimEnd('/')
+        return path == kickoff.path.trimEnd('/') || path == target.path.trimEnd('/') || path == email?.path?.trimEnd('/')
     }
 
     fun authorizationState(url: String): String? {
@@ -119,18 +138,38 @@ internal class CloudBrowserConfiguration(
 internal class CloudPagePolicy(private val config: CloudBrowserConfiguration, callback: String?) {
     private val initialRequest = AtomicReference(callback)
     private var initialStart = callback
+    // A proof in a fragment belongs to the landing page, never to the HTTP request.
+    private var emailLanding = callback?.takeIf(config::isEmailLink)?.let {
+        setOf(digest(it), digest(it.substringBefore('#')))
+    }
+
+    private fun matches(expected: String?, url: String) =
+        expected == url || (expected != null && expected.substringBefore('#') == url)
+
+    fun admitCommit(url: String): Boolean {
+        // WebView may report completion before the first visible commit. Retire
+        // the landing exception as soon as a clean hosted document takes over.
+        if (!canDisplay(url)) return emailLanding?.contains(digest(url)) == true
+        emailLanding = null
+        return true
+    }
+
+    fun finish() {
+        initialRequest.set(null)
+        initialStart = null
+    }
 
     fun canDisplay(url: String) = config.isCloud(url) && !config.isReserved(url)
 
     fun admitRequest(url: String, mainFrame: Boolean, method: String): Boolean {
         if (!mainFrame) return !config.isReserved(url)
         val expected = initialRequest.getAndSet(null)
-        return canDisplay(url) || (expected == url && method == "GET")
+        return canDisplay(url) || (matches(expected, url) && method == "GET")
     }
 
     fun admitStart(url: String): Boolean {
         val expected = initialStart
         initialStart = null
-        return canDisplay(url) || expected == url
+        return canDisplay(url) || matches(expected, url)
     }
 }

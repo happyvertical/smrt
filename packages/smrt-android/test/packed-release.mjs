@@ -10,7 +10,7 @@ const host = 'com.happyvertical.smrt.androidhost.';
 const origin = 'https://files.example.test';
 const scope = 'files:upload';
 const full = {
-  media: true, files: true, location: true, computer: true,
+  media: true, files: true, share: true, location: true, computer: true,
   auth: {
     authorizeUrl: 'https://login.example.test/authorize',
     tokenUrl: 'https://login.example.test/token',
@@ -29,9 +29,10 @@ const cloud = {
   signIn: 'https://cloud.example.test/start',
   authorization: 'https://login.example.test/authorize',
   callback: 'https://cloud.example.test/return',
+  emailSignIn: 'https://cloud.example.test/login/email',
 };
 
-function verifyLink(activity, callback) {
+function verifyLink(activity, callback, emailSignIn) {
   assert.equal(activity.exported, 'true');
   const links = activity['intent-filter'].filter((filter) => filter.action.some(
     ({ name }) => name === 'android.intent.action.VIEW',
@@ -40,7 +41,9 @@ function verifyLink(activity, callback) {
   assert.equal(links[0].autoVerify, 'true');
   assert.ok(links[0].category.some(({ name }) => name === 'android.intent.category.BROWSABLE'));
   const { hostname, pathname } = new URL(callback);
-  assert.deepEqual(links[0].data, [{ scheme: 'https', host: hostname, path: pathname }]);
+  const expected = [{ scheme: 'https', host: hostname, path: pathname }];
+  if (emailSignIn) expected.push({ path: new URL(emailSignIn).pathname });
+  assert.deepEqual(links[0].data, expected);
 }
 
 function verifyLocal(manifest, entries, capabilities, server) {
@@ -50,6 +53,10 @@ function verifyLocal(manifest, entries, capabilities, server) {
   const permissions = manifest['uses-permission'].map(({ name }) => name);
   assert.ok(permissions.includes('android.permission.INTERNET'));
   assert.ok(permissions.includes('android.permission.FOREGROUND_SERVICE'));
+  const adapters = capabilities.adapters ?? [];
+  assert.equal(permissions.includes('android.permission.RECORD_AUDIO'), adapters.includes('speech'));
+  assert.equal(permissions.includes('com.google.android.apps.aicore.service.BIND_SERVICE'), adapters.includes('nano'));
+  assert.equal(entries.some((file) => file.includes('barhopper')), computer || adapters.includes('barcode'));
   for (const permission of [
     'CAMERA', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACCESS_NETWORK_STATE',
     'REQUEST_INSTALL_PACKAGES', 'RUN_USER_INITIATED_JOBS', 'FOREGROUND_SERVICE_DATA_SYNC',
@@ -57,12 +64,13 @@ function verifyLocal(manifest, entries, capabilities, server) {
   ]) {
     assert.equal(permissions.includes(`android.permission.${permission}`), enabled, permission);
   }
-  for (const key of ['media', 'files', 'location', 'auth', 'updates', 'uploads']) {
+  for (const key of ['media', 'files', 'share', 'location', 'auth', 'updates', 'uploads']) {
     const flag = app['meta-data'].find(({ name }) => name === `com.happyvertical.smrt.android.${key}`);
     assert.equal(flag?.value ?? 'false', String(enabled), key);
   }
   for (const [suffix, name] of [
     ['photos', 'androidx.core.content.FileProvider'],
+    ['share', `${host}DeviceShareProvider`],
     ['updates', `${host}SmrtUpdateFileProvider`],
   ]) {
     const provider = app.provider?.find((entry) => entry.name === name);
@@ -94,7 +102,7 @@ function verifyLocal(manifest, entries, capabilities, server) {
     assert.equal(offline.exported, 'false');
     assert.equal(offline['intent-filter'], undefined);
     assert.equal(offline.process, undefined);
-    verifyLink(website, cloud.callback);
+    verifyLink(website, cloud.callback, cloud.emailSignIn);
     assert.equal(website.process, ':cloud');
     // apkanalyzer also emits the compiled LAUNCH_SINGLE_TASK value.
     assert.ok(['singleTask', '2'].includes(website.launchMode));
@@ -140,7 +148,7 @@ function verifyCloud(manifest, entries) {
   assert.equal(app.usesCleartextTraffic, 'false');
   assert.equal(app.activity.length, 1);
   assert.equal(app.activity[0].name, 'com.happyvertical.smrt.androidcloud.CloudActivity');
-  verifyLink(app.activity[0], cloud.callback);
+  verifyLink(app.activity[0], cloud.callback, cloud.emailSignIn);
   assert.deepEqual(manifest['uses-permission'].map(({ name }) => name), ['android.permission.INTERNET']);
   assert.equal(app.provider, undefined);
   assert.equal(app.service, undefined);
@@ -233,8 +241,6 @@ function build(applicationId, capabilities, patch = 3, server = !capabilities.cl
   verifyLocal(manifest, entries, capabilities, server);
   if (capabilities.computer && capabilities.cloud) verifyOfflineReturn(apk);
   if (capabilities.client) {
-    if (!capabilities.computer)
-      assert.ok(!entries.some((entry) => entry.includes('barhopper')), 'unrequested paired scanner');
     const installed = execFileSync('unzip', ['-p', apk, 'assets/smrt-client/smrt-shell.json'], { encoding: 'utf8' });
     assert.deepEqual(JSON.parse(installed), report);
     const script = execFileSync('unzip', ['-p', apk, 'assets/smrt-client/_app/app.js'], { encoding: 'utf8' });
@@ -252,6 +258,9 @@ function build(applicationId, capabilities, patch = 3, server = !capabilities.cl
   assert.equal(bundled, entry, 'The APK contains a stale server');
   const description = JSON.parse(execFileSync('unzip', ['-p', apk, 'assets/server.json'], { encoding: 'utf8' }));
   assert.match(description.id, /^[a-f0-9]{32}$/);
+  // Keep the staged project and capability reports for the next checks,
+  // but avoid retaining a separate copy of Node in every inspected APK.
+  rmSync(apk);
   return description.id;
 }
 
@@ -260,6 +269,25 @@ try {
     cwd: join(import.meta.dirname, '..'), encoding: 'utf8',
   }));
   execFileSync('tar', ['xzf', path(filename), '-C', dir]);
+  put('package/share-smoke.mjs', `
+    import assert from 'node:assert/strict';
+    import { connectNativeDevice, createDeviceMedia } from '@happyvertical/smrt-android/media';
+    const port = new class extends EventTarget {
+      postMessage(payload) {
+        const { id, method, params } = JSON.parse(payload);
+        assert.equal(method, 'share');
+        assert.deepEqual(params, { text: 'Report' });
+        this.dispatchEvent(new MessageEvent('message', {
+          data: JSON.stringify({ id, error: { code: 'cancelled', message: 'Sharing cancelled' } }),
+        }));
+      }
+    }();
+    const client = connectNativeDevice(port);
+    const media = createDeviceMedia(client.request, { origin: 'https://app.example' });
+    await assert.rejects(media.share({ text: 'Report' }), { code: 'cancelled' });
+    client.close();
+  `);
+  execFileSync(process.execPath, [path('package/share-smoke.mjs')]);
   put('android/icon.png', Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     'base64',
@@ -272,7 +300,9 @@ try {
 
   // Reuse one output folder so stale release manifests and assets are visible.
   const composed = { ...full, client: '../client', computer: false, cloud };
-  build('com.example.combined', { ...composed, computer: true }, 3, true);
+  build('com.example.combined', {
+    ...composed, computer: true, adapters: ['barcode', 'speech', 'nano'],
+  }, 3, true);
   build('com.example.api', { client: '../client', clientOrigin: 'https://api.example.test:8443' }, 3, false);
   build('com.example.offline', composed, 3, true);
   build('com.example.offline', composed, 4, false);

@@ -48,4 +48,5 @@
     <string name="forget_body">This phone will stop showing it. Your data stays on the computer. To remove this phone from its list too, open Phone access on the computer and revoke it.</string>
     <string name="forget">Forget</string>
     <string name="use_phone">Use this phone instead</string>
+    <string name="confirm_share">Share with another app?</string>
 </resources>

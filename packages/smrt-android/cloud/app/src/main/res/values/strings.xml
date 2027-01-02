@@ -7,4 +7,5 @@
     <string name="cloud_retry">Reload</string>
     <string name="cloud_unavailable">Page unavailable.</string>
     <string name="cloud_device">Offline</string>
+    <string name="cloud_email_confirm">Open this sign-in link? Continue only if you requested this email.</string>
 </resources>

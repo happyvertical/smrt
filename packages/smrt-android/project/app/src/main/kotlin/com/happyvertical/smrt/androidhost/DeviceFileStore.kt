@@ -204,8 +204,8 @@ internal class DeviceFileStore internal constructor(
         }
     }
 
-    fun open(id: String): InputStream? {
-        if (runCatching { metadata(id) }.getOrNull() == null) return null
+    fun open(id: String, expected: FileGrant? = null): FileInputStream? {
+        if (runCatching { metadata(id, expected ?: grant()) }.getOrNull() == null) return null
         val dir = directory(id) ?: return null
         val file = File(dir, BYTES)
         if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return null

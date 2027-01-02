@@ -190,9 +190,17 @@ ignored by the Kotlin decoder, so they cannot be used as an extension point.
 - `src/commonMain/kotlin/.../contract/` — generated framework contract
   (support types, pack localization, `/api/mobile` auth/session/device DTOs);
   owned by `@happyvertical/smrt-mobile-contract`, regenerate with
-  `pnpm --filter @happyvertical/smrt-mobile-contract generate:framework`.
+  `pnpm --filter @happyvertical/smrt-mobile generate:framework`.
+  After building the generator, run `pnpm --filter @happyvertical/smrt-mobile test`
+  to compare the checked-in files byte for byte.
 - `.../i18n/` — `PackTextResolver` (requested → fallback → source locale).
-- `.../packs/` — pack snapshot identity + SHA-256 integrity seal.
+- `.../packs/` — the legacy sample uses this store. An app or SDK that loads
+  content packs owns persistence and review policy. The portable
+  [offline pack fixture](test/offline/offline-pack.json) covers the exact
+  UTF-8 manifest bytes, requested and fallback locales, missing translations,
+  and a safety-critical string awaiting review. Run `./gradlew jvmTest --tests
+  '*Pack*Test'` here to compare it against the legacy implementation. Keep the
+  fixture when removing that implementation.
 - `.../evidence/` — evidence asset refs, geo sidecar, capture adapter seam,
   and durable multipart payload/byte-source helpers.
 - `.../state/` — shared `StateFlow` holder and presenter base for Compose and

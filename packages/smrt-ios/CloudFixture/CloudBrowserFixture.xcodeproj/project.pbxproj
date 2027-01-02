@@ -10,6 +10,8 @@
 		29788D54CA49E47BDC5866EA /* FixtureApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CC06605391329E8AEFC748 /* FixtureApp.swift */; };
 		8125765BFD2D97936DE4BA1F /* SmrtIos in Frameworks */ = {isa = PBXBuildFile; productRef = A176E74E619D385F9B07F4BD /* SmrtIos */; };
 		FA14D7389CFA05712F86D6FD /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 43950ABD8CF5480B5E05C2F5 /* Foundation.framework */; };
+		8125765BFD2D97936DE4BA20 /* SmrtIosSpeech in Frameworks */ = {isa = PBXBuildFile; productRef = A176E74E619D385F9B07F4C0 /* SmrtIosSpeech */; };
+		8125765BFD2D97936DE4BA21 /* SmrtIosFoundationModels in Frameworks */ = {isa = PBXBuildFile; productRef = A176E74E619D385F9B07F4C1 /* SmrtIosFoundationModels */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -25,6 +27,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				FA14D7389CFA05712F86D6FD /* Foundation.framework in Frameworks */,
+				8125765BFD2D97936DE4BA20 /* SmrtIosSpeech in Frameworks */,
+				8125765BFD2D97936DE4BA21 /* SmrtIosFoundationModels in Frameworks */,
 				8125765BFD2D97936DE4BA1F /* SmrtIos in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -92,6 +96,8 @@
 			);
 			name = CloudBrowserFixture;
 			packageProductDependencies = (
+				A176E74E619D385F9B07F4C0 /* SmrtIosSpeech */,
+				A176E74E619D385F9B07F4C1 /* SmrtIosFoundationModels */,
 				A176E74E619D385F9B07F4BD /* SmrtIos */,
 			);
 			productName = CloudBrowserFixture;
@@ -335,6 +341,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 7F84C8B13629D33CD51920C6 /* XCLocalSwiftPackageReference ".." */;
 			productName = SmrtIos;
+		};
+		A176E74E619D385F9B07F4C0 /* SmrtIosSpeech */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7F84C8B13629D33CD51920C6 /* XCLocalSwiftPackageReference ".." */;
+			productName = SmrtIosSpeech;
+		};
+		A176E74E619D385F9B07F4C1 /* SmrtIosFoundationModels */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7F84C8B13629D33CD51920C6 /* XCLocalSwiftPackageReference ".." */;
+			productName = SmrtIosFoundationModels;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

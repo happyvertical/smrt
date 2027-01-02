@@ -92,3 +92,41 @@ The server still validates state, cookie, PKCE and provider metadata,
 exchanges the code, and establishes the authenticated cookie session.
 Keep callback parameters out of logs, respond with `Cache-Control: no-store`,
 and redirect to a clean same-origin page.
+
+## Accept emailed sign-in links
+
+To opt in, set `cloud.emailSignIn` to a distinct URL such as
+`https://cloud.example.com/login/email`. Use the same HTTPS origin as
+`cloud.home`. The App Link matches only that exact path. Put the proof in
+either the query or the fragment of the emailed URL. Mixed forms, aliases
+and nested paths are rejected. Adding this route leaves the four-endpoint
+browser profile unchanged.
+
+Android can deliver the link on launch or while the app is open. An exported
+activity can receive forged intents, so the app asks for native confirmation
+before opening a fresh hosted view. It ignores links from Recents and while
+browser sign-in is in progress. A link never starts the native client or
+supplies a native token. Keep the page free of third-party scripts, set
+`Referrer-Policy: no-referrer` and `Cache-Control: no-store`, and remove the
+proof from the address immediately after redemption.
+
+The app remembers the last 32 confirmed links by SHA-256 digest in private,
+backup-excluded storage, including across sign-out and restart. An initial
+DNS or connection failure permits another tap. After an interrupted response,
+HTTP error or uncertain outcome, request a new link. The server must validate
+the intended account, enforce expiry and atomically redeem each proof once.
+The device cache only suppresses replays of exact links.
+
+## Persist cookie changes
+
+Use persistent Secure, HttpOnly cookies with an explicit lifetime. While
+resumed, the cloud host checks cookies every 500 ms for the home, sign-in,
+callback, optional email and current hosted paths. This catches additions,
+rotations and removals after asynchronous requests without a JavaScript
+bridge. The host keeps only in-memory digests for comparison. It also flushes
+on page completion, browser handoff, pause and stop.
+
+A process killed before a check completes can lose a recent change.
+Cookie updates that only change expiry or apply to other paths may wait for
+the next lifecycle flush. Verify sign-in, refresh and revocation with the
+app's actual WebView and server before distribution.

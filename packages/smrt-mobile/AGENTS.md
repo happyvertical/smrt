@@ -35,8 +35,9 @@ consumers use Gradle `includeBuild`).
 - `src/commonMain/kotlin/.../contract/` — **generated** framework contract
   (support types, pack localization, `/api/mobile/*` auth+session+device
   DTOs). Owner: `@happyvertical/smrt-mobile-contract`. Regenerate:
-  `pnpm --filter @happyvertical/smrt-mobile-contract generate:framework`.
-  Never edit by hand; the contract package's build verifies freshness.
+  `pnpm --filter @happyvertical/smrt-mobile generate:framework`.
+  The private mobile test checks each file against the built generator.
+  Keep the [offline pack fixture](test/offline/offline-pack.json) when retiring KMP.
 - `src/commonMain/kotlin/.../auth/` — `MobileSessionManager`: server-brokered
   PKCE (begin → platform launcher opens the authorization URL → deep-link
   redirect → `state` validation → code exchange → persisted session). The

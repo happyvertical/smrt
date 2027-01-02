@@ -21,7 +21,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { readConfig, versionCode } from './config.mjs';
-import { nativeManifest } from './native-manifest.mjs';
+import { emailLinkData, nativeManifest } from './native-manifest.mjs';
 import { DEFAULT_NODE_VERSION, NODE_PINS } from './node-pins.mjs';
 import { stagePayload, writeServerDescription } from './payload.mjs';
 
@@ -260,7 +260,7 @@ async function resetStagedProject(project) {
     await rm(join(project, entry), { recursive: true, force: true });
 }
 
-function cloudSettings({ home, signIn, authorization, callback, lifetimeSeconds }) {
+function cloudSettings({ home, signIn, authorization, callback, emailSignIn, lifetimeSeconds }) {
   const { hostname, pathname } = new URL(callback);
   return [
     `cloudHost=${hostname}`,
@@ -269,6 +269,7 @@ function cloudSettings({ home, signIn, authorization, callback, lifetimeSeconds 
     `CLOUD_SIGN_IN=${signIn}`,
     `CLOUD_AUTHORIZATION=${authorization}`,
     `CLOUD_CALLBACK=${callback}`,
+    `CLOUD_EMAIL_SIGN_IN=${emailSignIn ?? ''}`,
     `CLOUD_LIFETIME_SECONDS=${lifetimeSeconds}`,
   ].join('\n');
 }
@@ -291,6 +292,9 @@ export async function stageCloud(project, config) {
   }
   for (const file of ['app/build.gradle.kts', 'app/src'])
     await cp(join(PACKAGE, 'cloud', file), join(project, file), { recursive: true });
+  const manifest = join(project, 'app/src/main/AndroidManifest.xml');
+  const templateXml = await readFile(manifest, 'utf8');
+  await writeFile(manifest, templateXml.replace('<!-- email-link -->', emailLinkData(config.cloud)));
   await writeProduct(project, config, app.version, app.displayName ?? app.name, cloudSettings(config.cloud));
   return app.version;
 }
@@ -436,6 +440,7 @@ export async function stageHost({ config, work, bundleDir, nodeVersion, log = ()
   const name = server ? server.env.SMRT_APP_SHELL_NAME : app.displayName ?? app.name;
   await writeProduct(project, config, app.version, name, [
     `computer=${config.computer}`,
+    `adapters=${(config.adapters ?? []).join(',')}`,
     `client=${Boolean(config.clientDir)}`,
     `server=${Boolean(server)}`,
     `cloud=${Boolean(config.cloud)}`,

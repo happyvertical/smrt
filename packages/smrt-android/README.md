@@ -200,6 +200,7 @@ Paired-computer pages use the separate computer session.
 | --- | --- |
 | `"media": true` | Full-resolution photo capture, file-backed video capture, and photo selection. Camera use requires the user's permission. |
 | `"files": true` | Pick files or import a folder through Android's document picker, including removable storage offered by the system. |
+| `"share": true` | Confirm a share and open the Android system chooser. Sharing a private file also requires `media` or `files`. |
 | `"location": true` | Query location explicitly, with separate precise, approximate, denied and unavailable results. |
 
 The regular HTML file chooser remains available. A single-image input with
@@ -237,12 +238,58 @@ The message port is `window.smrtNative`. It takes JSON messages containing
 `result` or an `error` with `code` and `message`. The shared mobile client
 maps `media.capturePhoto`, `media.captureVideo`, `media.pickPhotos`,
 `files.pick`, `files.pickTree`, `files.metadata`, `files.open`,
-`files.delete` and `location.get` to application-facing methods.
+`files.delete`, `share` and `location.get` to application-facing methods.
 Pass `requestPermission: true` to allow Android to prompt for location.
+
+Call `await media.share({ text, url, fileId })` from a user action. Supply
+text, an HTTPS link or one native file ID. An optional `title` sets the
+subject. Android asks for confirmation and lets the user choose the recipient.
+The promise resolves when the chooser opens. Cancellation of the initial
+confirmation rejects with `cancelled`. The host cannot confirm delivery.
+
+The recipient gets a temporary read grant for that file. New opens stop
+after two minutes, a new file share, navigation, sign-out or a change in
+file ownership. An app that already opened the file can retain a copy.
+Authenticated builds require the packaged client's owner-aware file store
+for private sharing. Builds with no native authentication use local device
+handles. Keep application account and tenant checks in the product.
 
 See [native sign-in and verified updates](NATIVE-SESSION-RELEASE.md) and
 [resumable uploads](UPLOADS.md) for the other opt-in capabilities. Uploads
 require a matching auth grant and at least one native media or file input.
+
+## Optional Kotlin adapters
+
+For apps with native Android UI, list the adapters you use in
+`smrt-android.json`, for example `"adapters": ["barcode", "speech", "nano"]`.
+The default list is empty. Hosted-only builds reject the option. The adapters
+have no WebView methods and require no KMP runtime. Only pairing and
+`barcode` pull in CameraX and ML Kit barcode scanning.
+
+Use the Kotlin classes in `com.happyvertical.smrt.android` from your own
+native code. The CLI stages the Gradle template at `<out>/work/project`.
+Keep your source in your app and apply it to `app/src/main/kotlin` after
+each staging pass. Rebuild that project with `sh gradlew :app:test :app:assembleRelease`
+and validate its unsigned output separately. The CLI's initial APK contains
+only the template and the selected adapters.
+
+- **barcode** adds the camera permission. Check
+  `MlKitBarcodeScanner.isAvailable(context)`, request camera access and bind
+  your own CameraX preview. For EAN-13, create
+  `val scanner = MlKitBarcodeScanner(setOf(MlKitBarcodeScanner.Format.EAN_13)) { result -> /* handle Result<Scan> */ }`
+  and call `analysis.setAnalyzer(context.mainExecutor, scanner)`. An empty
+  set accepts all supported formats. Call `analysis.clearAnalyzer()` and
+  `scanner.close()` on the main thread when the screen stops.
+- **speech** adds microphone access. Request permission, check
+  `AndroidSpeechTranscriber(context).isAvailable()`, then call
+  `transcriber.listen("en-CA") { partial -> display(partial) }` from a
+  coroutine. It returns the final transcript. Cancel the job when leaving
+  the screen. Requires Android 12 or newer and an on-device recognizer.
+- **nano** adds the ML Kit GenAI Prompt dependency. Call
+  `val model = GeminiNanoLanguageModel()` and use `model.generate(prompt)`
+  only when `model.availability()` returns `GeminiNanoLanguageModel.Availability.AVAILABLE`.
+  Downloadable and downloading models report `NOT_READY`. The adapter
+  requests no download and has no cloud fallback.
 
 ## Migration
 

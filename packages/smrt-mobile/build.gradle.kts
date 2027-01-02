@@ -61,6 +61,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.ktor.client.mock)
         }
+        jvmTest.get().resources.srcDir("test/offline")
         jvmTest.dependencies {
             // Queue/store tests run against real SQLite on the JVM target —
             // fast and Android-SDK-free on CI. Platform driver factories
