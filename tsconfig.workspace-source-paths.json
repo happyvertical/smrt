@@ -79,6 +79,9 @@
       "@happyvertical/smrt-android/paired": [
         "./packages/smrt-android/src/paired.ts"
       ],
+      "@happyvertical/smrt-android/server": [
+        "./packages/smrt-android/src/server.ts"
+      ],
       "@happyvertical/smrt-android/updates": [
         "./packages/smrt-android/src/updates.ts"
       ],

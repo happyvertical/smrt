@@ -339,7 +339,9 @@ class AuthRequestPolicyTest {
         val id = "0123456789abcdef:42"
         val oversizedAuth = """{"id":"$id","method":"auth.request","params":{"url":"/x","body":"${"a".repeat(1000)}"}}"""
         assertEquals(id, AuthRequestPolicy.oversizedRequestId(oversizedAuth))
-        assertEquals(id, AuthRequestPolicy.oversizedRequestId(oversizedAuth.replace("auth.request", "paired.request")))
+        for (method in listOf("paired.request", "server.request")) {
+            assertEquals(id, AuthRequestPolicy.oversizedRequestId(oversizedAuth.replace("auth.request", method)))
+        }
         val oversizedOther = """{"id":"$id","method":"files.pick","params":{}}"""
         assertNull(AuthRequestPolicy.oversizedRequestId(oversizedOther))
         val nestedSpoof = """{"id":"$id","method":"files.pick","params":{"method":"auth.request"}}"""

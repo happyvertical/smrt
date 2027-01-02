@@ -6,13 +6,24 @@ import org.junit.Test
 class ClientPolicyTest {
     private val origin = ClientPolicy.ORIGIN
 
-    @Test fun pairedApiIsOnlyAnOptInOnTheInstalledDocument() {
-        val route = "/api/mobile/records"
-        assertTrue(ClientPolicy.allowsPairedApi(true, origin, route))
-        assertFalse(ClientPolicy.allowsPairedApi(true, origin, ""))
-        assertFalse(ClientPolicy.allowsPairedApi(false, origin, route))
+    @Test fun apiTransportsAreOnlyAvailableOnTheOptedInInstalledDocument() {
+        assertTrue(ClientPolicy.allowsApi(true, origin, true))
+        assertFalse(ClientPolicy.allowsApi(true, origin, false))
+        assertFalse(ClientPolicy.allowsApi(false, origin, true))
         for (other in listOf(null, "https://cloud.example", "http://127.0.0.1:48000")) {
-            assertFalse(ClientPolicy.allowsPairedApi(true, other, route))
+            assertFalse(ClientPolicy.allowsApi(true, other, true))
+        }
+    }
+
+    @Test fun serverConfirmationShowsOnlyExactHttpsOriginsAndPrintableInstallationIds() {
+        val server = "https://api.example:8443"
+        assertTrue(ClientPolicy.validServerPin(server, "server_1"))
+        for (address in listOf(null, origin, "https://SITE.example", "http://site.example", "$server/", "$server/path", "$server#fragment",
+            "https://user@site.example", "https://site.example:443", "https://site.example\n.example")) {
+            assertFalse(ClientPolicy.validServerPin(address, "one"))
+        }
+        for (id in listOf(null, "", "server 2", "site\nother", "\u202eone", "a".repeat(257))) {
+            assertFalse(ClientPolicy.validServerPin(server, id))
         }
     }
 

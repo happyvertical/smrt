@@ -9,13 +9,41 @@ const APPLICATION_ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const LOCAL_KEYS = ['adapters', 'location', 'computer', 'pairedApi', 'media', 'files', 'share', 'auth', 'updates', 'uploads'];
+const LOCAL_KEYS = ['adapters', 'location', 'computer', 'pairedApi', 'serverApi', 'media', 'files', 'share', 'auth', 'updates', 'uploads'];
 const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'cloud', 'client', 'clientOrigin', ...LOCAL_KEYS]);
 
 export class ConfigError extends Error {}
 
 function check(condition, message) {
   if (!condition) throw new ConfigError(`${CONFIG_FILE}: ${message}`);
+}
+
+function mobileRoutes(routes) {
+  return Array.isArray(routes) && routes.length > 0 && routes.length <= 64 &&
+    new Set(routes).size === routes.length &&
+    routes.every((path) => typeof path === 'string' && path.length <= 512 &&
+      /^\/api\/mobile(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(path) && path !== '/api/mobile/pair');
+}
+
+function parseServerApi(value) {
+  const keys = ['product', 'apiVersion', 'requiredCapabilities', 'routes'];
+  check(value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).every((key) => keys.includes(key)), 'invalid serverApi configuration');
+  const { product, apiVersion, requiredCapabilities = [], routes } = value;
+  // These identifiers also appear in the public HTTPS discovery document.
+  const identifier = (name) => typeof name === 'string' && /^[!-~]{1,256}$/.test(name);
+  check(identifier(product) && Number.isSafeInteger(apiVersion) && apiVersion > 0,
+    'serverApi requires a product and a positive integer apiVersion');
+  check(Array.isArray(requiredCapabilities) && requiredCapabilities.length <= 64 &&
+    new Set(requiredCapabilities).size === requiredCapabilities.length &&
+    requiredCapabilities.every(identifier), 'invalid serverApi.requiredCapabilities');
+  check(mobileRoutes(routes) && !routes.includes('/api/mobile/connection'),
+    'serverApi.routes must contain 1–64 distinct exact mobile API paths, excluding pair and connection');
+  return Object.freeze({
+    product, apiVersion,
+    requiredCapabilities: Object.freeze([...requiredCapabilities]),
+    routes: Object.freeze([...routes]),
+  });
 }
 
 // Require a canonical HTTPS URL before writing Java properties, BuildConfig
@@ -158,13 +186,14 @@ export function parseConfig(value, directory) {
     const routes = value.pairedApi?.routes;
     check(product.clientDir, 'pairedApi requires a packaged client');
     check(
-      Array.isArray(routes) && Object.keys(value.pairedApi).length === 1 &&
-        routes.length > 0 && routes.length <= 64 && new Set(routes).size === routes.length &&
-        routes.every((path) => typeof path === 'string' && path.length <= 512 &&
-          /^\/api\/mobile(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(path) && path !== '/api/mobile/pair'),
+      mobileRoutes(routes) && Object.keys(value.pairedApi).length === 1,
       'pairedApi.routes must contain 1–64 distinct exact /api/mobile/ paths, excluding /api/mobile/pair',
     );
     product.pairedApi = Object.freeze({ routes: Object.freeze([...routes]) });
+  }
+  if (value.serverApi !== undefined) {
+    check(product.clientDir, 'serverApi requires a packaged client');
+    product.serverApi = parseServerApi(value.serverApi);
   }
   if (value.adapters !== undefined) {
     check(

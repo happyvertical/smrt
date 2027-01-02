@@ -178,6 +178,10 @@ function verifyPackedResolver() {
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(realpathSync(join(cwd, 'node_modules', dep)), link, 'junction');
   }
+  symlinkSync(path('package'), path('node_modules/@happyvertical/smrt-android'), 'junction');
+  symlinkSync(realpathSync(join(cwd, 'node_modules/fake-indexeddb')), path('node_modules/fake-indexeddb'), 'junction');
+  put('server-connections.mjs', readFileSync(join(import.meta.dirname, 'server-connections.mjs')));
+  execFileSync(process.execPath, ['server-connections.mjs'], { cwd: dir, stdio: 'inherit' });
   put('consumer.mjs', `
     import assert from 'node:assert/strict';
     import { readFileSync } from 'node:fs';
@@ -191,6 +195,10 @@ function verifyPackedResolver() {
     const api = offer('api');
     assert.equal(resolveShellCapabilities({ preset: 'offline-capable', hostedUI: false }, api).cloud, true);
     assert.throws(() => resolve('hosted', api), /Unsupported/);
+    const selected = offer('selected');
+    assert.equal(resolveShellCapabilities({ preset: 'offline-capable', hostedUI: false }, selected).cloud, true);
+    assert.throws(() => resolve('hosted', selected), /Unsupported/);
+    assert.equal(resolve('offline-capable', offer('destinations')).hostedUI, true);
     const all = offer('combined');
     for (const preset of ['paired', 'offline-capable', 'local-and-cloud']) resolve(preset, all);
     const computer = offer('packed');
@@ -245,9 +253,15 @@ function build(applicationId, capabilities, patch = 3, server = !capabilities.cl
     assert.deepEqual(JSON.parse(installed), report);
     const script = execFileSync('unzip', ['-p', apk, 'assets/smrt-client/_app/app.js'], { encoding: 'utf8' });
     assert.equal(script, entry, 'The APK contains a stale client');
-    if (capabilities.clientOrigin || !server) {
+    assert.equal(entries.includes('assets/server-api.json'), Boolean(capabilities.serverApi));
+    if (capabilities.serverApi) {
+      const settings = execFileSync('unzip', ['-p', apk, 'assets/server-api.json'], { encoding: 'utf8' });
+      assert.deepEqual(JSON.parse(settings), capabilities.serverApi);
+    }
+    if (capabilities.clientOrigin || !server || capabilities.serverApi) {
       const dex = entries.filter((file) => /^classes\d*\.dex$/.test(file));
       const bytes = execFileSync('unzip', ['-p', apk, ...dex], { maxBuffer: 96_000_000 });
+      assert.equal(bytes.includes('Lcom/happyvertical/smrt/androidhost/NativeServer;'), Boolean(capabilities.serverApi));
       assert.equal(bytes.includes('Lcom/happyvertical/smrt/androidhost/PairedHttpKt;'), Boolean(capabilities.pairedApi));
       if (capabilities.pairedApi) {
         assert.ok(bytes.includes(capabilities.pairedApi.routes.join(',') + '\0'));
@@ -313,6 +327,10 @@ try {
     client: '../client', clientOrigin: 'https://api.example.test:8443',
     pairedApi: { routes: ['/api/mobile/login', '/api/mobile/record'] },
   }, 3, false);
+  const routes = ['/api/mobile/login', '/api/mobile/record'];
+  const serverApi = { product: 'notes', apiVersion: 1, requiredCapabilities: ['entries'], routes };
+  build('com.example.selected', { client: '../client', serverApi }, 3, false);
+  build('com.example.destinations', { client: '../client', cloud, serverApi, pairedApi: { routes } }, 3, false);
   build('com.example.offline', composed, 3, true);
   build('com.example.offline', composed, 4, false);
   build('com.example.packed', full);
@@ -322,7 +340,7 @@ try {
   assert.notEqual(upgraded, initial, 'The upgraded APK reuses the previous server identity');
   build('com.example.hosted', { cloud });
   if (process.argv.includes('--with-web')) verifyPackedResolver();
-  process.stdout.write('Verified unsigned Android release APKs with composed, paired API, offline, all, minimal and hosted capabilities.\n');
+  process.stdout.write('Verified unsigned Android release APKs with composed, paired API, selected HTTPS, offline, all, minimal and hosted capabilities.\n');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

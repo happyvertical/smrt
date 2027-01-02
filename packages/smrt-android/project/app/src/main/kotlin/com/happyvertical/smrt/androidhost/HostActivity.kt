@@ -93,8 +93,10 @@ open class HostActivity : Activity() {
     private val authEnabled get() = enabled("auth")
     private val updatesEnabled get() = enabled("updates")
     private val uploadsEnabled get() = enabled("uploads")
+    private var serverAccess: ServerAccess? = null
+    private val serverEnabled get() = ClientPolicy.allowsApi(packagedClient, origin, BuildConfig.SMRT_SERVER_API)
     private var pairedApi: NativePaired? = null
-    private val pairedEnabled get() = ClientPolicy.allowsPairedApi(packagedClient, origin, BuildConfig.SMRT_PAIRED_ROUTES)
+    private val pairedEnabled get() = ClientPolicy.allowsApi(packagedClient, origin, BuildConfig.SMRT_PAIRED_ROUTES.isNotEmpty())
     private val nativeAuth by lazy { NativeAuth(this) }
     private val nativeUpdates by lazy { NativeUpdates(this) }
     private val fileStore by lazy { DeviceFileStore(this) }
@@ -192,6 +194,7 @@ open class HostActivity : Activity() {
      */
     override fun onPause() {
         foreground = false
+        serverAccess?.cancelAll()
         super.onPause()
         if (!isFinishing) tellServer(NodeService.ACTION_AWAY)
     }
@@ -317,6 +320,8 @@ open class HostActivity : Activity() {
         resumePath = currentPath()
         nativeBridge?.close()
         nativeBridge = null
+        serverAccess?.close()
+        serverAccess = null
         pairedApi?.close()
         pairedApi = null
         sharing?.dispose()
@@ -348,7 +353,7 @@ open class HostActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || shareEnabled || locationEnabled || authEnabled || updatesEnabled || uploadsEnabled || pairedEnabled }?.let { home ->
+        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || shareEnabled || locationEnabled || authEnabled || updatesEnabled || uploadsEnabled || pairedEnabled || serverEnabled }?.let { home ->
             DeviceBridge(this, home) { web === this }.also { device ->
                 device.start { method, params, reply -> dispatchNative(method, params, reply, device) }
             }
@@ -369,6 +374,11 @@ open class HostActivity : Activity() {
                 return
             }
             when {
+                method == "server.available" -> reply.success(JSONObject().put("available", serverEnabled))
+                method.startsWith("server.") && serverEnabled -> {
+                    val api = serverAccess ?: ServerAccess(this).also { serverAccess = it }
+                    api.call(method, params, reply)
+                }
                 method == "paired.available" -> reply.success(JSONObject().put("available", pairedEnabled))
                 method.startsWith("paired.") && pairedEnabled -> {
                     val api = pairedApi ?: NativePaired(applicationContext, BuildConfig.SMRT_PAIRED_ROUTES.split(',').toSet())
@@ -437,6 +447,7 @@ open class HostActivity : Activity() {
         override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
             if (view !== web) return
             bridge?.navigate()
+            serverAccess?.cancelAll()
             pairedApi?.cancelAll()
             sharing?.dispose()
             nativeLocation?.dispose()

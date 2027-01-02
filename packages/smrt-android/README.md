@@ -8,6 +8,7 @@ Package one smrt application for Android. Choose how it runs in
 | [Hosted](CLOUD-SESSION.md) | `cloud` | None |
 | [Packaged client with native operations](#build-a-packaged-client) | `client` with `auth` or `updates` | Opt-in, works without a local server |
 | Packaged client with API access | `client` and `clientOrigin` | Packaged pages only |
+| [Packaged client with user-selected servers](SERVER-API.md) | `client` and `serverApi`, optional `cloud` and `pairedApi` | Native confirmation and approved API routes |
 | Packaged client and hosted sign-in | `client` and `cloud` | Packaged pages only |
 | Standalone | `--bundle` | Opt-in, local server pages |
 | Packaged client with optional local server | `client`, `--bundle` and optional `cloud` | Packaged and trusted local server pages |
@@ -64,7 +65,11 @@ and display name from `package.json`. Paths resolve from the config file.
   `cloud` object with `"clientOrigin": "https://api.example.com"`. The
   origin must be canonical, with no trailing slash, path or credentials.
   The builder requires `client` and rejects combining `clientOrigin` with
-  `cloud`. Omitting both blocks remote requests from the packaged page.
+  `cloud`. Omitting both blocks direct remote requests from the WebView.
+- For a choice of HTTPS installations in one build, add [`serverApi`](SERVER-API.md).
+  Android checks the public descriptor before each request. The user confirms
+  the origin and installation in a native prompt. This separate API leaves
+  the WebView policy and the configured Cloud sign-in unchanged.
 - Configure CORS on that API for `https://appassets.androidplatform.net`.
   Other apps can also use that origin. Authenticate every API request.
   Native upload, authorization and update endpoints operate separately and
@@ -105,7 +110,7 @@ const capabilities = resolveShellCapabilities({ preset: 'offline-capable' }, off
 The example requires both packaged and hosted pages. For `clientOrigin`
 builds, request `{ preset: 'offline-capable', hostedUI: false }`.
 The `cloud` flag reports cloud service support via a local server, a
-configured site, `clientOrigin`, or a native authorization or update
+configured site, `clientOrigin`, `serverApi`, or a native authorization or update
 operation. It grants no WebView access. A `computer` build enables
 `paired` independently of the `hostedUI` cloud browser. That flag describes a
 desktop page. Use `createPairedApi(request).available()` to check for the
