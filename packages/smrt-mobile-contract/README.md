@@ -1,8 +1,8 @@
 # @happyvertical/smrt-mobile-contract
 
-This package reads SMRT manifests and generates Kotlin and Swift data
+This package reads smrt manifests and generates Kotlin and Swift data
 types for allowlisted objects. It also provides the TypeScript wire types
-used by the SMRT mobile authentication handlers. It has no runtime
+used by the smrt mobile authentication handlers. It has no runtime
 dependencies. Building and packing it requires no native framework sources.
 
 See [ADR 0007](../../docs/adr/0007-framework-and-application-boundaries.md)
@@ -30,7 +30,7 @@ const manifest = JSON.parse(
 );
 
 const contract = buildMobileContract({
-  manifests: [manifest],                     // one or more SMRT manifests
+  manifests: [manifest],                     // one or more smrt manifests
   allowlist: ['FieldReport', 'Attachment'],  // short or qualified names
   kotlinPackage: 'com.example.mobile.generated',
   sourceLabel: 'packages/my-objects/src/manifest/manifest.json',

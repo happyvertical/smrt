@@ -1,6 +1,6 @@
 # Retiring the legacy mobile implementations
 
-Scope at [v0.83.4](https://github.com/happyvertical/smrt/releases/tag/v0.83.4)
+Migration from [v0.83.4](https://github.com/happyvertical/smrt/releases/tag/v0.83.4)
 for [#6725](https://github.com/happyvertical/smrt/issues/6725). Follow
 [ADR 0007](../docs/adr/0007-framework-and-application-boundaries.md#removal-order).
 Use the platform packages for new work. Keep `smrt-mobile` private and shared.
@@ -14,10 +14,13 @@ Removing Kotlin Multiplatform (KMP) leaves Kotlin in Android and Swift in iOS.
   directly. Android packages the media and upload clients. Both hosts use
   the paired desktop proxy.
 - Keep [mobile wire types and application code generation](../packages/smrt-mobile-contract/README.md).
-  Users consumes the auth types and Planner declares the package. Remove
-  the KMP-only generated-file verification and its
-  [packed build dependency](../scripts/packed-consumer.mjs) together with
-  the generated framework sources. Prove a clean build without `commonMain`.
+  Users consumes the auth types and Planner declares the package. The
+  producer builds and packs without the KMP source tree. The private
+  [mobile consumer](../packages/smrt-mobile/README.md) checks its own
+  generated Kotlin against the public generator. Run
+  `node scripts/verify-packed-mobile-contract.mjs` to check the installed
+  wire types and generate app DTOs without the old source tree. Retire the
+  consumer check, script and dev dependency with the KMP files.
 - Use the [shared outbox](../packages/smrt-web/agents/offline-outbox.md#trusted-shell-drafts)
   for draft and command recovery, [native Android uploads](../packages/smrt-android/UPLOADS.md)
   for large files, and the [Swift delivery adapter](../packages/smrt-ios/PACKAGED-CLIENT.md)
@@ -25,19 +28,17 @@ Removing Kotlin Multiplatform (KMP) leaves Kotlin in Android and Swift in iOS.
   cancellation and account isolation tests. The server must deduplicate.
   The Swift adapter does not provide Android's background multipart uploader.
 
-## Resolve before deleting the source
+## Native replacements and remaining checks
 
-These are gaps to decide or test, not a requirement to reproduce every legacy API.
-
-| Legacy behavior | Proposed disposition and check |
+| Capability | Current owner and cutover checks |
 | --- | --- |
-| [Emailed sign-in links](../packages/smrt-capacitor-session/README.md#emailed-sign-in-links-opt-in) | An emailed link can arrive with no pending browser login. Preserve one-use delivery to the intended hosted session, failed-load retry and cold-start handling. Reject a foreign origin, replay and privileged navigation. Keep this separate from the pending OIDC callback. |
-| Cookie changes without a navigation | The Android cloud host flushes at browser handoff, page completion and stop. Test a cookie set by a background request followed by immediate process death. Preserve session continuity without granting a hosted page a native bridge. |
-| [Saved server discovery](../packages/smrt-capacitor-app/connections.md) | Preserve product, version, capability and pinned installation checks before sending credentials to a user-selected server. Exercise restart and a different server at the same address. The shared connection selector accepts host-verified identities. It does not discover servers. |
-| [Local recovery](../packages/smrt-capacitor-app/local.md#recovery-and-transfer) | Compare the standalone runtime's backup and restore with a portable profile including private attachments. Test wrong owner, occupied target, interrupted import and rollback. Keep explicit transfer separate from switching connections. Avoid a second database runtime or a generic SQL bridge. |
-| Android system sharing | The old device plugin can share text, links and private files through the system chooser. A file picker covers import only. For export, test user consent, temporary read access and denial after an account change. |
-| Native adapters in the old Android library and Swift sample | Extract useful barcode, speech and on-device model implementations from their KMP interfaces into the owning OS packages. Keep optional dependencies out of builds that do not request them. Pairing QR capture alone does not provide general barcode scanning. |
-| KMP offline packs | In SMRT the legacy Swift sample and KMP storage adapters exercise the pack store. Neither released native host requires it. Keep integrity, locale fallback and review provenance with the owner that actually loads packs. Avoid carrying the sample database into every shell. |
+| Emailed sign-in links | The [Android cloud host](../packages/smrt-android/CLOUD-SESSION.md) offers a separate opt-in HTTPS route. Require user confirmation and server-side single use and expiry. Verify cold and warm delivery, retry after a connection failure and rejection during an active OIDC handoff. |
+| Session cookies | The hosted WebView watches for cookie changes without a native page bridge. A process can die between checks. Exercise an asynchronous login and revocation across real process restarts. |
+| Saved servers | [Web discovery](../packages/smrt-web/agents/application-data.md#saved-https-servers) checks product, version, capabilities and installation before authentication. The host confirms and saves the origin and installation, checks both on resume, and authenticates each account separately. A public installation ID alone cannot establish trust. |
+| Local recovery | Use [explicit application transfer](../packages/cli/agents/app-commands.md#private-standalone-transfer) separately from switching servers. Private attachments require a sealed single-tenant SQLite transfer, trusted owner scope and a transactional byte driver. Check interrupted import and rollback. Retain the [legacy recovery fixtures](../packages/smrt-capacitor-app/local.md#recovery-and-transfer) until upgrade evidence covers old installations. |
+| Android system sharing | The [Android device client](../packages/smrt-android/README.md) asks for consent before opening the system chooser. Check temporary file access on the receiving app and refusal after sign-out, account change or expiry. |
+| Barcode, speech and local models | Use the [Android template](../packages/smrt-android/README.md) or [iOS Swift package](../packages/smrt-ios/README.md#native-barcode-speech-and-text-generation) without the KMP sample. Check device availability, refusal and cancellation. Keep optional dependencies out of unrelated builds and leave fallback policy to the application. |
+| Offline packs | The legacy Swift sample and KMP storage adapters exercise the pack store. Neither native host requires it. Preserve [pack integrity, locale fallback and review provenance](../packages/smrt-mobile/test/offline/offline-pack.json) with a future loader. Do not distribute the sample database with every shell. |
 
 ## Removal checks
 
