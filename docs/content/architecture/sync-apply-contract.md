@@ -1,21 +1,10 @@
 # Sync-Apply Batch Write Contract
 
-The idempotent batch write endpoint (#1759) is the **single shared write
-contract** for durable client mutation queues. It has exactly two intended
-consumers, and this page is written for both:
-
-- the **web offline outbox** in `@happyvertical/smrt-web`
-  ([#1762](https://github.com/happyvertical/smrt/issues/1762)) — TanStack-based
-  durable browser outbox with FIFO replay, and
-- the **KMP mobile write queue**
-  ([#1739](https://github.com/happyvertical/smrt/issues/1739), ADR
-  [0001 KMP Mobile Foundation](../adr/0001-kmp-mobile-foundation.md)) — the
-  SQLDelight-backed queue with the
-  `pending → uploading → synced → failed` state machine.
-
-One contract, two client runtimes: replay semantics are designed once here so
-web and mobile cannot drift (parent PRD:
-[#1755](https://github.com/happyvertical/smrt/issues/1755)).
+The idempotent batch write endpoint (#1759) accepts durable model mutations.
+The [web offline outbox](https://github.com/happyvertical/smrt/blob/main/packages/smrt-web/agents/offline-outbox.md)
+replays these operations from IndexedDB. Packaged clients can use the same
+contract for model writes. Applications choose which operations can replay
+and how to resolve conflicts.
 
 ## Endpoint
 
@@ -124,9 +113,7 @@ HTTP 200
 
 Items are applied **FIFO, strictly in request order**, one at a time. Later
 items may depend on earlier items in the same batch (create a parent, then a
-child). Clients replay their queues oldest-first; per-client ordering is the
-client's responsibility (both target consumers are single-replayer by design —
-multi-tab leader election on web, single-flight coalesced flush on mobile).
+child). Each client must serialize replay and send the oldest items first.
 
 ## Idempotency
 
@@ -359,30 +346,15 @@ relaxation:
 
 ## Consumer notes
 
-**Web outbox (#1762)** — map per-item results onto TanStack offline
-transaction completion: `applied` → transaction confirmed;
-`conflict` → confirmed-with-notice (persist the returned `updatedAt`, refetch
-the row, surface the conflict to app code); `rejected` with
-`auth_required`/`forbidden` → pause the queue and re-authenticate; other
-rejections → mark failed for app-level handling. `write_failed` and
-`rate_limited` are retryable. A client with an exhaustive switch over rejection
-reasons must handle `rate_limited`; a reason a client does not know is
-terminal for that item.
+Keep the queue entry UUID as `itemId` and the entity UUID as `id` across
+retries. After a lost response, replay the same identifiers under the same
+tenant and principal. Recheck authority before resuming.
 
-**Mobile queue (#1739 / ADR 0001)** — mapping onto the
-`pending → uploading → synced → failed` state machine:
-
-| Apply result | Queue transition |
-|---|---|
-| HTTP 200, item `applied` or `conflict` | `uploading → synced` (conflicts additionally surface to the app with the server `updatedAt`) |
-| HTTP 200, item `rejected` (`write_failed` or `rate_limited`) | `uploading → pending` (retry; counts an attempt toward `maxAttempts`) |
-| HTTP 200, item `rejected` (any other reason) | `uploading → failed` (terminal — retrying an `invalid_id` or `forbidden` item cannot succeed) |
-| HTTP 400 / network failure / response lost | whole batch `uploading → pending`; blind replay is safe by construction |
-
-The item's queue-row UUID is the natural `itemId`; the entity UUID minted at
-capture time is `id`. Crash recovery (`uploading → pending` on load) plus
-this endpoint's idempotency yields exactly-once *effects* over at-least-once
-delivery.
+- Confirm applied writes. On conflict, surface the server version to the
+  application and refresh the row before resolving it.
+- Pause on authorization failure. Preserve pending work for its original owner.
+- Retry `write_failed` and `rate_limited` with backoff. Surface other rejections,
+  including unknown reasons, for application handling.
 
 ## Implementation map
 

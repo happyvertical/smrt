@@ -50,15 +50,15 @@ alternate verification use the checks recorded in their workspace disposition.
 [`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
 records the coverage disposition for each workspace path, including nested hosts.
 Following the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529)
-and subsequent activations, the inventory covers **102** workspace members (**100**
-`packages/*` directories plus **2** nested host workspaces). Of these, **64** have
+and subsequent activations, the inventory covers **100** workspace members (**98**
+`packages/*` directories plus **2** nested host workspaces). Of these, **63** have
 enforced line floors (including interim floors for `affiliates` at 12% and `voice`
-at 11%), **24** have assigned tiers and are awaiting floor activation, **7** use
+at 11%), **24** have assigned tiers and are awaiting floor activation, **6** use
 alternate verification, **4** are `T4` scaffolds, **2** retain line-gate exemptions,
 and **1** retains the `types` waiver.
 
-- **Enforced (64):** packages use their tier floor or a measured interim floor
-  (recent activations include `education-ui` T3, `attention` T3, `harness` T2, `smrt-capacitor-app` T1,
+- **Enforced (63):** packages use their tier floor or a measured interim floor
+  (recent activations include `education-ui` T3, `attention` T3, `harness` T2,
   `smrt-web` T2, `smrt-workbench` T3, and `spreadsheets` T3). The Windows,
   macOS and Linux target packages enter at T3. Android tooling and its platform
   entries meet T2 alongside native JVM and packed APK verification.
@@ -67,7 +67,7 @@ and **1** retains the `types` waiver.
   activation. Each pending package must collect coverage over shipped source,
   exclude test fixtures, and verify the required browser or database suites ran.
   CI prevents adding packages to this set.
-- **Alternate (7):** packages use the verification specified in the inventory. This
+- **Alternate (6):** packages use the verification specified in the inventory. This
   includes Gradle and XCTest for native runtimes, and consumer, conformance, or
   browser tests for private fixtures and hosts.
 - **Scaffold (4):** `T4` packages use smoke or consumer checks. Keep scaffold status
@@ -89,7 +89,7 @@ Not every workspace directory in `packages/*` is a reusable npm domain library.
 `surface-ledger.json`, `.changeset/config.json`, and `scripts/check-standards.mjs`
 classify workspace members into four explicit operational categories (#6632):
 
-- **Reusable npm library & CLI packages (`93` packages in `.changeset/config.json` fixed group alongside `3` deployable hosts/services = `96` publishable workspace packages):**
+- **Reusable npm library & CLI packages (`91` packages in `.changeset/config.json` fixed group alongside `3` deployable hosts/services = `94` publishable workspace packages):**
   Shared L3/L4 framework primitives, domain suites, and platform/provider adapters
   that publish lockstep semver releases to npm.
 - **Deployable applications & services (`3` workspace packages):**
@@ -100,9 +100,8 @@ classify workspace members into four explicit operational categories (#6632):
   domain-model libraries; downstream consumer applications must not depend on them
   for business-object schemas or services.
 - **Private native wrappers & internal test gates (`4` top-level workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
-  `@happyvertical/smrt-ios` (native hosted integration),
-  `@happyvertical/smrt-mobile` (Kotlin
-  Multiplatform, Compose, and SwiftUI native targets validated in `mobile.yml`),
+  `@happyvertical/smrt-ios` (SwiftPM platform integration),
+  `@happyvertical/smrt-mobile` (shared mobile clients and conformance cases),
   `@happyvertical/smrt-bundle-gate` and `@happyvertical/smrt-mcp-conformance-fixture`
   (internal CI verification harnesses). `scripts/check-standards.mjs` forbids `"private": true` packages from
   entering `.changeset/config.json`'s npm fixed release group.

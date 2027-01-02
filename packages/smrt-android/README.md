@@ -263,7 +263,7 @@ require a matching auth grant and at least one native media or file input.
 For apps with native Android UI, list the adapters you use in
 `smrt-android.json`, for example `"adapters": ["barcode", "speech", "nano"]`.
 The default list is empty. Hosted-only builds reject the option. The adapters
-have no WebView methods and require no KMP runtime. Only pairing and
+have no WebView methods. Only pairing and
 `barcode` pull in CameraX and ML Kit barcode scanning.
 
 Use the Kotlin classes in `com.happyvertical.smrt.android` from your own
@@ -301,5 +301,7 @@ Android command, then pass the staged bundle with `--bundle`. An existing
 desktop bundle supplies that same resource layout. The Android command does
 not build a desktop project.
 
-The earlier Compose library and sample live in `library/` and `sample/`
-during the KMP migration. The Android app build uses `project/`.
+Applications that used the former Compose sample should own their screens
+and navigation. Use the Android build command to stage one application
+and enable only the [native adapters](#optional-kotlin-adapters) it needs.
+The hosted template uses the same Gradle wrapper as the local application.

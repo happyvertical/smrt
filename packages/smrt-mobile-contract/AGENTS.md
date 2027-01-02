@@ -9,8 +9,7 @@ The producer builds and packs without any mobile host or framework checkout.
 1. **Framework contract** (`frameworkKotlinFiles()` / `frameworkSwiftFiles()`)
    provides support and auth/session/device types. The tests compare both
    generators and the TypeScript wire shapes. Each consumer owns freshness
-   checks for its copies. See the [private consumer](../smrt-mobile/AGENTS.md)
-   for the remaining checked-in Kotlin files.
+   checks for its copies through `verifyFileSet()`.
 2. **Per-app domain DTOs** (`buildMobileContract()` +
    `generateKotlinDtoFiles()` / `generateSwiftDtoFile()`) — consumer apps
    pass their SMRT `manifest.json`(s) plus an object allowlist and a Kotlin

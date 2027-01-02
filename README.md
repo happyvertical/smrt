@@ -295,8 +295,8 @@ the homes for new web and mobile work. Desktop apps target `smrt-windows`,
 `smrt-macos` or `smrt-linux`. Both [mobile hosts](packages/smrt-mobile/README.md#mobile-mode-parity)
 support standalone, hosted HTTPS and paired desktop execution. A trusted
 packaged client can also work offline without an embedded server. See the
-[mobile retirement checklist](agents/mobile-retirement.md) for the remaining
-Capacitor and Kotlin Multiplatform dependencies.
+[mobile migration guide](agents/mobile-retirement.md) when replacing a
+Capacitor or Kotlin Multiplatform app.
 
 | Package | Status | Purpose |
 | --- | --- | --- |
@@ -316,10 +316,8 @@ Capacitor and Kotlin Multiplatform dependencies.
 | [`smrt-support-contract`](./packages/smrt-support-contract/README.md) | Preview | Public wire contract, request signing and fetch client for Work's product support intake API. |
 | [`smrt-product-kit`](./packages/smrt-product-kit/README.md) | Preview | Product kit delivered by configuration: the in-app support server half (proxy routes, guest session, signing), with subpaths for further features. |
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
-| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Internal | Shared pairing, media, upload and conformance code for Android and iOS. The Kotlin Multiplatform application framework is retiring. |
+| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Internal | Shared pairing, media, upload and conformance code for Android and iOS. |
 | [`smrt-android`](./packages/smrt-android/README.md) | Experimental | Debug and unsigned release APKs with packaged offline UI, isolated hosted sign-in, optional local Node and desktop pairing. |
-| [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | **Retiring.** Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
-| [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | **Retiring.** Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
 | [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftPM packaged offline UI, isolated hosted WebKit sessions, standalone and paired desktop hosts, and native photo and location adapters. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |
 | [`smrt-template-site-static-json`](./packages/template-site-static-json/README.md) | Stable | Static JSON community-site template. |

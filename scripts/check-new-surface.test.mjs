@@ -433,15 +433,15 @@ test('property-access decorators that are not model decorators are ignored', () 
     assert.equal(run(CHECK, root).code, 0);
   }));
 
-test('bundled mobile database tables are checked alongside the core schema', () =>
+test('system tables declared outside core are checked alongside the core schema', () =>
   withRoot(recorded(), (root) => {
-    const dir = join(root, 'packages/smrt-capacitor-app/src');
+    const dir = join(root, 'packages/prompts/src');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'local-system-schema.ts'), SCHEMA(['_smrt_mobile_profile', '_smrt_mobile_assets']));
+    writeFileSync(join(dir, 'local-system-schema.ts'), SCHEMA(['_smrt_prompt_profile', '_smrt_prompt_assets']));
     const r = run(CHECK, root);
     assert.equal(r.code, 1);
-    assert.match(r.output, /unrecorded system-table: _smrt_mobile_profile/);
-    assert.match(r.output, /unrecorded system-table: _smrt_mobile_assets/);
+    assert.match(r.output, /unrecorded system-table: _smrt_prompt_profile/);
+    assert.match(r.output, /unrecorded system-table: _smrt_prompt_assets/);
     assert.doesNotMatch(r.output, /_smrt_prose/);
   }));
 
@@ -844,7 +844,7 @@ test('new non-grandfathered package with consumerExemption and valid tier, owner
       tier: 'T2',
       consumers: ['@acme/mobile-shell'],
       consumerExemption:
-        'Approved single-vendor platform adapter isolating @capacitor/core peer dependency.',
+        'Approved single-vendor platform adapter isolating a native peer dependency.',
     },
   }));
   assert.equal(singleVendorAdapter.code, 0, singleVendorAdapter.output);
@@ -1102,6 +1102,24 @@ test('the platform gate rejects parallel hosts, retired packages and new depende
       'platform:smrt-tauri-wrapper', 'platform:smrt-ios-host', '@capacitor/camera',
       '@happyvertical/smrt-capacitor-app/local', '@happyvertical/smrt-desktop/bundler']) {
       assert.ok(result.output.includes('→ ' + item), result.output);
+    }
+  }));
+
+test('retired Capacitor packages cannot return under new directories or dependency aliases', () =>
+  withRoot(recorded({
+    'packages/bundled/package.json': JSON.stringify({ name: '@happyvertical/smrt-capacitor-app' }),
+    'packages/hosted/package.json': JSON.stringify({ name: '@happyvertical/smrt-capacitor-session' }),
+    'packages/consumer/package.json': JSON.stringify({
+      name: '@happyvertical/smrt-consumer',
+      dependencies: { shell: 'npm:@happyvertical/smrt-capacitor-app@1' },
+      optionalDependencies: { session: 'workspace:@happyvertical/smrt-capacitor-session@*' },
+    }),
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    for (const name of ['smrt-capacitor-app', 'smrt-capacitor-session']) {
+      assert.ok(result.output.includes('→ platform:' + name), result.output);
+      assert.ok(result.output.includes('consumer/package.json → @happyvertical/' + name), result.output);
     }
   }));
 

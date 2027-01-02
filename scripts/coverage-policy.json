@@ -372,18 +372,6 @@
     "rationale": "Scaffolding and transport adapters for host-provided MCP routes."
   },
   {
-    "path": "packages/smrt-capacitor-app",
-    "tier": "T1",
-    "status": "enforced"
-  },
-  {
-    "path": "packages/smrt-capacitor-session",
-    "status": "alternate",
-    "private": false,
-    "rationale": "The package ships Java and Gradle sources consumed by Capacitor.",
-    "verification": "Run test with a JDK and compile and smoke-test the plugin in a consuming Capacitor Android app."
-  },
-  {
     "path": "packages/smrt-connection-ticket",
     "tier": "T3",
     "status": "enforced"
@@ -406,7 +394,7 @@
     "status": "alternate",
     "private": true,
     "rationale": "Hosts native SwiftPM policy, storage, media and WebKit lifecycle.",
-    "verification": "Run root swift test, build the cloud-session simulator fixture, and run validate:ios:native for the legacy KMP sample."
+    "verification": "Run swift test at the workspace root and build the cloud-session fixture for the iOS simulator."
   },
   {
     "path": "packages/smrt-linux",
@@ -430,8 +418,8 @@
     "path": "packages/smrt-mobile",
     "status": "alternate",
     "private": true,
-    "rationale": "Internal media and upload contracts alongside the retiring KMP foundation.",
-    "verification": "Run the shared TypeScript contract tests and Gradle unit tests in mobile.yml, including scheduled macOS native targets."
+    "rationale": "Private pairing, media and upload contracts shared by the native targets.",
+    "verification": "Run the shared mobile contract tests and exercise platform parity with the Android and SwiftPM suites."
   },
   {
     "path": "packages/smrt-mobile-contract",

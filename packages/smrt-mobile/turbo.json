@@ -4,20 +4,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": [
-        "src/**",
-        "scripts/**",
-        "test/parity/fixtures/**",
-        "*.gradle.kts",
-        "gradle.properties",
-        "gradle/**",
-        "gradlew",
-        "gradlew.bat",
-        "AGENTS.md",
-        "CLAUDE.md",
-        "README.md",
-        "package.json"
-      ],
+      "inputs": ["$TURBO_DEFAULT$"],
       "outputs": []
     }
   }

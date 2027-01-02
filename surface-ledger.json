@@ -156,53 +156,6 @@
   },
   {
     "kind": "package",
-    "name": "@happyvertical/smrt-capacitor-app",
-    "issue": 6569,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-session",
-      "@happyvertical/smrt-mobile"
-    ],
-    "reason": "smrt-capacitor-session serves live-site WebView cookie shells and smrt-mobile is Kotlin Multiplatform without a WebView. This package supplies the bundled Capacitor app shape: config builder, static bundle copier, Node-only CI validator, Keystore-backed bearer storage, unified device bridge with browser fallback, and signed APK release tooling.",
-    "summary": "Bundled Capacitor app kit providing config builder, static bundle copier, CI validator, Keystore-backed bearer storage, unified device bridge, and signed APK release tooling.",
-    "graduation": {
-      "frameworkReason": "The Capacitor bridge translates device capabilities for any SMRT app while each app supplies its identity and policies.",
-      "tier": "T1",
-      "owners": [
-        "@willgriffin",
-        "@happyvertical/maintainers"
-      ],
-      "consumers": [
-        "hearth-mobile"
-      ],
-      "consumerExemption": "Single-platform Capacitor Android bundled-shell adapter boundary isolating @capacitor/core >= 8 native plugins, Keystore bearer storage, and APK release tooling (#6569)."
-    }
-  },
-  {
-    "kind": "package",
-    "name": "@happyvertical/smrt-capacitor-session",
-    "issue": 5077,
-    "nearest": [
-      "@happyvertical/smrt-mobile",
-      "@happyvertical/smrt-android"
-    ],
-    "reason": "Capacitor WebView shells (Hearth) keep a cookie session, not a native bearer session. smrt-mobile and smrt-android are private Kotlin/Compose packages with no WebView and no npm distribution, so they cannot supply a Capacitor plugin; this publishes the one plugin that flushes the WebView CookieManager.",
-    "summary": "Capacitor Android plugin that flushes the WebView CookieManager to disk so cookie sessions survive abrupt process termination.",
-    "graduation": {
-      "frameworkReason": "Persistence of WebView cookies across process termination is a platform concern independent of product sign-in flows.",
-      "tier": "ALTERNATE",
-      "coverageWaiver": "Java and Gradle Capacitor Android plugin verified via JDK compilation, validate-plugin.mjs, and Capacitor Android host smoke tests.",
-      "owners": [
-        "@willgriffin",
-        "@happyvertical/maintainers"
-      ],
-      "consumers": [
-        "hearth-mobile"
-      ],
-      "consumerExemption": "Single-platform Capacitor Android WebView adapter boundary isolating @capacitor/core >= 8 native CookieManager persistence outside private Kotlin/Compose packages (#5077)."
-    }
-  },
-  {
-    "kind": "package",
     "name": "@happyvertical/smrt-chat",
     "grandfathered": true,
     "summary": "Chat rooms, DMs, threads, and agent conversations for the smrt framework."
@@ -527,13 +480,13 @@
     "kind": "package",
     "name": "@happyvertical/smrt-mobile",
     "grandfathered": true,
-    "summary": "Internal mobile contracts and legacy Kotlin Multiplatform code for Android and iOS."
+    "summary": "Internal shared mobile pairing, media, uploads and platform conformance fixtures."
   },
   {
     "kind": "package",
     "name": "@happyvertical/smrt-mobile-contract",
     "grandfathered": true,
-    "summary": "smrt mobile contract codegen: manifest + allowlist → mobile-contract.json → Kotlin/Swift DTOs, plus the generated framework contract for @happyvertical/smrt-mobile."
+    "summary": "smrt mobile wire types and Kotlin/Swift code generation for application manifests."
   },
   {
     "kind": "package",
@@ -3833,7 +3786,7 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-mobile-contract#.",
     "grandfathered": true,
-    "summary": "Primary root entry point for smrt-mobile-contract: smrt mobile contract codegen: manifest + allowlist → mobile-contract.json → Kotlin/Swift DTOs, plus the generated framework contract for."
+    "summary": "Public wire types and Kotlin/Swift code generation for application manifests."
   },
   {
     "kind": "entry-point",
@@ -6297,109 +6250,6 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#.",
-    "issue": 6569,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-session"
-    ],
-    "reason": "Web-safe root export for the bundled Capacitor app kit.",
-    "summary": "Primary root entry point for smrt-capacitor-app: Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only validator, secure token storage, unified device bridge with browser."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./bundle",
-    "issue": 6569,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-session"
-    ],
-    "reason": "Static web-app bundle copier for bundled Capacitor shells.",
-    "summary": "smrt-capacitor-app ./bundle: Static web-app copier for bundled Capacitor shells (#6569, slice U1)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./config",
-    "issue": 6569,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-session"
-    ],
-    "reason": "Environment-validated Capacitor config builder for bundled apps.",
-    "summary": "smrt-capacitor-app ./config: Config builder for bundled Capacitor apps (#6569, slice U1)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./desktop",
-    "issue": 6659,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-app#./device",
-      "@happyvertical/smrt-app-runtime"
-    ],
-    "reason": "Paired Android transport for a bundled client. The Node desktop proxy serves pages and cannot run inside a WebView.",
-    "summary": "Paired Android transport for bundled clients talking to a Node desktop proxy."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./device",
-    "issue": 6569,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-session"
-    ],
-    "reason": "Unified web-safe device features interface (photo-to-file, video-by-path, location permissions, file picker, SAF folder/USB import, share) with browser fallback and Android native plugin.",
-    "summary": "smrt-capacitor-app ./device: Unified web-safe device features interface (#6569, slice U5)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./local",
-    "issue": 6658,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-app#./device",
-      "@happyvertical/smrt-app-runtime"
-    ],
-    "reason": "Initialize and recover an isolated mobile profile without loading a desktop server or Node filesystem.",
-    "summary": "Initialize and recover an isolated mobile profile without Node runtime dependencies."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./release",
-    "issue": 6569,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-session"
-    ],
-    "reason": "Signed APK release helpers (streaming SHA-256 checksum, version manifest JSON, and secret-safe apksigner wrapper) pairing with smrt-capacitor-session in-app APK updates.",
-    "summary": "smrt-capacitor-app ./release: Signed APK release helpers (#6569, slice U7)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./sqlite",
-    "issue": 6658,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-app#./device",
-      "@happyvertical/smrt-app-runtime"
-    ],
-    "reason": "Transactional native SQLite driver for app-private Android databases. The desktop driver requires Node.",
-    "summary": "Transactional native SQLite driver for app-private Android databases."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./storage",
-    "issue": 6569,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-session"
-    ],
-    "reason": "Web-safe bearer token storage interface with browser fallback and Android Keystore AES-256-GCM native plugin.",
-    "summary": "smrt-capacitor-app ./storage: Web-safe bearer session storage interface (#6569, slice U4)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-capacitor-app#./validate",
-    "issue": 6569,
-    "nearest": [
-      "@happyvertical/smrt-capacitor-session"
-    ],
-    "reason": "Node-only CI validator for bundled Capacitor Android shells.",
-    "summary": "smrt-capacitor-app ./validate: Node-only CI validator for bundled Capacitor Android shells (#6569, slice U1)."
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./backfills",
     "issue": 6658,
     "nearest": [
@@ -6487,8 +6337,8 @@
     "nearest": [
       "@happyvertical/smrt-web#."
     ],
-    "reason": "Bundled Capacitor shells need a bearer-authenticated fetch wrapper with distinct 401/missing-token auth-pause errors for offlineCommandQueue without importing the client-data engine from the root entry.",
-    "summary": "smrt-web ./bearer: Bundled Capacitor (and other bearer-only) web clients cannot rely on ambient cookies: they hold an opaque bearer session token in secure storage and talk to a cross-origin API."
+    "reason": "Bearer-only clients need distinct missing-token and 401 errors to pause offline operations without importing the client-data engine.",
+    "summary": "Authenticated fetch for web clients that use stored bearer tokens to access a cross-origin API."
   },
   {
     "kind": "entry-point",
@@ -6911,42 +6761,6 @@
     "name": "_smrt_migrations",
     "grandfathered": true,
     "summary": "Framework system-table bootstrap version ledger stamped by ensureSystemTables."
-  },
-  {
-    "kind": "system-table",
-    "name": "_smrt_mobile_assets",
-    "issue": 6658,
-    "owner": "@happyvertical/smrt-capacitor-app",
-    "summary": "Tenant-bound chunks of private attachment bytes in the standalone database.",
-    "nearest": [
-      "_smrt_migrations",
-      "@happyvertical/smrt-capacitor-app#./local"
-    ],
-    "reason": "Store private media bytes and metadata in the same transaction as the local submission."
-  },
-  {
-    "kind": "system-table",
-    "name": "_smrt_mobile_migrations",
-    "issue": 6658,
-    "owner": "@happyvertical/smrt-capacitor-app",
-    "summary": "Ordered application migration identifiers and schema versions for the installed profile.",
-    "nearest": [
-      "_smrt_migrations",
-      "@happyvertical/smrt-capacitor-app#./local"
-    ],
-    "reason": "Track the ordered application migration ledger in the local device database."
-  },
-  {
-    "kind": "system-table",
-    "name": "_smrt_mobile_profile",
-    "issue": 6658,
-    "owner": "@happyvertical/smrt-capacitor-app",
-    "summary": "Single installed dataset bound to its application, family and owner.",
-    "nearest": [
-      "_smrt_migrations",
-      "@happyvertical/smrt-capacitor-app#./local"
-    ],
-    "reason": "Bind one dataset to the installation owner and tenant before opening application data."
   },
   {
     "kind": "system-table",

@@ -1,8 +1,7 @@
 /**
  * Idempotent sync-apply batch processing (#1759).
  *
- * The single shared write contract for the web offline outbox (#1762) and the
- * KMP mobile write queue (#1739): an ordered batch of client-authored
+ * The offline outbox (#1762) sends an ordered batch of client-authored
  * mutations carrying client-generated row UUIDs, applied FIFO through the
  * host's full stack (authentication, tenant isolation, interceptors, writable
  * policy), returning per-item results (`applied` / `conflict` / `rejected`).
