@@ -64,3 +64,25 @@ const note = await service.addEnrollmentNote({
 Build before consuming the public package; deploy its ordinary additive manifest
 migration before using notes. No runtime handler creates application schema.
 Shared Plan and note workflows run against SQLite and PostgreSQL.
+
+## Overview reads
+
+`listPlanOverview(request)` preserves the complete
+`EnrollmentPlanView[]` contract, including cross-lesson context, release pins,
+private workbook progress and all summary fields. Both views currently require
+that same semantic context. It projects section and lesson columns without
+constructing models, reuses a course within one invocation, and batches section
+IDs. Detail reads and writes retain their existing behavior.
+
+Configure the named projections in `packages.education.queries`. Bodies,
+answers and file locations are never selectable.
+
+| Query | Required fields | Optional fields | Parent IDs per read |
+| --- | --- | --- | --- |
+| `planSections` | id, tenantId, courseId | sortOrder | One course |
+| `planLessons` | id, tenantId, sectionId, title, externalUrl, _meta_type | sortOrder, estimatedMinutes | 400 sections by default, maximum 800 |
+
+`batchSize` controls parent IDs per read. It never limits child rows.
+Collection default limits remain per section. Catalog materials reuse these
+projected reads in a page read scope, with authorization still evaluated for
+each operation. No results or authority persist across pages.

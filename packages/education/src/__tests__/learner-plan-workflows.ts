@@ -350,3 +350,29 @@ export async function assertPlanOnlineSources(f: Fixture) {
     expect(plan.nextActionableLessonId).toBe(f.secondLesson.id);
   }
 }
+
+/** Every overview keeps the detail projection, including progress and STI kind. */
+export async function assertPlanOverviewParity(f: Fixture) {
+  for (const request of [f.own, f.parent]) {
+    const expected = await f.as(request, () => f.service.listPlan(request));
+    expect(
+      await f.as(request, () => f.service.listPlanOverview(request)),
+    ).toEqual(expected);
+  }
+  const denied = new LearnerPlanService(
+    f.db,
+    () => true,
+    () => false,
+  );
+  expect(await f.as(f.parent, () => denied.listPlanOverview(f.parent))).toEqual(
+    await f.as(f.parent, () => denied.listPlan(f.parent)),
+  );
+  for (const request of [
+    { ...f.own, learnerId: String(f.sibling.id) },
+    { ...f.parent, guardianRelationshipId: undefined },
+    { ...f.own, actorUserId: String(f.bob.user.id) },
+  ])
+    await expect(
+      f.as(request, () => f.service.listPlanOverview(request)),
+    ).rejects.toThrow(LearnerAuthorizationError);
+}

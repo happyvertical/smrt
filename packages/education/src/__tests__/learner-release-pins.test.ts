@@ -509,6 +509,12 @@ describe('LearnerService release pins', () => {
     expect(plan.lessons.map((l) => l.lesson.id)).toEqual([r1.a, r2.b, r2.d]);
     expect(plan.lessons[0].progress?.lessonId).toBe(r1.a);
     expect(plan.lessons[1].progress).toBeNull();
+    const overview = await s.f.as(s.f.own, () =>
+      s.plans.listPlanOverview(s.f.own),
+    );
+    expect(
+      overview.find((entry) => entry.enrollment.id === s.enrollmentId),
+    ).toEqual(plan);
   });
 
   it('isolation: other tenants and mismatched pins see nothing', async () => {

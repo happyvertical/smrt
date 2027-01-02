@@ -73,6 +73,7 @@
     "@noble/hashes": "2.4.0"
   },
   "devDependencies": {
+    "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",

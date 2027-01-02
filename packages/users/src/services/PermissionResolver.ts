@@ -24,6 +24,7 @@ import { TenantPermissionOverrideCollection } from '../collections/TenantPermiss
 import type { Membership } from '../models/Membership.js';
 import { MAX_TENANT_HIERARCHY_DEPTH, type Tenant } from '../models/Tenant.js';
 import { TenantHierarchyError } from '../models/tenant-hierarchy.js';
+import { OverrideEffect } from '../types/index.js';
 import {
   type AncestorReadPolicy,
   getConfiguredAncestorReadPolicy,
@@ -788,14 +789,23 @@ export class PermissionResolver {
       return result;
     }
     const membershipId = membership.id;
-    const grantedPermissionIds =
-      await this.membershipOverrideCollection.getGrantedPermissionIds(
-        membershipId,
-      );
-    const deniedPermissionIds =
-      await this.membershipOverrideCollection.getDeniedPermissionIds(
-        membershipId,
-      );
+    // Read both effects together: no hydrated authority rows or duplicate SQL.
+    // Keep this private so it adds no generated action to the permission catalog.
+    const overrides = await this.membershipOverrideCollection.list({
+      where: { membershipId },
+      select: ['permissionId', 'effect'],
+      cache: false,
+    });
+    const grantedPermissionIds: string[] = [];
+    const deniedPermissionIds: string[] = [];
+    for (const override of overrides) {
+      if (typeof override.permissionId !== 'string') continue;
+      if (override.effect === OverrideEffect.GRANT) {
+        grantedPermissionIds.push(override.permissionId);
+      } else if (override.effect === OverrideEffect.DENY) {
+        deniedPermissionIds.push(override.permissionId);
+      }
+    }
 
     result.deniedPermissionIds = deniedPermissionIds;
 

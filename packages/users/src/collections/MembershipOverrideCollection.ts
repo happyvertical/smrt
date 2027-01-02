@@ -26,9 +26,9 @@ export class MembershipOverrideCollection extends SmrtCollection<MembershipOverr
    * Find grant overrides for a membership.
    *
    * Filters in memory because the `effect` column is JSON-typed and
-   * Postgres rejects bare `json = text` comparisons.  A single
-   * `findByMembership` call is reused for both grant and deny lookups
-   * within the same request (see `_overridesByMembership` cache).
+   * Postgres rejects bare `json = text` comparisons on legacy schemas.
+   * Each call reads live rows; the permission resolver uses one private
+   * projection to collect both effects together.
    */
   async findGrants(membershipId: string): Promise<MembershipOverride[]> {
     const all = await this.findByMembership(membershipId);

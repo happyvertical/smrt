@@ -1632,6 +1632,9 @@ importers:
         specifier: 1.17.1
         version: 1.17.1
     devDependencies:
+      '@happyvertical/smrt-config':
+        specifier: workspace:*
+        version: link:../config
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest

@@ -52,6 +52,11 @@ permission calculation still run per call. Session admission, session revalidati
 transaction-bound reads query live. Revalidation ignores the page's earlier
 membership and grant rows without recording activity or extending the session.
 
+Membership override resolution reads both
+GRANT and DENY effects in one live `permissionId`/`effect` projection, without
+hydrating models or caching authority. DENY still applies last; collection
+interceptors and unbounded internal authorization reads remain in force.
+
 ## Permission precedence
 
 Apply these layers in order, later layers overriding earlier ones:

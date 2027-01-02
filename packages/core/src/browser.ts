@@ -1012,6 +1012,7 @@ export {
   type MigrationWaitOptions,
   type StartupGuardOptions,
 } from './migrations/startup-guard.js';
+export { defineNamedQuery } from './named-query.js';
 export {
   type OperationPermissionAlias,
   resolveOperationPermissionAlias,

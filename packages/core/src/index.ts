@@ -1119,6 +1119,15 @@ export const smrtPlugin: typeof import('./vite-plugin/index').smrtPlugin = (
   ) as typeof import('./vite-plugin/index');
   return createPlugin(...args);
 };
+export type {
+  NamedQuery,
+  NamedQueryDefinition,
+  NamedQueryOverride,
+  NamedQueryRow,
+  ResolvedNamedQuery,
+} from './named-query.js';
+
+export { defineNamedQuery } from './named-query.js';
 export {
   createPageRead,
   pageTableExists,

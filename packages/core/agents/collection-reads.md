@@ -478,3 +478,40 @@ It delegates to the adapter and shares positive and negative results for the
 same table, executor and principal only within that page. An error is retried.
 A new request, a transaction or a call outside the scope probes live.
 Keep schema changes and write preconditions on the adapter's live API.
+
+## Package-owned named projections
+
+`defineNamedQuery` from core declares `packageName`, `name`, default `select`,
+`allowedSelect`, `requiredSelect`, `batchSize` and `maxBatchSize`. It snapshots
+its definition. `resolve()` reads current `getPackageConfig(packageName)` on
+every call, including runtime changes. For example, this app extends the
+Education package’s lesson projection.
+
+```typescript
+packages: {
+  education: { queries: { planLessons: {
+    select: { mode: 'extend', fields: ['estimatedMinutes'] },
+    batchSize: 200,
+  } } },
+}
+```
+
+The owning descriptor must allow each field. `extend` adds fields. `restrict`
+selects a subset of defaults. `replace` selects any allowed subset. Each result
+must retain required fields. Unknown options, fields, malformed selections and
+out-of-range batch sizes throw. No predicates, actor, tenant or scope options
+can come from named-query configuration.
+
+`query.list(collection, { where, orderBy, limit, offset })` executes one plain
+projection page through normal collection policies, defaulting `limit` to the
+resolved batch size and rejecting a greater limit. Zero remains zero. Collection
+maximums still apply. Only required columns are statically guaranteed. Other
+allowed columns are optional because app overrides may remove them. This API is for
+server composition. Request-facing hosts still
+validate caller filters and ordering with `assertQueryAccess`.
+
+Services can use `resolve()` directly to bound batches of parent IDs while
+calling `collection.list({ select, where })` themselves. Do not use a row limit
+when all children are needed. The service owns trusted predicates and exact
+scope, and must account for configured collection limits without truncation.
+No descriptor retains collections, results, principals or authorization state.

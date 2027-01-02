@@ -1,6 +1,6 @@
 import { createPageRead } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import type { CourseModality } from './catalog.js';
+import type { Course, CourseModality, Lesson } from './catalog.js';
 import { CatalogAuthorizationError } from './catalog-service.js';
 import {
   EnrollmentCollection,
@@ -8,7 +8,6 @@ import {
 } from './collections.js';
 import { EnrollmentNoteService } from './enrollment-note-service.js';
 import {
-  type EnrollmentLessonScope,
   type EnrollmentView,
   enrollmentView,
   LearnerAuthorizationError,
@@ -98,6 +97,47 @@ export class LearnerPlanService extends EnrollmentNoteService {
     );
   }
 
+  /** Both overview surfaces retain full lesson context and summary semantics. */
+  async listPlanOverview(
+    request: LearnerRequest,
+  ): Promise<EnrollmentPlanView[]> {
+    const learner = await this.requireActor(request, 'education.learner.read');
+    const enrollments = await (
+      await EnrollmentCollection.create({ db: this.db })
+    ).list({
+      where: { tenantId: request.tenantId, learnerId: String(learner.id) },
+      orderBy: ['sortOrder ASC', 'id ASC'],
+    });
+    const catalog = await this.catalogService();
+    const reads = new Map<
+      string,
+      ReturnType<typeof catalog.projectCoursePlan>
+    >();
+    const readCourse = async (courseId: string) => {
+      let read = reads.get(courseId);
+      if (!read) {
+        read = catalog.projectCoursePlan({
+          tenantId: request.tenantId,
+          actorUserId: request.actorUserId,
+          courseId,
+          includePrivate: true,
+        });
+        reads.set(courseId, read);
+      }
+      const result = await read;
+      if (!result) throw new LearnerAuthorizationError();
+      return result;
+    };
+    return Promise.all(
+      enrollments.map((row) =>
+        this.projectEnrollmentPlan(
+          { ...request, enrollmentId: String(row.id) },
+          readCourse,
+        ),
+      ),
+    );
+  }
+
   /**
    * The learner's release-gated activities by the lesson of this enrollment
    * they are effectively placed in: the filing head for filed work, else the
@@ -174,6 +214,22 @@ export class LearnerPlanService extends EnrollmentNoteService {
   async getEnrollmentPlan(
     request: LearnerRequest & { enrollmentId: string },
   ): Promise<EnrollmentPlanView> {
+    return this.projectEnrollmentPlan(request);
+  }
+
+  private async projectEnrollmentPlan(
+    request: LearnerRequest & { enrollmentId: string },
+    readCourse?: (courseId: string) => Promise<{
+      course: Course;
+      sections: ReadonlyArray<{
+        lessons: ReadonlyArray<{
+          lesson: Pick<Lesson, 'id' | 'title' | 'externalUrl'> & {
+            kind: string;
+          };
+        }>;
+      }>;
+    }>,
+  ): Promise<EnrollmentPlanView> {
     const row = await this.requireEnrollment(request, 'education.learner.read');
     const enrollment: EnrollmentView = enrollmentView(row);
     const unavailable: EnrollmentPlanView = {
@@ -185,9 +241,19 @@ export class LearnerPlanService extends EnrollmentNoteService {
       awaitingReviewLessonIds: [],
       progressEvidence: null,
     };
-    let scope: EnrollmentLessonScope;
+    let scope: {
+      course: Course;
+      entries: ReadonlyArray<{
+        course: Course;
+        lesson: Pick<Lesson, 'id' | 'title' | 'externalUrl'> & {
+          kind?: string;
+        };
+      }>;
+    };
     try {
-      scope = await this.lessonScope(request, row);
+      scope = readCourse
+        ? await this.resolveLessonScope(request, row, readCourse)
+        : await this.lessonScope(request, row);
     } catch (error) {
       if (
         error instanceof LearnerAuthorizationError ||
@@ -216,7 +282,8 @@ export class LearnerPlanService extends EnrollmentNoteService {
         const activityId = placedWork.get(lessonId);
         const current = byLesson.get(lessonId);
         const requiresOnlineResource =
-          course.modality === 'online' || lesson.constructor.name === 'Video';
+          course.modality === 'online' ||
+          (lesson.kind ?? lesson.constructor.name) === 'Video';
         const sourceUrl = requiresOnlineResource
           ? safeSourceUrl(lesson.externalUrl)
           : undefined;
@@ -224,7 +291,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
           lesson: {
             id: lessonId,
             title: lesson.title,
-            kind: lesson.constructor.name,
+            kind: lesson.kind ?? lesson.constructor.name,
             requiresOnlineResource,
             ...(sourceUrl ? { sourceUrl } : {}),
             ...(activityId ? { lessonActivityId: activityId } : {}),
