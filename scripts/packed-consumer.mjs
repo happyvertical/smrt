@@ -65,6 +65,10 @@ export function packedExternalVersions(resolutions) {
   return overrides;
 }
 
+export function includePackedProducerPath(path) {
+  return !['node_modules', '.turbo'].includes(basename(path)) && !basename(path).startsWith('__test-');
+}
+
 /** Install real workspace tarballs in a consumer that cannot borrow producer types. */
 export function createPackedConsumer({ root, packageNames, evidence, consumerDependencies = {}, overrides = {} }) {
   const workspace = readJson(resolve(root, 'package.json'));
@@ -179,7 +183,7 @@ export function createPackedConsumer({ root, packageNames, evidence, consumerDep
     linkDependencies(resolve(root, 'node_modules'), resolve(producer, 'node_modules'));
     for (const { dir } of selected.values()) {
       const target = resolve(producer, 'packages', basename(dir));
-      cpSync(dir, target, { recursive: true, filter: (path) => !['node_modules', '.turbo'].includes(basename(path)) });
+      cpSync(dir, target, { recursive: true, filter: includePackedProducerPath });
       linkDependencies(resolve(dir, 'node_modules'), resolve(target, 'node_modules'));
     }
     for (const name of packageNames) pack(name);
