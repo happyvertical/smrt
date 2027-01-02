@@ -228,7 +228,7 @@ function shellCapabilities(config, server) {
     packagedUI: Boolean(config.clientDir || server),
     hostedUI: Boolean(config.cloud),
     local: Boolean(server),
-    cloud: Boolean(server || config.cloud || config.clientOrigin || config.auth || config.updates),
+    cloud: Boolean(server || config.cloud || config.clientOrigin || config.serverApi || config.auth || config.updates),
     paired: Boolean(config.computer),
     offline: Boolean(config.clientDir),
   });
@@ -377,7 +377,7 @@ export async function stageHost({ config, work, bundleDir, nodeVersion, log = ()
   if (!bundleDir && config.computer) throw new Error('computer requires --bundle');
   const capabilities = shellCapabilities(config, bundleDir);
   if (!capabilities.local && !capabilities.cloud && !capabilities.paired) {
-    throw new Error('A packaged client requires an execution target. Configure cloud, clientOrigin, auth or updates, or pass --bundle.');
+    throw new Error('A packaged client requires an execution target. Configure cloud, clientOrigin, serverApi, auth or updates, or pass --bundle.');
   }
   const project = join(work, 'project');
   await mkdir(work, { recursive: true });
@@ -402,6 +402,9 @@ export async function stageHost({ config, work, bundleDir, nodeVersion, log = ()
   }
   const assets = join(main, 'assets');
   await mkdir(assets, { recursive: true });
+  if (config.serverApi) {
+    await writeFile(join(assets, 'server-api.json'), JSON.stringify(config.serverApi));
+  }
   if (config.auth || config.updates) {
     await writeFile(join(assets, 'smrt-native-session.json'),
       JSON.stringify({ auth: config.auth, updates: config.updates }));
@@ -440,6 +443,7 @@ export async function stageHost({ config, work, bundleDir, nodeVersion, log = ()
   const name = server ? server.env.SMRT_APP_SHELL_NAME : app.displayName ?? app.name;
   await writeProduct(project, config, app.version, name, [
     `computer=${config.computer}`,
+    `serverApi=${Boolean(config.serverApi)}`,
     `pairedRoutes=${config.pairedApi?.routes.join(',') ?? ''}`,
     `adapters=${(config.adapters ?? []).join(',')}`,
     `client=${Boolean(config.clientDir)}`,

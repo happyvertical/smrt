@@ -31,9 +31,9 @@ internal object AuthRequestPolicy {
     const val MAX_MESSAGE_CHARS = 16_384
     const val MAX_AUTH_REQUEST_MESSAGE_CHARS = 8 * 1024 * 1024
     private val OVERSIZED_ID_THEN_METHOD =
-        Regex("""^\s*\{\s*"id"\s*:\s*"([^"\\\u0000-\u001f]{1,128})"\s*,\s*"method"\s*:\s*"(?:auth|paired)\.request"\s*[,}]""")
+        Regex("""^\s*\{\s*"id"\s*:\s*"([^"\\\u0000-\u001f]{1,128})"\s*,\s*"method"\s*:\s*"(?:auth|paired|server)\.request"\s*[,}]""")
     private val OVERSIZED_METHOD_THEN_ID =
-        Regex("""^\s*\{\s*"method"\s*:\s*"(?:auth|paired)\.request"\s*,\s*"id"\s*:\s*"([^"\\\u0000-\u001f]{1,128})"\s*[,}]""")
+        Regex("""^\s*\{\s*"method"\s*:\s*"(?:auth|paired|server)\.request"\s*,\s*"id"\s*:\s*"([^"\\\u0000-\u001f]{1,128})"\s*[,}]""")
 
     /** Extracts the request id from an oversized API request envelope prefix without parsing the full payload. */
     fun oversizedRequestId(raw: String): String? {

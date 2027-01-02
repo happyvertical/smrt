@@ -16,6 +16,7 @@
     "CLOUD-SESSION.md",
     "NATIVE-SESSION-RELEASE.md",
     "PAIRED-API.md",
+    "SERVER-API.md",
     "UPLOADS.md",
     "dist/device",
     "dist/computer"
@@ -28,7 +29,7 @@
     "test:connected": "vitest run test/computer.test.mjs",
     "test:packed": "node test/packed.mjs",
     "test:packed:release": "node test/packed-release.mjs",
-    "build:device": "tsc -p tsconfig.device.json && esbuild src/paired.ts --bundle --platform=browser --format=esm --target=es2022 --external:./media.js --external:./device-body.js --outfile=dist/device/smrt-android/src/paired.js",
+    "build:device": "tsc -p tsconfig.device.json && esbuild src/paired.ts --bundle --platform=browser --format=esm --target=es2022 --external:./mobile-api.js --outfile=dist/device/smrt-android/src/paired.js",
     "prepack": "npm run build:device && npm run build:computer",
     "build:computer": "node scripts/bundle-computer.mjs"
   },
@@ -70,6 +71,10 @@
     "./paired": {
       "types": "./dist/device/smrt-android/src/paired.d.ts",
       "import": "./dist/device/smrt-android/src/paired.js"
+    },
+    "./server": {
+      "types": "./dist/device/smrt-android/src/server.d.ts",
+      "import": "./dist/device/smrt-android/src/server.js"
     },
     "./updates": {
       "types": "./dist/device/smrt-android/src/updates.d.ts",

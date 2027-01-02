@@ -6,8 +6,13 @@ import java.net.URI
 internal object ClientPolicy {
     const val ORIGIN = "https://appassets.androidplatform.net"
     const val HOME = "$ORIGIN/"
-    fun allowsPairedApi(packaged: Boolean, origin: String?, routes: String) =
-        packaged && origin == ORIGIN && routes.isNotEmpty()
+    fun allowsApi(packaged: Boolean, origin: String?, enabled: Boolean) =
+        packaged && origin == ORIGIN && enabled
+
+    // Only render a literal canonical HTTPS origin and printable installation ID in the native prompt.
+    fun validServerPin(origin: String?, installation: String?): Boolean =
+        origin != null && origin.length <= 512 && origin == origin.lowercase() && origin == httpsOrigin(origin) &&
+            installation != null && installation.length in 1..256 && installation.all { it in '!'..'~' }
 
     private val segment = Regex("[a-zA-Z0-9_@.+~-]+")
     /** Every segment is a literal APK asset name. Never decode path separators or serve other assets. */
