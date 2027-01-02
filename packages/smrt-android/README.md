@@ -14,6 +14,9 @@ Package one smrt application for Android. Choose how it runs in
 
 Add `"computer": true` to a server build for desktop pairing.
 Hosted and paired pages always have separate browser storage and no device bridge.
+To keep the installed UI and authenticate each person on the desktop, add
+[`pairedApi.routes`](PAIRED-API.md) to a packaged client. The desktop checks
+the paired device separately from the application session.
 
 ## Build a packaged client
 
@@ -104,7 +107,9 @@ builds, request `{ preset: 'offline-capable', hostedUI: false }`.
 The `cloud` flag reports cloud service support via a local server, a
 configured site, `clientOrigin`, or a native authorization or update
 operation. It grants no WebView access. A `computer` build enables
-`paired` independently of the `hostedUI` cloud browser.
+`paired` independently of the `hostedUI` cloud browser. That flag describes a
+desktop page. Use `createPairedApi(request).available()` to check for the
+separate API transport in a packaged client.
 
 The builder rejects a static client with no execution target. Supply
 `--bundle` for a fully local app, `cloud` or `clientOrigin` for HTTPS access,

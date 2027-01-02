@@ -132,6 +132,35 @@ describe('trusted packaged client', () => {
     assert.doesNotMatch(await file('../release/AndroidManifest.xml'), /CloudActivity|OfflineActivity|AuthCallbackActivity/);
   });
 
+  it('limits the paired API to installed clients and exact desktop routes', async () => {
+    const routes = ['/api/mobile/login', '/api/mobile/notes/day-1'];
+    const pairedApi = { routes };
+    const { client, cloud: site, media, auth: login, ...local } = product;
+    assert.throws(() => parseConfig({ ...local, pairedApi }, dir), /packaged client/);
+    assert.throws(() => parseConfig({ ...local, cloud: site, pairedApi }, dir), /cloud/);
+    for (const path of [
+      '/api/mobile/pair', '/api/mobile', '/api/mobile/', '/api/mobile/../owner',
+      'https://desktop/api/mobile/login', '/api/mobile/end?x', '/api/mobile/*',
+      '/api/mobile/a\ncomputer=true', '/api/mobile/%2f', '/api/mobile/' + 'a'.repeat(501), null,
+    ]) assert.throws(() => parseConfig({ ...product, pairedApi: { routes: [path] } }, dir), /pairedApi/);
+    for (const invalid of [null, [], true, {}, { routes, origin: 'https://a' }, { routes: [] },
+      { routes: [...routes, routes[0]] }, { routes: Array.from({ length: 65 }, (_, i) => '/api/mobile/p' + i) }])
+      assert.throws(() => parseConfig({ ...product, pairedApi: invalid }, dir), /pairedApi/);
+
+    const work = join(dir, 'work');
+    const config = parseConfig({ ...local, client, clientOrigin: 'https://api.example.org', pairedApi }, dir);
+    const { project, capabilities } = await stageHost({ config, work });
+    const props = () => readFile(join(project, 'product.properties'), 'utf8');
+    assert.ok((await props()).split('\n').includes('pairedRoutes=' + routes.join(',')));
+    // Paired APIs never advertise the separate desktop page or turn on its grants.
+    assert.equal(capabilities.paired, false);
+    assert.equal(existsSync(join(project, 'app/src/main/assets/computer')), false);
+    const manifest = await readFile(join(project, 'app/src/release/AndroidManifest.xml'), 'utf8');
+    assert.doesNotMatch(manifest, /android\.permission\.CAMERA/);
+    await stageHost({ config: parseConfig(product, dir), work });
+    assert.match(await props(), /^pairedRoutes=$/m);
+  });
+
   it('limits API-only clients to one explicit canonical HTTPS origin', async () => {
     const { cloud: _cloud, auth: _auth, ...client } = product;
     const clientOrigin = 'https://api.example.org:8443';

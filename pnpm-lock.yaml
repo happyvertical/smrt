@@ -3835,6 +3835,9 @@ importers:
       '@peculiar/x509':
         specifier: 2.2.0
         version: 2.2.0
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       fast-xml-parser:
         specifier: 5.12.1
         version: 5.12.1
