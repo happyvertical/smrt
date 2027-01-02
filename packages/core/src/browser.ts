@@ -183,6 +183,7 @@ export {
   type CollectionCacheConfig,
   ensureCacheInvalidationListener,
   getCacheGeneration,
+  hasCrossProcessCacheInterest,
   invalidateCollectionCache,
   resetCollectionCache,
   resolveDbCacheKey,
