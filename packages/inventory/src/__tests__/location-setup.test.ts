@@ -12,7 +12,10 @@ import { StockLevelCollection } from '../collections/StockLevelCollection.js';
 import { StockMovementCollection } from '../collections/StockMovementCollection.js';
 import { StockRecipe } from '../recipes.js';
 import { isActiveInventoryStockLocation } from '../stock/binding-target.js';
-import { inventoryStockRecipeSurface } from '../stock/surface.js';
+import {
+  INVENTORY_STOCK_LOCATION_CHECK,
+  inventoryStockRecipeSurface,
+} from '../stock/surface.js';
 
 const tenantId = '00000000-0000-4000-8000-000000000627';
 const otherTenant = '00000000-0000-4000-8000-000000000628';
@@ -174,6 +177,13 @@ describe(`Inventory native location setup on ${databaseType}`, () => {
     const locationId = location.id;
     if (!locationId) throw new Error('Missing location fixture identity');
     const target = { database: db, tenantId, locationId };
+    const definition = inventoryStockRecipeSurface({ resolveActorProfileId });
+    const check = definition.checks?.[INVENTORY_STOCK_LOCATION_CHECK];
+    if (!check) throw new Error('Missing stock location check');
+    const request = { database: db, tenantId, subject: { locationId } };
+    expect(await check(request)).toBeUndefined();
+    expect(await check({ ...request, tenantId: otherTenant })).toBeDefined();
+    expect(await check({ ...request, subject: {} })).toBeDefined();
     expect(await isActiveInventoryStockLocation(target)).toBe(true);
     expect(
       await isActiveInventoryStockLocation({
@@ -196,6 +206,7 @@ describe(`Inventory native location setup on ${databaseType}`, () => {
       location.active = false;
       await location.save();
     });
+    expect(await check(request)).toBeDefined();
     expect(await isActiveInventoryStockLocation(target)).toBe(false);
   });
 

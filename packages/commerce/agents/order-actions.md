@@ -49,12 +49,20 @@ purchase recipe invokes receive only after an explicit receipt against the
 issued PO. Each effect key derives from the Commerce action ID and source line.
 Warehouse shipment evidence links to the sale action whose reservations it used.
 
-Load `commerceStockRecipeSurface` with the trusted saved provider and location
-identity and the unit approved for every linked Products SKU. The package
-takes actor and tenant from the permitted operation context. The host provides
-its transaction and scoped sibling invoker, and rolls back if any sibling
-operation fails. Exact retries in the original approved scope return the
-retained action without running a second effect. The scope identity pins the
+Each stock recipe names its operations factory in `static operationSurface`
+(`commerceMarketStockRecipeSurface`, `commerceWarehouseStockRecipeSurface`,
+`commercePurchaseStockRecipeSurface`; `commerceStockRecipeSurfaces` is the same
+three by recipe id). Each is a core `RecipeSurfaceFactory`: it takes the host
+and nothing else. The host's `bindingSettings` hands back the trusted saved
+provider and location identity and the unit approved for every linked Products
+SKU, and its `check` asks the stock package whether the location is active
+(`'@happyvertical/smrt-inventory:stock-location'`). The operation returns
+`unavailable` if either hook is missing or the owner has yet to approve
+settings. The package takes actor and tenant from the permitted operation
+context. The host provides its transaction and scoped sibling invoker, and
+rolls back if any sibling operation fails. Exact retries in the original
+approved scope return the retained action without running a second effect.
+The scope identity pins the
 selected policy, saved provider binding and location. Commerce also checks each
 affected frozen line against the current approved SKU and unit. Adding another
 SKU to the approval preserves work on already approved lines. Changing a used
@@ -113,6 +121,12 @@ Posting, issuing, and receiving each require their own permission. Native
 hosts can keep generic lifecycle CRUD disabled and grant draft creation
 separately.
 
+Each stock recipe says which lists it keeps in `static keeps` (market: `Order`,
+`ContractLineItem`, `CommerceOrderAction`; warehouse adds `Fulfillment` and
+`FulfillmentLineItem`; purchase: `PurchaseOrder`, `ContractLineItem`,
+`CommerceOrderAction`). A host that reads the manifest refuses
+generic create, update and delete on those lists while the recipe is on.
+
 Supply an operation ID, UTC effective instant, uppercase supported currency,
 an active customer or vendor for the same tenant, and one to 100 lines.
 An optional business reference is trimmed and retained with the draft and
@@ -162,8 +176,12 @@ Commerce owns the native stock binding settings reader. Use
 `normalizeCommerceStockBindingSettings` to read the saved location and SKU
 units with their existing binding identity. Review the choices with
 `validateCommerceStockBindingSettings` using the installed stock provider's
-location validator. `commerceStockRecipeSurface` requires that validator so the command can
-recheck the selected location and catalog in its transaction.
+location validator. The surface's definition carries both as
+`bindings.stock` (`normalize`, `validate`), so a host approves settings
+without naming Commerce, and the command rechecks the selected location (the
+host's `check`) and catalog in its transaction. The definition's `checks`
+answer `'@happyvertical/smrt-products:sku-code-change'` with
+`openOrderCodeReason`.
 A valid choice names an active tenant SKU and its current tenant Product.
 SKU units come from the approved settings. Product availability can change
 independently, including when a receipt replenishes an empty product.

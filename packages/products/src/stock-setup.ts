@@ -4,6 +4,7 @@ import './__smrt-register__.js';
 export type { ProductCodeGuard } from './lib/product-stock-corrections.js';
 export {
   listStockProducts,
+  PRODUCT_CODE_CHANGE_CHECK,
   productStockActivationModelIds,
   productStockCorrectionOperations,
   productStockForms,
